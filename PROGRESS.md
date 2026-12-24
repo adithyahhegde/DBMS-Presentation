@@ -578,3 +578,27 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - The first CI run found two test-fixture expectation problems, not a production validation defect: the mean-of-session-means fixture expected 22 instead of 24, and the repetition-policy test was rejected earlier by the intended per-session repetition-length validator.
 - Corrected the expected aggregate to 24 and made the mismatched-policy fixture internally valid for its declared five repetitions, so the test now reaches and verifies the cross-session compatibility rejection.
 - The first run's exact failure log is available in workflow run 51636992391. A follow-up CI run is triggered by this correction; no test pass is claimed until it completes.
+
+
+## 2026-12-25 — Browser-side empirical evidence validation
+
+### Completed
+- Re-inspected the main branch, current catalogue, Python session aggregator, browser catalogue renderer, tests and recent Actions runs before making changes.
+- Found that the browser cohort accepted positive workload means without verifying the underlying repetition arrays or their agreement with the stored means. Python's independent-session CLI already enforced those checks, so the two analysis paths could disagree about evidence quality.
+- Added a shared browser trust boundary for catalogue sessions: non-empty workflow/source provenance, positive integer scale, valid method metadata, exact engine versions, six expected workload keys, exactly the declared number of finite positive repetition values, means matching the rounded repetition average, and batch-memory observations with engine/scale identity, sampling metadata, source, scope and peak below the declared container limit.
+- Duplicate workflow IDs now invalidate a cohort. An invalid latest catalogue record raises an explicit catalogue validation error instead of rendering its means.
+- Updated Node fixtures to use complete empirical metadata and added regression coverage for repetition mismatch, mean mismatch, memory above the declared limit, duplicate IDs and malformed latest records.
+- Documented the browser-side evidence checks in README.
+
+### Current verification boundary
+- Implementation commits: `673acba2c21cee5bda74c9084438dc912bbfe026` and `4185ea1ecac341eb182bbc151db1cf2d9c012491`.
+- Regression-test commit: `1a49b162df499845928a4932c30065275ad05f2a`.
+- README follow-up: `d274a38fa9c27bcfecda85375ee5651af3ab3beb`.
+- CI was triggered by the test commit; check its workflow results before claiming verification.
+- No benchmark was run and no empirical catalogue values were changed in this batch.
+- Public Pages remains disabled; no deployment is claimed.
+
+### Design/research review
+- Re-read wpgaurav/design-slop `SKILL.md`, symptom catalogue and before/after examples; retained the existing interface and fixed a data-trust defect rather than adding visual decoration.
+- Re-read agshinrajabov/no-slop-design and samber/cc-skills frontend-design-deslop guidance. The existing project-specific `DESIGN.md` remains the authority; no new UI styling was introduced.
+- Current GitHub documentation confirms standard public-repository Linux runners are 4 vCPU, 16 GB RAM and 14 GB SSD, with standard runner usage free for public repositories. This does not establish 3M/5M feasibility; the controlled experiment remains limited to the demonstrated 1M scale.
