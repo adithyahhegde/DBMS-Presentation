@@ -43,3 +43,8 @@ The current simulator is deterministic: repeating the same selection returns the
 ## Current scope
 
 This first version focuses on the comparison flow: dataset size, SQL operation, four RDBMS options, simulated output chart, result table and explanation. Further iterations should improve validation, methodology transparency, test coverage and deployment.
+
+
+## Interaction and failure states
+
+The run action validates that at least two database systems are selected. It checks calculated values before rendering, announces status changes to assistive technology, and clears stale chart/table output if a calculation fails. Since the model runs locally and synchronously, it does not imitate a network request or claim that a database server is being benchmarked.
