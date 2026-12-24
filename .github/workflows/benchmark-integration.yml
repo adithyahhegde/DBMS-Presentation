@@ -97,7 +97,7 @@ jobs:
           run_engine "$SECOND_ENGINE"
       - name: Validate paired measurements and build descriptive summary
         run: python scripts/summarize_ci_benchmark.py --directory results --scale 1000000
-      - name: Upload raw measurements, metadata, memory and paired summary
+      - name: Upload raw measurements, metadata, memory, host disk and paired summary
         if: always()
         uses: actions/upload-artifact@v4
         with:
