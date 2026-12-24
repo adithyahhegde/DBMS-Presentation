@@ -27,7 +27,7 @@ See [BENCHMARK_RUNNER.md](BENCHMARK_RUNNER.md) for requirements, environment var
 
 Supported engines in this initial runner: PostgreSQL and MySQL. It runs six statements separately (SELECT, JOIN, COUNT, SUM, INSERT, UPDATE), uses three repetitions by default, and writes measurement CSV plus environment metadata. It intentionally does not report memory because no comparable memory collection has been implemented.
 
-The runner creates a simplified synthetic customer/sales_order schema. It is not a complete reproduction of the paper's schema. Start with 1M rows and confirm available storage before attempting larger scales.
+Preparation is destructive and requires the explicit `--allow-destructive-prepare` acknowledgement; use only a dedicated disposable database. The runner records server/driver versions and available host metadata. It records uncontrolled cache policy rather than implying a cold-cache protocol. The runner creates a simplified synthetic customer/sales_order schema. It is not a complete reproduction of the paper's schema. Start with 1M rows and confirm available storage before attempting larger scales.
 
 ## Research scope
 
