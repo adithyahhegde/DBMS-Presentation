@@ -11,6 +11,7 @@ on:
 permissions:
   contents: write
   actions: write
+  pages: read
 concurrency:
   group: db-performance-lab-recorded-results
   cancel-in-progress: false
@@ -118,5 +119,9 @@ jobs:
           if ! git diff --cached --quiet; then
             git commit -m "data: publish benchmark run ${{ github.run_id }}"
             git push origin main
-            GH_TOKEN="${{ github.token }}" gh workflow run pages.yml --ref main
+            if gh api "repos/${GITHUB_REPOSITORY}/pages" >/dev/null 2>&1; then
+              GH_TOKEN="${{ github.token }}" gh workflow run pages.yml --ref main
+            else
+              echo "GitHub Pages is not enabled or not readable; skipping deployment dispatch."
+            fi
           fi
