@@ -602,3 +602,11 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - Re-read wpgaurav/design-slop `SKILL.md`, symptom catalogue and before/after examples; retained the existing interface and fixed a data-trust defect rather than adding visual decoration.
 - Re-read agshinrajabov/no-slop-design and samber/cc-skills frontend-design-deslop guidance. The existing project-specific `DESIGN.md` remains the authority; no new UI styling was introduced.
 - Current GitHub documentation confirms standard public-repository Linux runners are 4 vCPU, 16 GB RAM and 14 GB SSD, with standard runner usage free for public repositories. This does not establish 3M/5M feasibility; the controlled experiment remains limited to the demonstrated 1M scale.
+
+
+## 2026-12-25 — Browser empirical-record fixture correction
+
+- Inspected failed Chromium workflow 51646737520 and retrieved its job log. Eight browser tests passed; the recorded-results fixture test timed out because its hand-written catalogue omitted required empirical provenance, repetition arrays, method metadata and memory fields. The production validator correctly rejected it.
+- Replaced the abbreviated fixture with the repository's actual validated catalogue JSON. The browser test now exercises the real catalogue schema and asserts the latest-run status, six operation rows, memory disclosure and Actions provenance link.
+- This is a test-fixture correction, not a relaxation of production validation. The previous failure is retained as evidence of the stricter validation working as intended.
+- Commit: 146a8f5237e51e9204b79f422575d95e864ac959. Browser CI for this commit has not yet been confirmed.
