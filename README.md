@@ -72,7 +72,7 @@ Keep credentials in environment variables. Never commit passwords, tokens, conne
 
 ## Project files
 
-- index.html — static illustrative dashboard (not yet connected to API)
+- index.html — browser dashboard with illustrative mode and an optional live API client; a separately deployed API is still required
 - benchmark/runner.py — experimental PostgreSQL/MySQL CLI runner
 - benchmark/api.py — authenticated asynchronous API prototype
 - benchmark/requirements*.txt — database and API dependencies
