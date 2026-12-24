@@ -1,5 +1,5 @@
 import unittest
-from benchmark.runner import SCALES, WORKLOADS, SPEC_VERSION, measure_one
+from benchmark.runner import SCALES, WORKLOADS, SPEC_VERSION, measure_one, validate_scale
 
 class Cursor:
     def __init__(self, verified=3): self.affected=3; self.verified=verified
@@ -20,6 +20,9 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(SCALES,(1000000,3000000,5000000))
         self.assertEqual(WORKLOADS,("select","join","count","sum","insert","update"))
         self.assertEqual(SPEC_VERSION,"1.0")
+    def test_dataset_scale_validation(self):
+        validate_scale(Connection(),3)
+        with self.assertRaises(RuntimeError): validate_scale(Connection(verified=2),3)
     def test_read_and_aggregate_paths(self):
         for w in ("select","join","count","sum"):
             self.assertGreater(measure_one(Connection(),w,3),0)
