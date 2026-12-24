@@ -162,6 +162,15 @@ class DashboardBrowserTests(unittest.TestCase):
         self.assertEqual(self.page.locator("#recorded-run-link").get_attribute("href"),
                          "https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/42")
 
+    def test_repository_catalogue_shows_cross_session_summary(self):
+        self.page.goto(self.base_url, wait_until="domcontentloaded")
+        self.page.locator("#recorded-session-meta").wait_for()
+        self.assertIn("2 INDEPENDENT SESSIONS", self.page.locator("#recorded-session-meta").inner_text())
+        self.assertEqual(self.page.locator("#recorded-session-body tr").count(), 6)
+        self.assertIn("SD", self.page.locator("#recorded-session-body").inner_text())
+        self.assertIn("Run #8", self.page.locator("#recorded-memory-history").inner_text())
+        self.assertIn("Run #12", self.page.locator("#recorded-memory-history").inner_text())
+
     def test_empty_recorded_results_stays_explicit(self):
         self.page.route("**/data/recorded-results.json",
                         lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps({
