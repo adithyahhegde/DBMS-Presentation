@@ -26,7 +26,7 @@ class RunnerTests(unittest.TestCase):
     def test_focused_scope(self):
         self.assertEqual(SCALES,(1000000,3000000,5000000))
         self.assertEqual(WORKLOADS,("select","join","count","sum","insert","update"))
-        self.assertEqual(SPEC_VERSION,"1.0")
+        self.assertEqual(SPEC_VERSION,"1.1")
     def test_dataset_scale_validation(self):
         validate_scale(Connection(),3)
         with self.assertRaises(RuntimeError): validate_scale(Connection(verified=2),3)
