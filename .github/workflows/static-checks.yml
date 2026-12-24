@@ -23,7 +23,7 @@ jobs:
       - name: Test live request and result handling
         run: node --test tests/live-client.test.js
       - name: Install browser test dependency
-        run: pip install playwright==1.57.0
+        run: pip install playwright==1.66.1
       - name: Install Chromium
         run: python -m playwright install --with-deps chromium
       - name: Exercise dashboard in a real browser
