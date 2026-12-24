@@ -31,7 +31,7 @@ test("refuses cross-session CSV when fewer than two compatible runs exist",()=>{
 test("CSV quotes embedded commas, quotes and newlines",()=>{
  const {buildSessionCsv}=require("../benchmark/recorded-results.js");
  const runs=[sample().runs[0],secondSession()];
- runs[0].workflow_run_id='run,"42"';
+ runs[0].workflow_run_id='run,"42"'+String.fromCharCode(10)+'line';
  const csv=buildSessionCsv(runs);
- assert.match(csv,/"run,""42""\\nline;43"/);
+ assert.ok(csv.includes('"run,""42""'+String.fromCharCode(10)+'line;43"'));
 });
