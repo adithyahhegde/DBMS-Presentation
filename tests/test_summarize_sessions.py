@@ -2,7 +2,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from scripts.summarize_sessions import aggregate
+from scripts.summarize_sessions import aggregate, resource_rows, write_resource_csv
 
 
 class MultiSessionTests(unittest.TestCase):
@@ -130,6 +130,38 @@ class MultiSessionTests(unittest.TestCase):
         self.paths[1].write_text(json.dumps(data))
         with self.assertRaisesRegex(ValueError, "whole-engine batch"):
             aggregate(self.paths)
+
+
+    def test_resource_rows_keep_memory_and_disk_separate(self):
+        result, _ = aggregate(self.paths)
+        rows = resource_rows(result)
+        self.assertEqual(len(rows), 8)
+        self.assertEqual(sum(row["record_type"] == "batch_memory" for row in rows), 4)
+        self.assertEqual(sum(row["record_type"] == "host_disk_headroom" for row in rows), 4)
+        self.assertTrue(all(row["unit"] == "bytes" for row in rows))
+        self.assertTrue(all(row["scope"] for row in rows))
+
+    def test_resource_csv_writes_header_and_provenance(self):
+        result, _ = aggregate(self.paths)
+        target = self.root / "resources.csv"
+        count = write_resource_csv(result, target)
+        content = target.read_text(encoding="utf-8")
+        self.assertEqual(count, 8)
+        self.assertIn("host_disk_headroom", content)
+        self.assertIn("batch_memory", content)
+        self.assertIn("101", content)
+        self.assertIn("102", content)
+
+    def test_resource_csv_preserves_legacy_sessions_without_disk(self):
+        data = self.session("102")
+        for engine in ("mysql", "postgresql"):
+            del data["engines"][engine]["host_disk_observation"]
+        self.paths[1].write_text(json.dumps(data))
+        result, _ = aggregate(self.paths)
+        rows = resource_rows(result)
+        self.assertEqual(sum(row["record_type"] == "host_disk_headroom" for row in rows), 2)
+        self.assertEqual(sum(row["record_type"] == "batch_memory" for row in rows), 4)
+
 
 if __name__ == "__main__":
     unittest.main()
