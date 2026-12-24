@@ -172,6 +172,22 @@ class DashboardBrowserTests(unittest.TestCase):
         self.assertIn("Run #12", self.page.locator("#recorded-memory-history").inner_text())
         self.assertNotIn("\\n", self.page.locator("body").inner_text())
 
+    def test_independent_session_summary_exports_descriptive_csv(self):
+        self.page.goto(self.base_url, wait_until="domcontentloaded")
+        self.page.locator("#recorded-session-export").wait_for()
+        button = self.page.locator("#recorded-session-export")
+        self.assertFalse(button.is_hidden())
+        with self.page.expect_download() as download_info:
+            button.click()
+        download = download_info.value
+        self.assertEqual(download.suggested_filename, "db-performance-independent-sessions.csv")
+        content = Path(download.path()).read_text(encoding="utf-8")
+        self.assertIn("workload_summary,1000000,postgresql,select", content)
+        self.assertIn("batch_memory,1000000,postgresql", content)
+        self.assertIn("peak_batch_memory_bytes", content)
+        self.assertIn("entire engine benchmark batch", content)
+        self.assertIn("workflow_run_id", content)
+
     def test_empty_recorded_results_stays_explicit(self):
         self.page.route("**/data/recorded-results.json",
                         lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps({
