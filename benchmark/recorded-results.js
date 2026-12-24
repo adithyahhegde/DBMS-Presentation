@@ -1,18 +1,52 @@
 (function(root){
 "use strict";
 function formatMs(value){return Number(value).toLocaleString("en-IN",{maximumFractionDigits:2})+" ms";}
+const ENGINES=["mysql","postgresql"],WORKLOADS=["select","join","count","sum","insert","update"];
+function validSession(run){
+ if(!run||typeof run!=="object"||typeof run.workflow_run_id!=="string"||!run.workflow_run_id.trim()||
+    typeof run.source_revision!=="string"||!run.source_revision.trim()||
+    !Number.isSafeInteger(run.scale_rows)||run.scale_rows<=0)return false;
+ const method=run.method;
+ if(!method||typeof method.schema!=="string"||!method.schema.trim()||
+    typeof method.timing_boundary!=="string"||!method.timing_boundary.trim()||
+    !Number.isInteger(method.repetitions)||method.repetitions<1||
+    !Number.isInteger(method.warmups)||method.warmups<0)return false;
+ if(!run.engines||!run.workload_summary||
+    !ENGINES.every(engine=>typeof run.engines[engine]?.version==="string"&&run.engines[engine].version.trim()))return false;
+ for(const engine of ENGINES){
+  const memory=run.engines[engine].batch_memory;
+  if(!memory||memory.engine!==engine||memory.scale_rows!==run.scale_rows||
+     memory.metric!=="peak_database_container_memory_bytes"||
+     !Number.isFinite(memory.peak_usage_bytes)||memory.peak_usage_bytes<=0||
+     !Number.isFinite(memory.container_memory_limit_bytes)||memory.container_memory_limit_bytes<=0||
+     memory.peak_usage_bytes>memory.container_memory_limit_bytes||
+     !Number.isInteger(memory.sample_count)||memory.sample_count<2||
+     !Number.isFinite(memory.sample_interval_seconds)||memory.sample_interval_seconds<=0||
+     typeof memory.source!=="string"||!memory.source.trim()||
+     !String(memory.scope||"").includes("entire engine benchmark batch"))return false;
+  const summary=run.workload_summary[engine];
+  if(!summary||Object.keys(summary).length!==WORKLOADS.length||!WORKLOADS.every(workload=>Object.hasOwn(summary,workload)))return false;
+  for(const workload of WORKLOADS){
+   const item=summary[workload],values=item?.repetitions_ms,mean=item?.mean_ms;
+   if(!Array.isArray(values)||values.length!==method.repetitions||
+      !values.every(value=>typeof value==="number"&&Number.isFinite(value)&&value>0)||
+      typeof mean!=="number"||!Number.isFinite(mean)||mean<=0)return false;
+   const calculated=Math.round((values.reduce((sum,value)=>sum+value,0)/values.length)*1000)/1000;
+   if(Math.abs(calculated-mean)>0.0005)return false;
+  }
+ }
+ return true;
+}
 function compatibleSessionCohort(runs){
- if(!Array.isArray(runs)||!runs.length)return [];
- const latest=runs[0],scale=latest.scale_rows,schema=latest.method?.schema,boundary=latest.method?.timing_boundary;
- const repetitions=latest.method?.repetitions,warmups=latest.method?.warmups;
- const versions={mysql:latest.engines?.mysql?.version,postgresql:latest.engines?.postgresql?.version};
- return runs.filter(run=>run.scale_rows===scale&&run.method?.schema===schema&&run.method?.timing_boundary===boundary&&
-   run.method?.repetitions===repetitions&&run.method?.warmups===warmups&&
-   ["mysql","postgresql"].every(engine=>run.engines?.[engine]?.version===versions[engine])&&
-   ["mysql","postgresql"].every(engine=>["select","join","count","sum","insert","update"].every(workload=>{
-     const value=run.workload_summary?.[engine]?.[workload]?.mean_ms;
-     return typeof value==="number"&&Number.isFinite(value)&&value>0;
-   })));
+ if(!Array.isArray(runs)||!runs.length||!validSession(runs[0]))return [];
+ const latest=runs[0],scale=latest.scale_rows,schema=latest.method.schema,boundary=latest.method.timing_boundary;
+ const repetitions=latest.method.repetitions,warmups=latest.method.warmups;
+ const versions={mysql:latest.engines.mysql.version,postgresql:latest.engines.postgresql.version};
+ const valid=runs.filter(validSession);
+ if(new Set(valid.map(run=>run.workflow_run_id)).size!==valid.length)return [];
+ return valid.filter(run=>run.scale_rows===scale&&run.method.schema===schema&&run.method.timing_boundary===boundary&&
+   run.method.repetitions===repetitions&&run.method.warmups===warmups&&
+   ENGINES.every(engine=>run.engines[engine].version===versions[engine]));
 }
 function csvCell(value){const text=String(value??"");return /[",\r\n]/.test(text)?'"'+text.replace(/"/g,'""')+'"':text;}
 function buildSessionCsv(runs){
