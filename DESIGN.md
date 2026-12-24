@@ -74,3 +74,19 @@ This is a defensive state path, not evidence that a real server or database has 
 The classroom demonstration now uses four workload categories represented by five selectable tests: simple SELECT, SELECT + JOIN, COUNT/SUM, INSERT and UPDATE. TRUNCATE is excluded from the main flow. Dataset controls are limited to 1M, 3M and 5M target fact-table rows. This is a focused partial-validation scope, not the paper's full eight-workload experiment.
 
 The result panel still shows deterministic illustrative values. The benchmark specification and planned API contract are documented separately; neither document means live execution exists. Do not label the current simulation as a real benchmark.
+
+
+## Live API interaction contract (2026-12-24)
+
+The dashboard separates illustrative and live modes with one compact selector. Live mode progressively reveals an API URL and session-only bearer token, restricts engines to PostgreSQL/MySQL, checks service and engine configuration, submits fixed workload IDs, polls status and renders API-returned observations. COUNT and SUM are ranked separately. The export switches to raw measurement CSV. Memory is shown as unavailable rather than substituting illustrative estimates. No credential is persisted by the page. Remote APIs must use HTTPS. The dashboard cannot prepare remote schemas or provision database credentials. No live deployment is configured.
+
+### Anti-slop verification applied
+
+- **wpgaurav/design-slop:** reviewed `SKILL.md`, symptom catalogue and before/after examples. Kept one primary action, whitespace/hairline hierarchy and a meaningful results table; avoided new cards and decorative UI. Corrected the more important trust failure: clear separation between illustrative values and actual observations.
+- **agshinrajabov/no-slop-design:** retained the existing project direction rather than adding a second visual language; live configuration is a progressive disclosure.
+- **samber/cc-skills frontend-design-deslop:** retained project typography/tokens, added loading/error/partial states, ranked numbers per workload and avoided decorative motion or gradients.
+
+This is a source-level design audit. Rendered browser and assistive-technology review remain unverified.
+
+
+The live results view now changes its labels to observed timings and explicitly marks memory as not measured. Partial results from only one engine for a workload are not assigned a winner or relative index; the table reports that no comparison is available.

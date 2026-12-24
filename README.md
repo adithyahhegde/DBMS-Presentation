@@ -8,7 +8,7 @@ There are three distinct components:
 
 1. **Static browser dashboard:** deterministic illustrative simulation for MySQL, PostgreSQL, SQL Server and Oracle. These values are not measurements and must not be cited as empirical evidence.
 2. **Experimental CLI runner:** executes six predefined SQL operations against a real PostgreSQL or MySQL database supplied by the operator.
-3. **Experimental asynchronous API:** authenticated job submission, sequential engine execution, SQLite job persistence, status polling and result retrieval. It invokes the CLI but is not deployed and is not yet connected to the browser dashboard.
+3. **Experimental asynchronous API:** authenticated job submission, sequential engine execution, SQLite job persistence, status polling and result retrieval. The dashboard now includes a live mode that can call this API when an operator supplies its URL and bearer token. The API is not deployed.
 
 No empirical results are committed to this repository.
 
@@ -16,8 +16,8 @@ No empirical results are committed to this repository.
 
 - Compare illustrative scenarios for four database products.
 - Select 1M, 3M or 5M target fact-table rows.
-- Select five tests across four categories: simple SELECT, SELECT + JOIN, COUNT, SUM, INSERT and UPDATE.
-- Inspect illustrative execution-time and memory estimates.
+- Select four categories: simple SELECT, SELECT + JOIN, COUNT/SUM, and INSERT/UPDATE (six separately measured statements).
+- In illustrative mode, inspect teaching estimates. In live mode, inspect mean client-observed timings and export raw measurements; memory is explicitly shown as not measured.
 - Export the current simulation as CSV; every row is marked illustrative.
 
 Open index.html in a modern browser or serve the repository folder with Python's static server.
@@ -30,9 +30,13 @@ Open index.html in a modern browser or serve the repository folder with Python's
 
 The CLI and API support PostgreSQL and MySQL only. The API requires engine-specific credentials configured on the server. It checks driver and credential configuration before accepting a job; actual connectivity is only tested by the worker. The API never accepts arbitrary SQL. The target benchmark schema and exact sales_order row count must already exist; API jobs do not perform destructive preparation.
 
-The runner uses three repetitions by default and writes individual measurement CSV records plus JSON environment metadata. SELECT/JOIN include complete client fetch, COUNT/SUM include scalar result fetch, and INSERT/UPDATE include commit. Memory is not measured. This is client-observed timing, not pure server execution time.
+The dashboard live mode submits predefined workload IDs to the API, polls the job and renders returned records. It requests three repetitions. COUNT and SUM remain separate in raw output and are ranked separately. SELECT/JOIN include complete client fetch, COUNT/SUM include scalar result fetch, and INSERT/UPDATE include commit. Memory is not measured. This is client-observed timing, not pure server execution time.
 
 The schema is a simplified synthetic customer/sales_order workload, not a full reproduction of the paper's grocery schema. Use separate disposable databases and start at 1M rows. 3M and 5M are subject to capacity checks.
+
+## Live-mode requirements
+
+The API must be deployed separately with HTTPS, a bearer token, both Python drivers and engine-specific credentials. Each target database must already contain the benchmark schema, exact requested `sales_order` row count and prepared `write_probe` baseline. The browser cannot prepare remote databases. A successful configuration probe does not prove connectivity; the worker tests the connection when a job runs. No API host or database credentials are included in this repository.
 
 ## Research scope
 

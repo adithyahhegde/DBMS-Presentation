@@ -30,7 +30,10 @@ html = Path("index.html").read_text(encoding="utf-8")
 parser = InlineScripts()
 parser.feed(html)
 assert parser.parts, "No inline application script found"
-assert 'id="run"' in html, "Run simulation control is missing"
+assert 'id="run"' in html, "Run control is missing"
+assert 'id="execution-mode"' in html and 'value="live"' in html, "Live execution mode is missing"
+assert 'id="api-token"' in html and 'id="api-url"' in html, "Live API configuration is missing"
+assert "benchmark/live-client.js" in html, "Live client is not loaded"
 assert 'id="result-body"' in html, "Results table body is missing"
 assert "educational simulation" in html.lower(), "Simulation disclaimer is missing"
 assert "not a live benchmark" in html.lower(), "Live-benchmark distinction is missing"
@@ -54,4 +57,6 @@ for index, js in enumerate(parser.parts):
         path = f.name
     subprocess.run(["node", "--check", path], check=True)
 
-print("Static smoke checks passed: focused controls, disclaimers, CSV export contract, results table and inline JavaScript syntax.")
+subprocess.run(["node", "--check", "benchmark/live-client.js"], check=True)
+assert "Not measured" in Path("benchmark/live-client.js").read_text(encoding="utf-8"), "Live memory limitation must be explicit"
+print("Static smoke checks passed: focused controls, provenance, live API wiring, export contract and JavaScript syntax.")

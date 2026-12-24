@@ -46,7 +46,7 @@ Start the API:
 4. Jobs run engines sequentially in one service process. This single-instance prototype is not a horizontally scalable queue.
 5. Timeout defaults to two hours; set DB_BENCHMARK_JOB_TIMEOUT_SECONDS to an appropriate hard limit.
 6. Execution time is client-observed. SELECT/JOIN include complete fetch; COUNT/SUM include scalar fetch; INSERT/UPDATE include commit. Memory remains unmeasured.
-7. The frontend is not integrated and no public deployment is configured. The existing static page remains a simulation.
+7. The browser dashboard now includes a live-mode client that accepts an API URL and bearer token at runtime, checks `/health` and `/engines`, submits a fixed allowlisted request, polls job progress and displays returned measurements. The token is not saved by the page. No public API deployment is configured.
 
 ## Request example
 
@@ -57,3 +57,14 @@ Poll the returned status_url with the same bearer token. Results become availabl
 ## Deployment
 
 Dockerfile builds the service, but no cloud deployment is configured. Do not expose it publicly until persistent storage, TLS, token provisioning and rotation, rate limits, job quotas, process supervision, resource limits and live database integration tests are addressed.
+
+
+## Browser dashboard integration
+
+1. Deploy the API over HTTPS and configure a bearer token.
+2. Prepare both engine databases with the same simplified schema and exact requested row count; the browser cannot perform destructive preparation.
+3. Select **Live database run** in the dashboard and enter the API URL and token.
+4. Start a run. The page checks API health and engine configuration, submits only predefined workload IDs, polls progress and displays mean timings. COUNT and SUM are ranked separately.
+5. Export individual raw measurement records as CSV.
+
+Memory is shown as **Not measured**. A live result is a client-observed duration from the configured database driver, not an equivalent of the paper's controlled-VM memory methodology.

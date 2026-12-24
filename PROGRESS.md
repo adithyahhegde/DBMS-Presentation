@@ -185,3 +185,27 @@
 - Rechecked the current upstream design references: Design Slop's symptom catalog and before/after examples; no-slop-design's research-before-composition and token/platform rules; and frontend-design-deslop's strategy-first dashboard guidance. No visual changes were warranted in this backend-focused batch.
 - Checked FastAPI's official background-task guidance. It notes that heavier or multi-process work may need a separate queue/worker system; this implementation is deliberately documented as a single-process prototype, not a production job platform.
 - This CI validates API contracts with mocked runner execution. It does not prove real database connectivity, empirical benchmark results, production security or deployment readiness.
+
+
+## 2026-12-24 — Browser-to-API live execution path
+
+### Implemented in this batch
+- Added an execution-source selector. Illustrative mode remains the default; live mode reveals API URL and bearer-token fields.
+- Added a browser client that checks API health and engine configuration, restricts live runs to PostgreSQL/MySQL, submits predefined workload IDs, polls asynchronous progress and renders returned measurements.
+- Kept COUNT and SUM as separate timed operations and ranks each only against the same operation on the other engine.
+- Added raw measurement CSV export for live runs. Result rows retain empirical provenance and show memory as not measured.
+- Added Node tests for request validation, workload aggregation/ranking and CSV provenance/escaping; wired them into static CI.
+- Expanded methodology documentation with material deviations from the paper's schema, query shape, stored-procedure writes, engine matrix, scales, cold-start protocol and memory measurement.
+
+### Verification and limits
+- Final milestone CI passed: static smoke checks, JavaScript syntax, 5/5 live-client Node tests, 7/7 API tests, 13/13 runner/API tests, CLI help and API import/OpenAPI generation.
+- No API endpoint or database credentials are configured. No live database job was run.
+- The API remains an experimental single-process service with SQLite job persistence and is not deployed.
+- The browser live path is implemented but cannot be exercised end-to-end until an API host and both prepared database targets exist.
+- Memory remains unmeasured; no live memory ranking is displayed.
+- No browser automation or rendered screenshot is available in this run; source and unit tests do not establish visual or cross-origin runtime correctness.
+
+
+### Final verification record
+
+Final consolidated milestone commit passed all three GitHub Actions workflows: [static site checks](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51560257411), [API tests](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51560257412), and [runner/API tests](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51560257406). No real DB credentials were available, so these are contract/unit/CLI checks, not a live database benchmark.

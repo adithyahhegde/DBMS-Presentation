@@ -92,3 +92,18 @@ Export raw run records as CSV/JSON. The UI must derive charts and summaries from
 A four-engine comparison is valid only if the compared runs use sufficiently equivalent conditions. If SQL Server or another engine must run on a different host/architecture, report it as a separate, non-direct comparison rather than placing its time in the same winner ranking. If an engine cannot run within the free infrastructure limits, mark it unavailable; do not substitute simulated values.
 
 A partial run with fewer engines, smaller scales or fewer repetitions can still be useful if the deviations are explicit. It does not validate the paper's complete set of conclusions.
+
+
+## Implementation deviations from the 2025 paper
+
+- The runner/API support PostgreSQL and MySQL only; SQL Server and Oracle are not implemented.
+- The runner uses a simplified `customer` / `sales_order` / `write_probe` schema, not the paper's grocery schema with sales-order detail, payment, cashier, product, supplier and product-image tables.
+- Its JOIN is one LEFT JOIN from `sales_order` to `customer`; the paper also tests two LEFT JOINs.
+- Its SUM is ungrouped over `sales_order.sales_amount`, not grouped over `sales_order_detail` by receipt number.
+- INSERT and UPDATE use a prepared `write_probe` batch, not the paper's stored-procedure operations against `product_image`.
+- It uses 1M, 3M and 5M scales, not every 1M increment from 1M to 5M.
+- It uses client-side timing with full fetch/commit boundaries, not the paper's process-restart cold-start procedure.
+- It does not measure memory and cannot validate memory conclusions.
+- There is no evidence yet of live runs under matched host/resource conditions.
+
+These are material deviations. Results must be described as a focused partial replication / partial validation and not as reproduction of the paper's complete findings.
