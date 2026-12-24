@@ -90,3 +90,8 @@ This is a source-level design audit. Rendered browser and assistive-technology r
 
 
 The live results view now changes its labels to observed timings and explicitly marks memory as not measured. Partial results from only one engine for a workload are not assigned a winner or relative index; the table reports that no comparison is available.
+
+
+## Browser verification added (2026-12-24)
+
+The dashboard now has an automated Chromium journey suite covering the simulation result and provenance CSV, switching modes without stale results, a mocked live API job through raw CSV export, and a 375 px page-overflow check. The live journey uses mocked API responses; it validates browser integration and rendering, not real database connectivity or benchmark performance. The live controls are locked while a submitted job is in progress so changing modes cannot relabel a result mid-run.
