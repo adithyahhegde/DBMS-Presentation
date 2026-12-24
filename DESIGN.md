@@ -67,3 +67,10 @@ This project applies practical guidance from these public GitHub projects:
 The simulation calculation is synchronous and local, so it should not pretend to perform a delayed server request. The run control validates that at least two systems are selected, rejects non-finite or non-positive model outputs, and always restores the button in a `finally` path. The run-status text is exposed with `role="status"` and `aria-live="polite"`. A failed calculation clears the chart and table to avoid leaving stale results looking current.
 
 This is a defensive state path, not evidence that a real server or database has failed. The model remains local and deterministic.
+
+
+## Focused study scope (2026-12-24)
+
+The classroom demonstration now uses four workload categories represented by five selectable tests: simple SELECT, SELECT + JOIN, COUNT/SUM, INSERT and UPDATE. TRUNCATE is excluded from the main flow. Dataset controls are limited to 1M, 3M and 5M target fact-table rows. This is a focused partial-validation scope, not the paper's full eight-workload experiment.
+
+The result panel still shows deterministic illustrative values. The benchmark specification and planned API contract are documented separately; neither document means live execution exists. Do not label the current simulation as a real benchmark.
