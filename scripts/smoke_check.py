@@ -41,10 +41,16 @@ assert 'value="truncate"' not in html.lower(), "TRUNCATE must remain outside the
 for workload in ['value="select"', 'value="join"', 'value="aggregate"', 'value="insert"', 'value="update"']:
     assert workload in html, f"Required focused workload is missing: {workload}"
 
+
+assert 'id="export-csv"' in html, "Simulation CSV export control is missing"
+assert "result_type:\"illustrative_simulation\"" in parser.parts[0], "Export must identify simulation records"
+assert "createObjectURL" in parser.parts[0] and "text/csv" in parser.parts[0], "CSV export implementation is missing"
+assert "Illustrative memory estimate" in html, "Memory values must be labelled as illustrative estimates"
+
 for index, js in enumerate(parser.parts):
     with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as f:
         f.write(js)
         path = f.name
     subprocess.run(["node", "--check", path], check=True)
 
-print("Static smoke checks passed: controls, disclaimer, results table and inline JavaScript syntax.")
+print("Static smoke checks passed: focused controls, disclaimers, CSV export contract, results table and inline JavaScript syntax.")

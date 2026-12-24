@@ -86,3 +86,19 @@
 ### Validation status
 - Source-level static checks are being expanded to enforce the agreed scope and prevent TRUNCATE from reappearing in the primary selector.
 - No live database execution, cloud deployment or empirical result was added in this batch.
+
+
+
+## 2026-12-24 — Reproducible simulation export and metric clarification
+
+### Completed
+- Added a single CSV export action for the currently displayed simulation. The export carries a run number, timestamp, selected fact-table scale, workload, engine, modelled execution time, relative ratio, illustrative memory estimate and rank.
+- Embedded an explicit `result_type=illustrative_simulation` marker in every exported row so the file cannot be mistaken for a database measurement without ignoring its provenance field.
+- Clarified the result table's memory heading as an illustrative estimate, not measured process or host memory.
+- Corrected a duplicated KPI label so both headline time values have distinct meaning.
+- Extended the static smoke checks to require the export action, provenance marker, CSV creation path and explicit memory label.
+
+### Evidence and limitations
+- The export is a client-side download of model output only. It is not a raw benchmark result and does not imply a backend or database connection.
+- The CSV path is source-checked and JavaScript syntax-checked by the repository smoke script. A real browser download test remains pending.
+- Live database execution, cloud deployment and empirical memory measurement remain unimplemented.

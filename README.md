@@ -11,7 +11,7 @@ The current page is a deterministic **browser-side simulation**. The repository 
 - Compare MySQL, PostgreSQL, SQL Server and Oracle in one illustrative scenario.
 - Change dataset size (1M, 3M or 5M rows) and choose one of five tests across four categories: simple SELECT, SELECT + JOIN, COUNT/SUM, INSERT or UPDATE.
 - Run a browser-side simulation and inspect execution-time and memory estimates.
-- Read a plain-language interpretation of the selected scenario.
+- Read a plain-language interpretation of the selected scenario.\n- Export the currently displayed simulation rows as CSV, with metadata marking them as illustrative rather than empirical.
 - See the research context and distinguish the published paper from the simulator.
 
 ## Important: simulation, not empirical evidence
@@ -58,3 +58,4 @@ This first version focuses on the comparison flow: dataset size, SQL operation, 
 ## Interaction and failure states
 
 The run action validates that at least two database systems are selected. It checks calculated values before rendering, announces status changes to assistive technology, and clears stale chart/table output if a calculation fails. Since the model runs locally and synchronously, it does not imitate a network request or claim that a database server is being benchmarked.
+\n\n## Export\n\nThe CSV export contains only the currently displayed deterministic model output. Each row carries `result_type=illustrative_simulation`; the memory column is explicitly an illustrative estimate. It is not a raw database benchmark log and must not be combined with empirical measurements.\n
