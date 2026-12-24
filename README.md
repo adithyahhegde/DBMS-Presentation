@@ -94,3 +94,14 @@ Keep credentials in environment variables. Never commit passwords, tokens, conne
 - Dockerfile — API container build; no deployment is configured
 - DESIGN.md — visual direction and design review rules
 - PROGRESS.md — development evidence and limitations
+
+
+## Comparing independent benchmark sessions
+
+A single workflow run contains three repetitions per SQL statement. Those repetitions are not independent experiment sessions. To inspect repeatability across separate workflow runs, download each run's validated `paired-summary.json` from its Actions artifact, place the files in one local folder, and run:
+
+```bash
+python scripts/summarize_sessions.py run-5/paired-summary.json run-6/paired-summary.json --output-dir multi-session-results
+```
+
+The tool requires at least two distinct workflow run IDs and matching scale, schema and timing boundary. It aggregates each session's per-workload mean (not the raw repetitions), reports between-session spread and counts how often each engine had the lower session mean. Batch-memory observations remain attached to their own sessions and are not averaged into per-query memory. The output is descriptive, not a significance test or a universal ranking. The tool does not download Actions artifacts; obtain those through the workflow run's Artifacts section.
