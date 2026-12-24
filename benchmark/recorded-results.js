@@ -56,6 +56,7 @@ function bindSessionExport(runs,doc){
 function renderSessionComparison(runs,doc){
  const body=doc.getElementById("recorded-session-body"),meta=doc.getElementById("recorded-session-meta"),memory=doc.getElementById("recorded-memory-history");
  const cohort=compatibleSessionCohort(runs);
+ bindSessionExport(runs,doc);
  if(cohort.length<2){
    body.innerHTML='<tr class="empty"><td colspan="4">At least two compatible independent sessions are needed for a cross-session comparison.</td></tr>';
    meta.textContent=cohort.length+" COMPATIBLE SESSION"+(cohort.length===1?"":"S")+" · INSUFFICIENT FOR COMPARISON";
