@@ -46,3 +46,20 @@
 - The current design keeps the editorial lab-notebook structure, uses a horizontal bar chart for categorical comparison, and preserves the table as a text alternative. The new methodology content is progressively disclosed rather than placed in another card.
 - This turn did not include a real browser session, screen-reader test, visual viewport capture, or measured performance profile. Those remain unverified.
 - No live database execution or empirical benchmark was added.
+
+
+## 2026-12-24 — Run validation and failure-state handling
+
+### Completed
+- Re-inspected the current default-branch repository, including the simulator, design notes, progress log and smoke-check script, before editing.
+- Removed the artificial 420 ms delay. A browser-only deterministic model should not simulate network latency or imply a server-side benchmark is running.
+- Added a minimum-two-systems validation message and finite/positive result checks before rendering.
+- Added an announced run-status region and a failure path that clears the chart/table rather than leaving stale output visible.
+- Used a `finally` path to restore the run button if calculation or rendering throws.
+- Kept model values labelled illustrative; no paper result or empirical claim was introduced.
+
+### Evidence and limitations
+- The existing static smoke-check script validates required controls, disclaimer text, results table and JavaScript syntax. It does not run a browser or exercise DOM states.
+- Source-level validation is not a substitute for browser, screen-reader, 200% zoom or mobile viewport testing.
+- The chart has an accessible name with values, and the adjacent result table provides the exact values as a non-visual alternative. This aligns with current accessible-dashboard guidance recommending multiple pathways to the same information.
+- No live RDBMS execution, benchmark measurement or deployment was added.
