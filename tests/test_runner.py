@@ -1,4 +1,6 @@
 import unittest
+from types import SimpleNamespace
+from benchmark.runner import run
 from benchmark.runner import SCALES, WORKLOADS, SPEC_VERSION, measure_one, validate_scale
 
 class Cursor:
@@ -16,6 +18,11 @@ class Connection:
     def commit(self): self.commits+=1
 
 class RunnerTests(unittest.TestCase):
+    def test_prepare_requires_explicit_destructive_acknowledgement(self):
+        args = SimpleNamespace(prepare=True, allow_destructive_prepare=False, engine='postgresql')
+        with self.assertRaisesRegex(SystemExit, 'dedicated disposable database'):
+            run(args)
+
     def test_focused_scope(self):
         self.assertEqual(SCALES,(1000000,3000000,5000000))
         self.assertEqual(WORKLOADS,("select","join","count","sum","insert","update"))
