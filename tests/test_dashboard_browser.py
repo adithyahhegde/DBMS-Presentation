@@ -5,7 +5,10 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+try:
+    from playwright.sync_api import sync_playwright
+except ImportError:
+    sync_playwright = None
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -15,6 +18,7 @@ class QuietHandler(SimpleHTTPRequestHandler):
         pass
 
 
+@unittest.skipIf(sync_playwright is None, "Install Playwright to run browser-level checks.")
 class DashboardBrowserTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
