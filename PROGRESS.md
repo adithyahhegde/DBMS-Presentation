@@ -649,3 +649,31 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - GitHub's current public-runner documentation lists ubuntu-latest as 4 vCPU, 16 GB RAM and 14 GB SSD; standard runner usage is free and unlimited for public repositories. This does not guarantee usable disk space after image and service overhead.
 - DBMSBenchmarker documentation supports keeping runs, warm-ups, timers and result-set comparison explicit rather than collapsing unlike timing boundaries.
 - Revisited wpgaurav/design-slop SKILL.md, symptom catalogue and before/after examples; agshinrajabov/no-slop-design SKILL.md; and samber/cc-skills frontend-design-deslop SKILL.md. No UI changes were warranted for a measurement-provenance improvement.
+
+
+## 2026-12-25 — Propagate and recover host disk-headroom evidence
+
+### Completed in this batch
+- Inspected the latest main commits (ending at `af697ee`), runner, paired summarizer, publisher, catalogue renderer, tests and existing Actions artifacts before changing the pipeline.
+- Downloaded the original unexpired artifacts for workflow runs 51663594755 (#13) and 51663603800 (#14). Inspected both metadata files per engine; host disk observations were present in the raw artifacts but were dropped by the paired summary and publisher.
+- Extended the CI resource JSON to carry the same `host_disk_observation` object as the engine metadata.
+- Added paired-summary validation for root filesystem metric/scope, integer byte values, filesystem bounds, minimum-free consistency and sampling metadata; the resource copy must match metadata exactly.
+- Added the disk observation to each engine paired summary and required it at publication time.
+- Extended the independent-session aggregator to validate and preserve optional historical disk observations without rejecting legacy sessions that predate the instrumentation.
+- Extended browser validation, resource-history copy and independent-session CSV with separate host-disk rows. Historical runs without a disk sample remain valid and display as not recorded.
+- Backfilled original disk observations for runs #13 and #14 from their downloaded engine metadata. No values were inferred from timing summaries.
+- Renamed the dashboard resource-history label so host disk is not incorrectly presented as memory.
+
+### Recovered measurements
+- Runner root filesystem total reported by `shutil.disk_usage("/")`: 154,993,672,192 bytes (about 144.3 GiB) in both workflow artifacts.
+- Run #13 minimum free bytes: MySQL 89,855,377,408; PostgreSQL 89,455,763,456.
+- Run #14 minimum free bytes: PostgreSQL 89,601,933,312; MySQL 89,442,017,280.
+- These are host-wide root-filesystem observations, not database-specific volume consumption. The official GitHub public-runner documentation currently lists 14 GB SSD, which differs from the filesystem total observed inside these runner jobs. Both facts are documented; no scale increase is inferred from the discrepancy.
+
+### Verification boundary
+- Added Python tests for disk observation preservation, mismatched resource metadata and impossible minimum-free values.
+- Added publisher rejection coverage for invalid disk observations.
+- Added independent-session and browser tests for optional disk provenance and CSV export.
+- These tests are committed for GitHub Actions execution; no test pass is claimed until the resulting workflows complete.
+- No new database benchmark was triggered in this batch. The two recovered runs are existing real experiments.
+- No public deployment was performed.

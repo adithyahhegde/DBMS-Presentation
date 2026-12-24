@@ -178,7 +178,7 @@ def main() -> int:
     metadata["memory_measurement"] = memory
     metadata["memory_metric"] = memory["metric"]
     metadata_path.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
-    resource_path.write_text(json.dumps({"engine": args.engine, "scale_rows": args.scale, **memory}, indent=2), encoding="utf-8")
+    resource_path.write_text(json.dumps({"engine": args.engine, "scale_rows": args.scale, **memory, "host_disk_observation": metadata["host_disk_observation"]}, indent=2), encoding="utf-8")
     print("Peak database-container memory: %s bytes (%s samples)" % (memory["peak_usage_bytes"], len(samples)))
     print("Minimum host root-filesystem free space: %s bytes (%s samples)" % (metadata["host_disk_observation"]["minimum_free_bytes_observed"], len(disk_samples)))
     return 0

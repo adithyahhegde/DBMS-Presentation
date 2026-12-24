@@ -47,6 +47,18 @@ def load_session(path: Path) -> dict:
             raise ValueError(f"{path}: invalid {engine} batch-memory sample count")
         if "entire engine benchmark batch" not in str(memory.get("scope", "")):
             raise ValueError(f"{path}: {engine} memory scope is not a whole-engine batch observation")
+        disk = engine_meta.get("host_disk_observation")
+        if disk is not None:
+            keys = ("total_bytes_at_start", "free_bytes_at_start", "minimum_free_bytes_observed", "free_bytes_at_end")
+            if not isinstance(disk, dict) or disk.get("metric") != "host_root_filesystem_free_bytes" or "runner root filesystem" not in str(disk.get("scope", "")):
+                raise ValueError(f"{path}: invalid {engine} host disk observation")
+            if any(not isinstance(disk.get(key), int) or isinstance(disk.get(key), bool) for key in keys):
+                raise ValueError(f"{path}: invalid {engine} host disk byte values")
+            total, start_free, minimum_free, end_free = (disk[key] for key in keys)
+            if total <= 0 or any(value < 0 or value > total for value in (start_free, minimum_free, end_free)) or minimum_free > min(start_free, end_free):
+                raise ValueError(f"{path}: {engine} host disk values exceed filesystem capacity")
+            if not isinstance(disk.get("sample_count"), int) or disk["sample_count"] < 2 or not isinstance(disk.get("sample_interval_seconds"), (int, float)) or disk["sample_interval_seconds"] < 0.5:
+                raise ValueError(f"{path}: invalid {engine} host disk sampling metadata")
         if set(data["workload_summary"][engine]) != set(WORKLOADS):
             raise ValueError(f"{path}: {engine} workload set is incomplete")
         for workload in WORKLOADS:
@@ -120,6 +132,10 @@ def aggregate(paths: list[Path]) -> tuple[dict, list[dict]]:
         "direction_consistency": comparisons,
         "batch_memory_observations": {
             engine: [{"workflow_run_id": s["workflow_run_id"], "peak_usage_bytes": s["engines"][engine]["batch_memory"]["peak_usage_bytes"], "sample_count": s["engines"][engine]["batch_memory"]["sample_count"], "scope": s["engines"][engine]["batch_memory"].get("scope")} for s in sessions]
+            for engine in ENGINES
+        },
+        "host_disk_observations": {
+            engine: [{"workflow_run_id": s["workflow_run_id"], **s["engines"][engine]["host_disk_observation"]} for s in sessions if s["engines"][engine].get("host_disk_observation") is not None]
             for engine in ENGINES
         },
     }

@@ -28,12 +28,16 @@ class PairedSummaryTests(unittest.TestCase):
                 "workflow_run_attempt": "1", "engine_order": "mysql,postgresql",
                 "memory_measurement": {"metric": "peak_database_container_memory_bytes", "peak_usage_bytes": 1000,
                     "container_memory_limit_bytes": 8_000_000, "sample_count": 3,
-                    "scope": "entire engine benchmark batch: data preparation and queries"}
+                    "scope": "entire engine benchmark batch: data preparation and queries"},
+                "host_disk_observation": {"metric": "host_root_filesystem_free_bytes",
+                    "scope": "runner root filesystem; shared host capacity", "sample_interval_seconds": 1.0,
+                    "sample_count": 3, "total_bytes_at_start": 10000, "free_bytes_at_start": 8000,
+                    "minimum_free_bytes_observed": 7000, "free_bytes_at_end": 7500}
             }
             (self.directory / f"{stem}.metadata.json").write_text(json.dumps(metadata))
             resources = {"engine": engine, "scale_rows": 1_000_000,
                 "metric": "peak_database_container_memory_bytes", "peak_usage_bytes": 1000,
-                "sample_count": 3, "scope": "entire engine benchmark batch"}
+                "sample_count": 3, "scope": "entire engine benchmark batch", "host_disk_observation": metadata["host_disk_observation"]}
             (self.directory / f"{stem}.resources.json").write_text(json.dumps(resources))
             with (self.directory / f"{stem}.csv").open("w", newline="") as f:
                 writer = csv.DictWriter(f, fieldnames=["workload", "repetition", "duration_ms", "record_type", "result_type", "run_id", "engine", "scale_rows", "status", "timing_boundary"])
@@ -71,6 +75,26 @@ class PairedSummaryTests(unittest.TestCase):
         data["source_revision"] = "different"
         path.write_text(json.dumps(data))
         with self.assertRaisesRegex(ValueError, "source_revision"):
+            summarize(self.directory, 1_000_000)
+
+    def test_preserves_host_disk_observation_in_paired_summary(self):
+        summary, _ = summarize(self.directory, 1_000_000)
+        self.assertEqual(summary["engines"]["mysql"]["host_disk_observation"]["minimum_free_bytes_observed"], 7000)
+
+    def test_rejects_host_disk_resource_metadata_mismatch(self):
+        path = self.directory / "mysql-1m.resources.json"
+        data = json.loads(path.read_text())
+        data["host_disk_observation"]["minimum_free_bytes_observed"] = 6000
+        path.write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError, "host disk observation does not match"):
+            summarize(self.directory, 1_000_000)
+
+    def test_rejects_host_disk_minimum_above_boundary(self):
+        path = self.directory / "mysql-1m.metadata.json"
+        data = json.loads(path.read_text())
+        data["host_disk_observation"]["minimum_free_bytes_observed"] = 9000
+        path.write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError, "minimum host disk"):
             summarize(self.directory, 1_000_000)
 
     def test_rejects_memory_metadata_mismatch(self):

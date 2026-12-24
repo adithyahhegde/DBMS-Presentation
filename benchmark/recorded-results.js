@@ -24,6 +24,16 @@ function validSession(run){
      !Number.isFinite(memory.sample_interval_seconds)||memory.sample_interval_seconds<=0||
      typeof memory.source!=="string"||!memory.source.trim()||
      !String(memory.scope||"").includes("entire engine benchmark batch"))return false;
+  const disk=run.engines[engine].host_disk_observation;
+  if(disk!==undefined&&(!disk||disk.metric!=="host_root_filesystem_free_bytes"||
+     !String(disk.scope||"").includes("runner root filesystem")||
+     !Number.isSafeInteger(disk.total_bytes_at_start)||disk.total_bytes_at_start<=0||
+     !Number.isSafeInteger(disk.free_bytes_at_start)||disk.free_bytes_at_start<0||disk.free_bytes_at_start>disk.total_bytes_at_start||
+     !Number.isSafeInteger(disk.minimum_free_bytes_observed)||disk.minimum_free_bytes_observed<0||
+     disk.minimum_free_bytes_observed>Math.min(disk.free_bytes_at_start,disk.free_bytes_at_end)||
+     !Number.isSafeInteger(disk.free_bytes_at_end)||disk.free_bytes_at_end<0||disk.free_bytes_at_end>disk.total_bytes_at_start||
+     !Number.isInteger(disk.sample_count)||disk.sample_count<2||
+     !Number.isFinite(disk.sample_interval_seconds)||disk.sample_interval_seconds<0.5))return false;
   const summary=run.workload_summary[engine];
   if(!summary||Object.keys(summary).length!==WORKLOADS.length||!WORKLOADS.every(workload=>Object.hasOwn(summary,workload)))return false;
   for(const workload of WORKLOADS){
@@ -52,7 +62,7 @@ function csvCell(value){const text=String(value??"");return /[",\r\n]/.test(text
 function buildSessionCsv(runs){
  const cohort=compatibleSessionCohort(runs);
  if(cohort.length<2)throw new Error("At least two compatible sessions are required for export.");
- const lines=[["record_type","scale_rows","engine","workload","independent_sessions","mean_of_session_means_ms","median_session_mean_ms","between_session_sample_sd_ms","min_session_mean_ms","max_session_mean_ms","sessions_lower_mean","session_workflow_run_ids","session_mean_ms_values","workflow_run_id","workflow_run_number","peak_batch_memory_bytes","peak_batch_memory_mib","memory_sample_count","memory_scope"].map(csvCell).join(",")];
+ const lines=[["record_type","scale_rows","engine","workload","independent_sessions","mean_of_session_means_ms","median_session_mean_ms","between_session_sample_sd_ms","min_session_mean_ms","max_session_mean_ms","sessions_lower_mean","session_workflow_run_ids","session_mean_ms_values","workflow_run_id","workflow_run_number","peak_batch_memory_bytes","peak_batch_memory_mib","memory_sample_count","memory_scope","host_disk_metric","host_disk_minimum_free_bytes","host_disk_minimum_free_gib","host_disk_sample_count","host_disk_scope"].map(csvCell).join(",")];
  const order=["select","join","count","sum","insert","update"];
  for(const workload of order){
   const mysql=cohort.map(run=>run.workload_summary.mysql[workload].mean_ms);
@@ -68,7 +78,9 @@ function buildSessionCsv(runs){
  }
  for(const run of cohort)for(const engine of ["postgresql","mysql"]){
   const memory=run.engines?.[engine]?.batch_memory||{};
-  lines.push(["batch_memory",run.scale_rows,engine,"",cohort.length,"","","","","","",cohort.map(item=>item.workflow_run_id).join(";"),"",run.workflow_run_id,run.workflow_run_number,memory.peak_usage_bytes,Number.isFinite(memory.peak_usage_bytes)?memory.peak_usage_bytes/1048576:"",memory.sample_count,memory.scope].map(csvCell).join(","));
+  lines.push(["batch_memory",run.scale_rows,engine,"",cohort.length,"","","","","","",cohort.map(item=>item.workflow_run_id).join(";"),"",run.workflow_run_id,run.workflow_run_number,memory.peak_usage_bytes,Number.isFinite(memory.peak_usage_bytes)?memory.peak_usage_bytes/1048576:"",memory.sample_count,memory.scope,"","","","",""].map(csvCell).join(","));
+  const disk=run.engines?.[engine]?.host_disk_observation;
+  if(disk)lines.push(["host_disk_headroom",run.scale_rows,engine,"",cohort.length,"","","","","","",cohort.map(item=>item.workflow_run_id).join(";"),"",run.workflow_run_id,run.workflow_run_number,"","",disk.sample_count,disk.scope,disk.metric,disk.minimum_free_bytes_observed,disk.minimum_free_bytes_observed/1073741824,disk.sample_count,disk.scope].map(csvCell).join(","));
  }
  return lines.join("\r\n")+"\r\n";
 }
@@ -94,7 +106,7 @@ function renderSessionComparison(runs,doc){
  if(cohort.length<2){
    body.innerHTML='<tr class="empty"><td colspan="4">At least two compatible independent sessions are needed for a cross-session comparison.</td></tr>';
    meta.textContent=cohort.length+" COMPATIBLE SESSION"+(cohort.length===1?"":"S")+" · INSUFFICIENT FOR COMPARISON";
-   memory.textContent="No cross-session memory history available.";
+   memory.textContent="No cross-session resource history available.";
    return null;
  }
  const labels={select:"SELECT",join:"JOIN",count:"COUNT",sum:"SUM",insert:"INSERT",update:"UPDATE"};
@@ -118,8 +130,12 @@ function renderSessionComparison(runs,doc){
    const label="Run #"+run.workflow_run_number;
    const pg=run.engines?.postgresql?.batch_memory?.peak_usage_bytes;
    const my=run.engines?.mysql?.batch_memory?.peak_usage_bytes;
-   return label+": PostgreSQL "+(Number.isFinite(pg)?(pg/1048576).toFixed(1)+" MiB":"n/a")+
-     " · MySQL "+(Number.isFinite(my)?(my/1048576).toFixed(1)+" MiB":"n/a");
+   const pgDisk=run.engines?.postgresql?.host_disk_observation?.minimum_free_bytes_observed;
+   const myDisk=run.engines?.mysql?.host_disk_observation?.minimum_free_bytes_observed;
+   return label+": batch memory — PostgreSQL "+(Number.isFinite(pg)?(pg/1048576).toFixed(1)+" MiB":"n/a")+
+     ", MySQL "+(Number.isFinite(my)?(my/1048576).toFixed(1)+" MiB":"n/a")+
+     "; host root minimum free — PostgreSQL "+(Number.isFinite(pgDisk)?(pgDisk/1073741824).toFixed(1)+" GiB":"not recorded")+
+     ", MySQL "+(Number.isFinite(myDisk)?(myDisk/1073741824).toFixed(1)+" GiB":"not recorded");
  }).join(" | ");
  return {sessions:cohort.length,rows};
 }

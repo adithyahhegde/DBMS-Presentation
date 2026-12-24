@@ -31,7 +31,7 @@ Six statements are measured separately: SELECT, JOIN, COUNT, SUM, INSERT and UPD
 
 - CSV measurements and a companion JSON metadata file are written to the output path.
 - Successful executions are labelled empirical_client_observation.
-- Memory is null: no defensible comparable memory collection is implemented.
+- The direct CLI does not collect memory or host-disk samples. The GitHub Actions wrapper adds Docker container-memory and host root-filesystem headroom observations with explicit scopes.
 - Single client; no concurrency test. Schema is simplified, not a full reproduction of the paper's grocery schema.
 - Runs on different hosts or resource configurations must not be combined into a direct ranking.
 - Cache state is uncontrolled. Three repetitions do not imply a controlled cold-cache experiment.
@@ -42,14 +42,14 @@ Six statements are measured separately: SELECT, JOIN, COUNT, SUM, INSERT and UPD
 
 For server-side asynchronous jobs, use [BENCHMARK_API.md](BENCHMARK_API.md). The API uses engine-specific variables (DB_POSTGRESQL_* and DB_MYSQL_*), maps them to the CLI's standard DB_* variables in each worker subprocess, and does not expose credentials. API jobs require pre-created tables and never invoke destructive preparation.
 
-This is an initial real-execution milestone, not full validation of the paper. No measurements are included in the repository.
+This is an initial real-execution milestone, not full validation of the paper. The static dashboard catalogue contains validated paired summaries; complete raw CSVs and metadata remain in the linked Actions artifacts.
 
 
 ## No-laptop 1M-row paired run
 
 The repository's **Controlled PostgreSQL and MySQL benchmark** GitHub Actions workflow provisions PostgreSQL 17 and MySQL 8.4 service containers on the same ephemeral public-repository runner. It applies 2 vCPU / 8 GiB memory ceilings to each database container, alternates engine order by workflow run number, and executes both engines sequentially. It prepares 1M rows, refreshes table statistics after loading, and runs all six statements with one untimed warm-up and three measured repetitions. The write-probe baseline and each INSERT/UPDATE batch are 10,000 rows; INSERT keys are outside the baseline key range. It currently does not attempt 3M or 5M.
 
-The wrapper `scripts/run_ci_benchmark.py` samples the database container's Docker-reported memory every second. The peak covers the complete engine batch, including data preparation and warm-ups; it is not a per-query memory measurement. It also samples free space on the runner root filesystem at the same interval and records the starting, minimum-observed and ending free bytes. This is host-wide filesystem headroom, not a measurement attributable to the database container or its writable layer. It is intended to inform later scale-capacity decisions; one 1M observation does not establish that 3M or 5M will fit. The metadata records the exact engine version, runner details, resource limits, memory peak, host disk observation, sample counts and source revision. Raw measurement CSV and metadata are uploaded as a 14-day GitHub Actions artifact.
+The wrapper `scripts/run_ci_benchmark.py` samples the database container's Docker-reported memory every second. The peak covers the complete engine batch, including data preparation and warm-ups; it is not a per-query memory measurement. It also samples free space on the runner root filesystem at the same interval and records the starting, minimum-observed and ending free bytes. This is host-wide filesystem headroom, not a measurement attributable to the database container or its writable layer. It is intended to inform later scale-capacity decisions; one 1M observation does not establish that 3M or 5M will fit. The metadata and resource JSON both record the exact engine version, runner details, resource limits, Docker memory peak, host root-filesystem disk observation, sample counts and source revision. The paired summarizer verifies that the disk observation matches between the two files before publication. Raw measurement CSV and metadata are uploaded as a GitHub Actions artifact with 90-day retention.
 
 After both engines finish, `scripts/summarize_ci_benchmark.py` validates that the paired run contains exactly 18 completed measurements per engine, three repetitions for each of the six workloads, matching source/run provenance, identical timing boundaries, and internally consistent batch-memory metadata. It emits `paired-summary.json` and `paired-summary.csv` with mean, median, sample standard deviation, min/max and coefficient of variation per engine/workload, plus a descriptive per-workload mean ratio. It does not declare an overall winner. The workflow retains the complete artifact for 90 days.
 

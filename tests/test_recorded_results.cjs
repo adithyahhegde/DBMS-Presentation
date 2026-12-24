@@ -12,7 +12,7 @@ function sample(){
    engine,scale_rows:1000000,metric:"peak_database_container_memory_bytes",peak_usage_bytes:peak,
    container_memory_limit_bytes:8589934592,sample_count:10,sample_interval_seconds:1,
    source:"docker stats .MemUsage on Linux",scope:"entire engine benchmark batch: preparation, warm-up and measured queries"
-  }};
+  },host_disk_observation:{metric:"host_root_filesystem_free_bytes",scope:"runner root filesystem; shared host capacity",total_bytes_at_start:10000000000,free_bytes_at_start:8000000000,minimum_free_bytes_observed:7000000000,free_bytes_at_end:7500000000,sample_count:10,sample_interval_seconds:1}};
  }
  return {result_type:"empirical_client_observation_catalogue",runs:[{
   workflow_run_id:"42",workflow_run_number:8,source_revision:"abc123",scale_rows:1000000,
@@ -45,6 +45,8 @@ test("exports descriptive session means and separately scoped batch memory",()=>
  assert.match(csv,/batch_memory,1000000,postgresql/);
  assert.match(csv,/entire engine benchmark batch/);
  assert.match(csv,/peak_batch_memory_mib/);
+ assert.match(csv,/host_disk_headroom/);
+ assert.match(csv,/host_disk_minimum_free_gib/);
 });
 test("refuses cross-session CSV when fewer than two compatible runs exist",()=>{
  const {buildSessionCsv}=require("../benchmark/recorded-results.js");
@@ -71,6 +73,7 @@ test("rejects batch-memory observations above the declared container limit",()=>
  const data=sample();data.runs[0].engines.mysql.batch_memory.peak_usage_bytes=9000000000;
  assert.equal(require("../benchmark/recorded-results.js").validSession(data.runs[0]),false);
 });
+test("rejects invalid host disk data while allowing legacy sessions without it",()=>{const data=sample();data.runs[0].engines.mysql.host_disk_observation.minimum_free_bytes_observed=9000000000;assert.equal(require("../benchmark/recorded-results.js").validSession(data.runs[0]),false);const legacy=sample().runs[0];delete legacy.engines.mysql.host_disk_observation;assert.equal(require("../benchmark/recorded-results.js").validSession(legacy),true);});
 test("rejects duplicate workflow IDs in a cohort",()=>{
  const data=sample(),copy=JSON.parse(JSON.stringify(data.runs[0]));
  assert.equal(renderSessionComparison([data.runs[0],copy],fakeDocument()),null);
