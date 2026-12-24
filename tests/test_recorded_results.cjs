@@ -1,6 +1,26 @@
 const test=require("node:test");const assert=require("node:assert/strict");const {renderCatalogue,renderSessionComparison}=require("../benchmark/recorded-results.js");
 function fakeDocument(){const ids=["recorded-status","recorded-body","recorded-meta","recorded-memory","recorded-run-link","recorded-session-body","recorded-session-meta","recorded-memory-history"];const values=Object.fromEntries(ids.map(id=>[id,{textContent:"",innerHTML:"",hidden:false,href:"",title:""}]));return {getElementById:id=>values[id],values};}
-function sample(){const workload={};for(const w of ["select","join","count","sum","insert","update"]){workload[w]={mean_ms:w==="insert"?5:10};}return {result_type:"empirical_client_observation_catalogue",runs:[{workflow_run_id:"42",workflow_run_number:8,scale_rows:1000000,run_url:"https://github.com/a/b/actions/runs/42",engines:{postgresql:{batch_memory:{peak_usage_bytes:1048576,scope:"entire engine benchmark batch: preparation, warm-up and measured queries"}},mysql:{batch_memory:{peak_usage_bytes:2097152,scope:"entire engine benchmark batch: preparation, warm-up and measured queries"}}},workload_summary:{mysql:JSON.parse(JSON.stringify(workload)),postgresql:JSON.parse(JSON.stringify(workload))}}]};}
+function sample(){
+ const workloads={};
+ for(const w of ["select","join","count","sum","insert","update"]){
+  const values=w==="insert"?[4,5,6]:[9,10,11];
+  workloads[w]={mean_ms:values.reduce((a,b)=>a+b,0)/3,repetitions_ms:values};
+ }
+ const engines={};
+ for(const [engine,peak] of [["postgresql",1048576],["mysql",2097152]]){
+  engines[engine]={version:engine==="postgresql"?"17.12":"8.4.13",batch_memory:{
+   engine,scale_rows:1000000,metric:"peak_database_container_memory_bytes",peak_usage_bytes:peak,
+   container_memory_limit_bytes:8589934592,sample_count:10,sample_interval_seconds:1,
+   source:"docker stats .MemUsage on Linux",scope:"entire engine benchmark batch: preparation, warm-up and measured queries"
+  }};
+ }
+ return {result_type:"empirical_client_observation_catalogue",runs:[{
+  workflow_run_id:"42",workflow_run_number:8,source_revision:"abc123",scale_rows:1000000,
+  run_url:"https://github.com/a/b/actions/runs/42",
+  method:{schema:"simplified customer/sales_order/write_probe",timing_boundary:"client fetch and commit",repetitions:3,warmups:1},
+  engines,workload_summary:{mysql:JSON.parse(JSON.stringify(workloads)),postgresql:JSON.parse(JSON.stringify(workloads))}
+ }]};
+}
 test("renders validated six-operation recorded comparison and batch memory",()=>{const doc=fakeDocument();renderCatalogue(sample(),doc);assert.equal((doc.values["recorded-body"].innerHTML.match(/<tr>/g)||[]).length,6);assert.match(doc.values["recorded-meta"].textContent,/RUN #8/);assert.match(doc.values["recorded-memory"].textContent,/1.0 MiB/);assert.equal(doc.values["recorded-run-link"].hidden,false);});
 test("empty catalogue is explicit and does not invent results",()=>{const doc=fakeDocument();renderCatalogue({result_type:"empirical_client_observation_catalogue",runs:[]},doc);assert.match(doc.values["recorded-status"].textContent,/No validated runs/);assert.match(doc.values["recorded-body"].innerHTML,/No recorded/);});
 test("rejects illustrative data",()=>{assert.throws(()=>renderCatalogue({result_type:"illustrative_simulation",runs:[]},fakeDocument()),/unsupported format/);});
@@ -34,4 +54,26 @@ test("CSV quotes embedded commas, quotes and newlines",()=>{
  runs[0].workflow_run_id='run,"42"'+String.fromCharCode(10)+'line';
  const csv=buildSessionCsv(runs);
  assert.ok(csv.includes('"run,""42""'+String.fromCharCode(10)+'line;43"'));
+});
+
+test("rejects a repetition list that does not match declared method",()=>{
+ const data=sample();data.runs[0].workload_summary.mysql.select.repetitions_ms=[9,10];
+ assert.equal(require("../benchmark/recorded-results.js").validSession(data.runs[0]),false);
+ assert.equal(renderSessionComparison(data.runs,fakeDocument()),null);
+});
+test("rejects a stored mean that disagrees with repetition values",()=>{
+ const data=sample();data.runs[0].workload_summary.mysql.select.mean_ms=999;
+ assert.equal(require("../benchmark/recorded-results.js").validSession(data.runs[0]),false);
+});
+test("rejects batch-memory observations above the declared container limit",()=>{
+ const data=sample();data.runs[0].engines.mysql.batch_memory.peak_usage_bytes=9000000000;
+ assert.equal(require("../benchmark/recorded-results.js").validSession(data.runs[0]),false);
+});
+test("rejects duplicate workflow IDs in a cohort",()=>{
+ const data=sample(),copy=JSON.parse(JSON.stringify(data.runs[0]));
+ assert.equal(renderSessionComparison([data.runs[0],copy],fakeDocument()),null);
+});
+test("rejects a malformed latest catalogue entry instead of rendering its means",()=>{
+ const data=sample();delete data.runs[0].method;
+ assert.throws(()=>renderCatalogue(data,fakeDocument()),/failed empirical provenance/);
 });
