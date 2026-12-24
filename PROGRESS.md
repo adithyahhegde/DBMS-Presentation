@@ -128,3 +128,23 @@
 - No live database integration test has run. GitHub Actions run status must be checked after workflow dispatch completes.
 - The generated schema is intentionally simplified and must not be described as an exact reproduction of the paper schema.
 - Memory is not measured. A future implementation must choose a documented source and avoid cross-engine ranking unless comparable host-level measurement is possible.
+
+
+## 2026-12-24 — Runner safety and reproducibility metadata (spec 1.1)
+
+### Completed
+- Re-inspected the current runner, tests, CLI documentation, API contract, focused experiment specification and static dashboard before changing the implementation.
+- Added an explicit destructive-operation acknowledgement: `--prepare` now exits before opening a database connection unless `--allow-destructive-prepare` is also supplied. This matters because preparation drops same-named tables.
+- Expanded run metadata to record database server version, Python driver version, logical CPU count, table row counts, write batch size, cache/warm-up policy and the SELECT/JOIN ordering detail.
+- Incremented the experiment specification version to 1.1 and documented the changed safety and measurement disclosures.
+- Added a unit test proving the destructive-prepare guard fails before connection creation.
+- Updated README and runner instructions with the new explicit acknowledgement flag.
+
+### Research/design review
+- Rechecked the current Design Slop symptom catalogue: avoid generic callout/card treatments, keep one primary action, and test the actual workflow rather than screenshot composition. The existing lab-notebook layout already follows a restrained hierarchy; no cosmetic redesign was warranted in this batch.
+- Rechecked no-slop-design's research-before-style approach and frontend-design-deslop's requirement to design complete component states and accessibility rather than add decorative elements. The next UI work remains gated on a real backend contract and real run states.
+
+### Verification and remaining limitations
+- Added a regression test, but this environment did not provide a local database instance or an executed Python test result in this run. Do not claim live database validation or passing CI until GitHub Actions confirms it.
+- Metadata now makes cache policy explicit, but cache state is still uncontrolled. The runner remains a single-client CLI, not a hosted API.
+- Memory remains unmeasured. PostgreSQL/MySQL live end-to-end runs, browser-to-runner integration, deployment and cross-engine same-host comparability remain outstanding.
