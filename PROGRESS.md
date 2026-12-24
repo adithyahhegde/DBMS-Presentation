@@ -209,3 +209,25 @@
 ### Final verification record
 
 Final consolidated milestone commit passed all three GitHub Actions workflows: [static site checks](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51560257411), [API tests](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51560257412), and [runner/API tests](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51560257406). No real DB credentials were available, so these are contract/unit/CLI checks, not a live database benchmark.
+
+
+## 2026-12-24 — Worker reliability, secret isolation and live-client contract tests
+
+### Inspected before changes
+- Rechecked latest main commit, dashboard live client, API, CLI runner, Python tests, CI workflows, experiment specification and README.
+- Confirmed live-client mapping preserves separate COUNT/SUM statements and per-workload ranking. No API host or real DB connection is configured.
+
+### Implemented
+- Explicitly close SQLite connections; enable WAL and bounded busy timeout.
+- Recover queued/running jobs after service restart by marking them failed with a warning rather than silently leaving them stuck or replaying possibly partial writes.
+- Persist unexpected worker setup/execution failures and executor submission failures.
+- Convert subprocess timeout to a bounded job error.
+- Pass only selected engine credentials to the benchmark child process; strip the other engine's credentials, API token, CORS settings and inherited generic DB credentials.
+- Bound diagnostics and redact configured database passwords before storing job errors.
+- Add Node contract tests for category-to-workload mapping, COUNT/SUM separation, mean/ranking, no false winner with one engine, and CSV escaping/provenance.
+- Extend main CI to run Python and Node tests.
+- Document worker restart and credential isolation behaviour.
+
+### Verification boundary
+- CI contract tests use mocked runner execution; they do not prove real PostgreSQL/MySQL connectivity or empirical timing.
+- Browser visual testing, hosted API and live database execution remain outstanding.
