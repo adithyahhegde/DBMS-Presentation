@@ -10,7 +10,7 @@ There are three distinct components:
 2. **Experimental CLI runner:** executes six predefined SQL operations against a real PostgreSQL or MySQL database supplied by the operator.
 3. **Experimental asynchronous API:** authenticated job submission, sequential engine execution, SQLite job persistence, status polling and result retrieval. The dashboard now includes a live mode that can call this API when an operator supplies its URL and bearer token. The API is not deployed.
 
-The first completed 1M paired run is retained as a GitHub Actions artifact and its raw CSV/metadata were inspected. A validation-and-summary step now checks paired provenance and measurement completeness before generating descriptive output. Do not treat a single run as a stable ranking.
+Two successful 1M paired PostgreSQL/MySQL sessions have been retained as GitHub Actions artifacts and inspected. A separate multi-session tool now compares independent workflow sessions without treating within-run repetitions as independent samples. A validation-and-summary step now checks paired provenance and measurement completeness before generating descriptive output. Do not treat a single run as a stable ranking.
 
 ## Browser dashboard
 
