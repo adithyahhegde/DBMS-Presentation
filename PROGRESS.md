@@ -258,3 +258,9 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - The new browser suite has been added but its GitHub Actions run is pending; no browser test is claimed as passing until the run completes.
 - The mocked live flow verifies UI/API contract handling only. It does not connect to a real database.
 - No live benchmark, database host, API deployment or empirical result was created in this batch.
+
+
+### Browser-test failure and correction
+- The first Chromium run exposed an overly strict assertion about engine ordering. The UI intentionally submits the checked-engine order (MySQL before PostgreSQL), while the test had assumed the reverse.
+- Corrected the test to assert the required engine set, not a presentation-dependent order. The other three browser checks passed on the first run: simulation/export, stale-result clearing, and mobile page overflow.
+- The corrected test is committed; its rerun is pending. No pass is claimed yet for the complete browser suite.
