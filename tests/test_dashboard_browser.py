@@ -170,6 +170,7 @@ class DashboardBrowserTests(unittest.TestCase):
         self.assertIn("SD", self.page.locator("#recorded-session-body").inner_text())
         self.assertIn("Run #8", self.page.locator("#recorded-memory-history").inner_text())
         self.assertIn("Run #12", self.page.locator("#recorded-memory-history").inner_text())
+        self.assertNotIn("\\n", self.page.locator("body").inner_text())
 
     def test_empty_recorded_results_stays_explicit(self):
         self.page.route("**/data/recorded-results.json",
