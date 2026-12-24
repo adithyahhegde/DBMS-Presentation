@@ -96,6 +96,12 @@ Keep credentials in environment variables. Never commit passwords, tokens, conne
 - PROGRESS.md — development evidence and limitations
 
 
+## Recorded empirical results in the dashboard
+
+The controlled benchmark workflow validates each paired run, uploads its complete raw CSV/metadata/resource artifact for 90 days, then publishes only the compact validated paired-summary.json into data/recorded-results.json on main. The dashboard's Recorded experiments section reads this static catalogue and shows the latest paired session's six operation means plus the two batch-memory observations. Each session links back to its Actions run, where the raw artifact can be downloaded. The catalogue retains the 20 newest published sessions. A failed or incomplete benchmark never reaches the publish step. This path does not use the experimental API and does not convert illustrative model values into empirical values.
+
+The publisher requires the workflow to run on main and the repository Actions setting to permit GITHUB_TOKEN to write contents. It pushes only the data/recorded-results.json path; that path is intentionally excluded from the benchmark workflow's push trigger to avoid a benchmark loop. GitHub Pages is not automatically enabled by this code: the repository owner must select Settings → Pages → Build and deployment → GitHub Actions before a public hosted page exists. The dashboard can also be served locally from the repository root.
+
 ## Comparing independent benchmark sessions
 
 A single workflow run contains three repetitions per SQL statement. Those repetitions are not independent experiment sessions. To inspect repeatability across separate workflow runs, download each run's validated `paired-summary.json` from its Actions artifact, place the files in one local folder, and run:
