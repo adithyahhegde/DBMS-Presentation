@@ -2,16 +2,16 @@ import unittest
 from benchmark.runner import SCALES, WORKLOADS, SPEC_VERSION, measure_one
 
 class Cursor:
-    def __init__(self): self.affected=3
+    def __init__(self, verified=3): self.affected=3; self.verified=verified
     def __enter__(self): return self
     def __exit__(self,*args): return False
     def execute(self,sql,params=()): self.sql=sql
     def executemany(self,sql,params): self.affected=len(params)
     def fetchmany(self,size): return []
-    def fetchone(self): return (self.affected,)
+    def fetchone(self): return (self.verified,)
 
 class Connection:
-    def __init__(self): self.c=Cursor(); self.commits=0
+    def __init__(self,verified=3): self.c=Cursor(verified); self.commits=0
     def cursor(self): return self.c
     def commit(self): self.commits+=1
 
@@ -27,7 +27,7 @@ class RunnerTests(unittest.TestCase):
         for w in ("insert","update"):
             c=Connection(); self.assertGreater(measure_one(c,w,3),0); self.assertGreaterEqual(c.commits,2)
     def test_failed_write_verification_surfaces(self):
-        c=Connection(); c.c.affected=2
-        with self.assertRaises(RuntimeError): measure_one(c,"insert",3)
+        with self.assertRaises(RuntimeError):
+            measure_one(Connection(verified=2),"insert",3)
 
 if __name__=="__main__": unittest.main()
