@@ -1,0 +1,40 @@
+name: Deploy DB Performance Lab to GitHub Pages
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "benchmark/live-client.js"
+      - "benchmark/recorded-results.js"
+      - "data/recorded-results.json"
+      - ".github/workflows/pages.yml"
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: Assemble static dashboard only
+        run: |
+          mkdir -p _site/benchmark _site/data
+          cp index.html _site/index.html
+          cp benchmark/live-client.js benchmark/recorded-results.js _site/benchmark/
+          cp data/recorded-results.json _site/data/
+          touch _site/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
