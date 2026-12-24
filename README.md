@@ -30,9 +30,17 @@ Open index.html in a modern browser or serve the repository folder with Python's
 
 The CLI and API support PostgreSQL and MySQL only. The API requires engine-specific credentials configured on the server. It checks driver and credential configuration before accepting a job; actual connectivity is only tested by the worker. The API never accepts arbitrary SQL. The target benchmark schema and exact sales_order row count must already exist; API jobs do not perform destructive preparation.
 
-The dashboard live mode submits predefined workload IDs to the API, polls the job and renders returned records. It requests three repetitions. COUNT and SUM remain separate in raw output and are ranked separately. SELECT/JOIN include complete client fetch, COUNT/SUM include scalar result fetch, and INSERT/UPDATE include commit. Memory is not measured. This is client-observed timing, not pure server execution time.
+The dashboard live mode submits predefined workload IDs to the API, polls the job and renders returned records. It requests three measured repetitions after one untimed warm-up per workload. COUNT and SUM remain separate in raw output and are ranked separately. SELECT/JOIN include complete client fetch, COUNT/SUM include scalar result fetch, and INSERT/UPDATE include commit. Memory is not measured. This is client-observed timing, not pure server execution time.
 
 The schema is a simplified synthetic customer/sales_order workload, not a full reproduction of the paper's grocery schema. Use separate disposable databases and start at 1M rows. 3M and 5M are subject to capacity checks.
+
+## No-cost controlled benchmark run
+
+A separate GitHub Actions workflow, `.github/workflows/benchmark-integration.yml`, runs PostgreSQL 17 and MySQL 8.4 on the same public-repository hosted runner. It is available under **Actions → Controlled PostgreSQL and MySQL benchmark → Run workflow**. GitHub currently documents standard public-repository runners as 4 vCPU, 16 GB RAM and 14 GB SSD; the workflow caps each database service container at 2 vCPU and 8 GiB RAM, runs the engines sequentially, and alternates engine order between runs. It attempts only 1M rows, with one untimed warm-up and three measured repetitions for each of the six SQL statements. 3M and 5M are not assumed feasible.
+
+The workflow samples each database container's peak memory once per second across the full engine batch (including preparation and warm-ups). This is a run-level resource observation, not a per-query memory value. Docker's Linux CLI subtracts cache from its displayed memory usage. Raw CSV, engine metadata and a separate resource summary are uploaded as a 14-day Actions artifact. The hosted runner is ephemeral; this does not deploy the API or make dashboard live mode public. Exact database patch versions are recorded at runtime.
+
+This is a same-host, constrained, sequential comparison of two engines only. It is not the paper's four-engine VM experiment, and its runner storage/OS and schema remain different.
 
 ## Live-mode requirements
 

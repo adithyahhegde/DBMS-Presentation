@@ -43,3 +43,12 @@ Six statements are measured separately: SELECT, JOIN, COUNT, SUM, INSERT and UPD
 For server-side asynchronous jobs, use [BENCHMARK_API.md](BENCHMARK_API.md). The API uses engine-specific variables (DB_POSTGRESQL_* and DB_MYSQL_*), maps them to the CLI's standard DB_* variables in each worker subprocess, and does not expose credentials. API jobs require pre-created tables and never invoke destructive preparation.
 
 This is an initial real-execution milestone, not full validation of the paper. No measurements are included in the repository.
+
+
+## No-laptop 1M-row paired run
+
+The repository's **Controlled PostgreSQL and MySQL benchmark** GitHub Actions workflow provisions PostgreSQL 17 and MySQL 8.4 service containers on the same ephemeral public-repository runner. It applies 2 vCPU / 8 GiB memory ceilings to each database container, alternates engine order between runs, and executes both engines sequentially. It prepares 1M rows and runs all six statements with one untimed warm-up and three measured repetitions. It currently does not attempt 3M or 5M.
+
+The wrapper `scripts/run_ci_benchmark.py` samples the database container's Docker-reported memory every second. The peak covers the complete engine batch, including data preparation and warm-ups; it is not a per-query memory measurement. It records the exact engine version, runner details, resource limits, memory peak, sample count and source revision in the metadata/resource JSON. Raw measurement CSV and metadata are uploaded as a 14-day GitHub Actions artifact.
+
+This path requires no local database installation and no paid external database service. It is not a public API and does not feed results into the dashboard automatically. If you rerun the workflow later, download and preserve the artifact before its retention period expires.

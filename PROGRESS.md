@@ -272,3 +272,30 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - Runner/API/live-client workflow run 51568442209 completed successfully: Python suite reported 21 tests, OK, with the four browser tests intentionally skipped because that job does not install Playwright; the dedicated browser job ran them separately. The Node live-client suite passed all five tests.
 - The earlier browser assertion failure was test-only (engine checkbox order), corrected to compare the required engine set. The rerun passed.
 - These checks establish browser behavior against a mocked API, not live database connectivity, memory measurement, or deployment.
+
+
+## 2026-12-24 — No-laptop paired-engine execution path
+
+### Completed in this batch
+- Inspected the current main branch, latest commit `9f51b7c91526b066aecf420c2b09d064149f02eb`, runner, API, dashboard, tests, specification, documentation and Actions workflows.
+- Rechecked the published 2025 paper on ScienceDirect. Its abstract confirms four engines and controlled-VM comparison across 1M–5M records using execution time and memory. The project remains a focused partial replication.
+- Checked current official GitHub-hosted runner limits and service-container documentation. Public repositories currently receive standard 4-vCPU / 16-GB / 14-GB runners at no charge. The new workflow caps each DB container at 2 vCPU / 8 GiB and runs PostgreSQL/MySQL sequentially on the same host.
+- Added an opt-in, workflow-dispatchable GitHub Actions experiment using PostgreSQL 17 and MySQL 8.4, 1M rows, one untimed warm-up and three measured repetitions for SELECT, JOIN, COUNT, SUM, INSERT and UPDATE. Engine order alternates between workflow runs.
+- Added a Docker memory sampler that records peak database-container memory across the complete engine batch, plus sample count, interval, container limit, runner resources, source revision and exact DB version. This is batch-level memory context, not per-query memory.
+- Added unit tests for Docker memory parsing and warm-up exclusion. Updated the benchmark specification, runner guide and README with the hosted-runner method, limitations and artifact retention.
+
+### Research and design references checked
+- ScienceDirect paper DOI 10.1016/j.procs.2025.08.268.
+- GitHub-hosted runner specifications and service-container documentation.
+- Docker `docker stats` documentation; Linux CLI usage subtracts cache.
+- DBMSBenchmarker dashboard and options docs: preserve raw run data, expose underlying CSV, separate warm-ups from measured runs, and retain configuration and run dimensions.
+- wpgaurav/design-slop: read `SKILL.md`, symptom catalogue and before/after examples. Applied the advice to avoid fabricated proof, card soup, multiple primary actions and decorative additions.
+- agshinrajabov/no-slop-design: read its skill and existing design direction; retained the current product-specific lab-notebook system rather than introducing another visual language.
+- samber/cc-skills frontend-design-deslop: reviewed strategy-first design, full component state matrix, accessibility and dashboard-specific information density. No cosmetic redesign was warranted.
+
+### Verification status
+- Added unit tests for memory parsing and warm-up exclusion. They will run in the benchmark CI workflow.
+- The new GitHub Actions workflow is intended to trigger on its addition to main and can also be started manually. A successful workflow run and a downloadable empirical artifact have not yet been observed at the time of this commit.
+- The real 1M-row DB execution is therefore **implemented but not yet verified**. No benchmark result, engine winner, or 3M/5M capacity claim is made.
+- API mode still cannot measure remote database memory. The dashboard does not yet ingest the GitHub Actions artifact automatically.
+- This workflow is ephemeral and does not deploy the API. Its 2-vCPU/8-GiB database containers run on a 4-vCPU/16-GB/14-GB hosted runner; OS, storage and engine versions differ from the paper.

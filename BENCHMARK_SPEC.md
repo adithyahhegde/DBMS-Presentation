@@ -4,7 +4,7 @@
 
 This project is a **focused partial replication / validation exercise**, not a complete reproduction of the 2025 paper. It selects a small set of representative operations to make the research question demonstrable in a short classroom presentation.
 
-The dashboard currently runs an illustrative browser model only. No live database is contacted and no empirical result is produced. This specification defines the experiment that a future backend must implement; it is not evidence that the experiment has already run.
+The browser dashboard has an illustrative model and an optional live API mode. The API can execute against operator-provided PostgreSQL/MySQL databases, but it is not deployed. A separate GitHub Actions workflow provides a controlled 1M-row paired-engine run on ephemeral service containers. Do not treat the illustrative model as evidence or the hosted run as a reproduction of the paper.
 
 Reference: *Performance Comparison of Relational Database Management Systems for Processing Large Amount of Text Data* (2025), [ScienceDirect](https://www.sciencedirect.com/science/article/pii/S1877050925026134), DOI: 10.1016/j.procs.2025.08.268.
 
@@ -40,7 +40,8 @@ The precise SQL, column types, nullability, constraints, indexes and row-generat
 - Proposed scale selector: 1M, 3M and 5M `sales_order` rows.
 - These are target scales, not a claim that all related tables contain the same number of rows.
 - Publish exact row counts for every table in each run's metadata.
-- Perform three measured repetitions per engine, workload and scale where resources permit.
+- Perform one untimed warm-up and three measured repetitions per engine, workload and scale where resources permit. Warm-ups are excluded from exported measurements.
+- The current hosted workflow attempts 1M rows only. 3M and 5M remain disabled in that path until capacity is demonstrated.
 - Generate and load data outside the timed interval.
 - Randomise or rotate engine order between repetitions when possible to reduce systematic order effects.
 - Report every repetition and the arithmetic mean; also retain median and spread where available. Never hide failed or timed-out runs.
@@ -57,7 +58,9 @@ Do not compare values measured with different timing boundaries.
 
 ### Memory
 
-Memory is not yet approved as a cross-engine ranking metric. Different engines expose different process and buffer-pool measurements, and a single generic number can be misleading. If collected, show the exact source, unit, sampling interval and scope (process RSS, database-reported allocation, or host-level usage). Keep vendor-specific readings separate unless a genuinely comparable host-level method is implemented.
+The CLI and remote API do not measure memory. The GitHub Actions paired-engine workflow additionally records a **database-container peak working-set observation** using `docker stats` once per second. The metric is the maximum reported container memory usage during the entire engine batch, including data preparation, warm-ups and all measured workloads. On Linux, Docker CLI memory usage subtracts cache from total memory. The workflow records the sample count, interval and container memory limit in a separate resource JSON file and in run metadata.
+
+This is a run-level resource metric, not a per-query measurement. It must not be copied into each workload row or used to claim that one SQL statement consumed that amount of memory. Because it spans the entire batch, it is contextual evidence for the constrained two-engine run, not a per-workload memory ranking. Do not compare it with PostgreSQL planner memory, MySQL Performance Schema allocations or remote API results as though they measured the same thing.
 
 ### Controls
 
@@ -107,3 +110,12 @@ A partial run with fewer engines, smaller scales or fewer repetitions can still 
 - There is no evidence yet of live runs under matched host/resource conditions.
 
 These are material deviations. Results must be described as a focused partial replication / partial validation and not as reproduction of the paper's complete findings.
+
+
+## Hosted 1M-row execution profile
+
+The opt-in GitHub Actions workflow uses two service containers on one ephemeral public-repository runner: PostgreSQL 17 and MySQL 8.4. Each database container is capped at 2 vCPU and 8 GiB memory. The runner host currently advertises 4 vCPU, 16 GiB RAM and 14 GiB SSD; exact host values and database patch versions are recorded for every run. Both databases are prepared and benchmarked sequentially, and engine order alternates by workflow run ID.
+
+Each engine uses the same generator, simplified schema, 1M `sales_order` rows, 5,000 customers, 10,000-row write batch, one untimed warm-up per workload and three measured repetitions. The six measurements are SELECT, JOIN, COUNT, SUM, INSERT and UPDATE. Preparation is destructive but occurs only inside disposable CI service containers.
+
+This is an intentionally limited feasibility profile. It does not emulate the paper's complete VM, storage, schema, four engines or test procedure. The workflow currently does not attempt 3M/5M. CI artifacts expire after 14 days unless manually downloaded and archived.

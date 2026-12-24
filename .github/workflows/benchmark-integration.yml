@@ -1,0 +1,97 @@
+name: Controlled PostgreSQL and MySQL benchmark
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/benchmark-integration.yml"
+      - "benchmark/runner.py"
+      - "scripts/run_ci_benchmark.py"
+      - "tests/test_ci_benchmark.py"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  paired-engine-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: benchmark
+          POSTGRES_USER: benchmark
+          POSTGRES_PASSWORD: benchmark-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U benchmark -d benchmark"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: benchmark
+          MYSQL_USER: benchmark
+          MYSQL_PASSWORD: benchmark-only
+          MYSQL_ROOT_PASSWORD: root-only
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 18
+    env:
+      POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+      MYSQL_CONTAINER_ID: ${{ job.services.mysql.id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install database drivers
+        run: pip install -r benchmark/requirements.txt
+      - name: Apply identical per-engine resource ceilings
+        run: |
+          docker update --cpus=2 --memory=8g --memory-swap=8g "$POSTGRES_CONTAINER_ID"
+          docker update --cpus=2 --memory=8g --memory-swap=8g "$MYSQL_CONTAINER_ID"
+          docker inspect --format '{{.Name}} CPU={{.HostConfig.NanoCpus}} memory={{.HostConfig.Memory}}' "$POSTGRES_CONTAINER_ID" "$MYSQL_CONTAINER_ID"
+      - name: Alternate engine order by workflow run
+        id: order
+        run: |
+          if (( GITHUB_RUN_ID % 2 == 0 )); then
+            echo "first=postgresql" >> "$GITHUB_OUTPUT"
+            echo "second=mysql" >> "$GITHUB_OUTPUT"
+          else
+            echo "first=mysql" >> "$GITHUB_OUTPUT"
+            echo "second=postgresql" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Run both real database engines at 1M rows
+        env:
+          FIRST_ENGINE: ${{ steps.order.outputs.first }}
+          SECOND_ENGINE: ${{ steps.order.outputs.second }}
+        run: |
+          set -euo pipefail
+          run_engine() {
+            engine="$1"
+            if [ "$engine" = "postgresql" ]; then
+              export DB_HOST=127.0.0.1 DB_PORT=5432 DB_NAME=benchmark DB_USER=benchmark DB_PASSWORD=benchmark-only
+              container_id="$POSTGRES_CONTAINER_ID"
+            else
+              export DB_HOST=127.0.0.1 DB_PORT=3306 DB_NAME=benchmark DB_USER=benchmark DB_PASSWORD=benchmark-only
+              container_id="$MYSQL_CONTAINER_ID"
+            fi
+            python scripts/run_ci_benchmark.py --engine "$engine" --container-id "$container_id" --scale 1000000 --output "results/$engine-1m.csv"
+            docker stop "$container_id"
+          }
+          run_engine "$FIRST_ENGINE"
+          run_engine "$SECOND_ENGINE"
+      - name: Upload raw measurements, metadata and memory summaries
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: db-performance-lab-1m-${{ github.run_id }}
+          path: results/
+          if-no-files-found: warn
+          retention-days: 14
