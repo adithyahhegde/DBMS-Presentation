@@ -14,7 +14,7 @@ function compatibleSessionCohort(runs){
      return typeof value==="number"&&Number.isFinite(value)&&value>0;
    })));
 }
-function csvCell(value){const text=String(value??"");return /[",\\r\\n]/.test(text)?'"'+text.replace(/"/g,'""')+'"':text;}
+function csvCell(value){const text=String(value??"");return /[",\r\n]/.test(text)?'"'+text.replace(/"/g,'""')+'"':text;}
 function buildSessionCsv(runs){
  const cohort=compatibleSessionCohort(runs);
  if(cohort.length<2)throw new Error("At least two compatible sessions are required for export.");
