@@ -345,3 +345,34 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - The workflow change will trigger a new real paired-engine run and CI; those results are pending until GitHub Actions completes.
 - No 3M/5M run is claimed. No live API deployment or dashboard artifact ingestion was added. The current browser dashboard remains simulation by default; the Actions experiment is a separate manual workflow.
 - This remains a focused partial replication, not a full reproduction or validation of the paper.
+
+
+### Final verification — paired-run validation pipeline completed
+
+- Commit 6f4a8f72c77e02da7abdb83dd8e3b3725662b2cb triggered the new summary validation, Python/API/live-client CI, and browser checks.
+- Controlled real database workflow [51583128233](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51583128233) completed successfully. Both real service containers completed the six workloads × three measured repetitions after one untimed warm-up. The new validation step passed and generated both summary files.
+- Downloaded and inspected artifact [17765884664](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51583128233/artifacts/17765884664). It contains eight files: two raw CSVs, two metadata JSONs, two resource JSONs, and paired-summary JSON/CSV. It is retained until 2027-03-24.
+- Run 6 used PostgreSQL 17.12 and MySQL 8.4.13, with the same recorded runner image, OS and per-container limits as run 5. Engine order was reversed: PostgreSQL first, MySQL second.
+- Run 6 per-workload means (PostgreSQL / MySQL): SELECT 695.986 / 1,829.652 ms; JOIN 812.268 / 1,707.670 ms; COUNT 29.901 / 61.842 ms; SUM 53.119 / 110.302 ms; INSERT 223.837 / 57.038 ms; UPDATE 25.035 / 38.162 ms.
+- Batch-level peak container memory was 145.0 MiB for PostgreSQL and 575.1 MiB for MySQL. This includes preparation, warm-up and all measured workloads; it is not a per-query memory measure.
+- Across the two paired sessions now inspected, PostgreSQL had lower mean timings for SELECT, JOIN, COUNT and SUM in both sessions; MySQL had lower INSERT mean in both. UPDATE changed direction between sessions. This is a descriptive pattern from two sessions only, not a stable winner or general recommendation.
+
+### Automated checks on commit 6f4a8f7
+
+- Runner/API/live-client workflow [51583128240](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51583128240) passed. Python discovery reported 33 tests, with the four Playwright browser tests skipped in that job by design; the other 29 tests passed. Node live-client suite passed 5/5.
+- API workflow [51583128289](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51583128289) passed.
+- Browser workflow [51583128544](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51583128544) passed all four Chromium checks: simulated CSV provenance, stale-result clearing, mocked live API submission/results/export, and 375 px page-overflow check.
+- The real-engine integration workflow passed on the same commit and produced the artifact above. This is the first successful run of the new summary-validation step.
+- No deployment was performed. Repository metadata reports GitHub Pages is not enabled; the FastAPI service remains undeployed. The dashboard still does not automatically ingest Actions artifacts.
+
+### Benchmark dashboard practice review
+
+- Rechecked current DBMSBenchmarker documentation for experiment result folders, raw CSV drill-down, per-query/run statistics, explicit warm-up exclusion, result-set checks and synchronized hardware monitoring. Applied the parts that fit this small study: preserve raw rows, show per-workload summary statistics and variability, separate warm-ups, and keep the resource metric's scope explicit. We deliberately did not copy its multi-panel dashboard because this project has only six fixed tests and a classroom-scale decision task.
+- Re-read the current design references: wpgaurav/design-slop skill, symptom catalogue and before/after examples; agshinrajabov/no-slop-design; and samber/cc-skills frontend-design-deslop. No UI redesign was warranted for this backend/evidence milestone; the existing compact lab-notebook direction remains preferable to a new card-based dashboard.
+
+### Remaining limitations
+
+- Only two full paired sessions have been completed at 1M rows. 3M/5M remain untested and are not enabled in the hosted workflow.
+- One run per engine per session, one client, no controlled cold-cache reset, and vendor default settings differ. The two runs are not enough for broad or statistically strong conclusions.
+- Memory is sampled once per second for the entire engine batch; short peaks between samples may be missed. The metric is container-level and not attributable to a specific query.
+- The 2025 paper's four-engine grocery schema, exact workloads and cold-start protocol are not reproduced. This remains a focused partial replication / validation exercise.
