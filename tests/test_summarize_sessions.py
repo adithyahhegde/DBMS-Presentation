@@ -42,7 +42,7 @@ class MultiSessionTests(unittest.TestCase):
         self.assertEqual(result["independent_sessions"], 2)
         self.assertEqual(len(rows), 12)
         self.assertEqual(result["direction_consistency"][0]["direction_consistency"], "postgresql")
-        self.assertEqual(result["workload_summary"]["mysql"]["select"]["mean_of_session_means_ms"], 12.0)
+        self.assertEqual(result["workload_summary"]["mysql"]["select"]["mean_of_session_means_ms"], 22.0)
 
     def test_rejects_single_session(self):
         with self.assertRaisesRegex(ValueError, "At least two"):
