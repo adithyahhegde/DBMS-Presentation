@@ -10,6 +10,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  actions: write
 concurrency:
   group: db-performance-lab-recorded-results
   cancel-in-progress: false
@@ -117,4 +118,5 @@ jobs:
           if ! git diff --cached --quiet; then
             git commit -m "data: publish benchmark run ${{ github.run_id }}"
             git push origin main
+            GH_TOKEN="${{ github.token }}" gh workflow run pages.yml --ref main
           fi
