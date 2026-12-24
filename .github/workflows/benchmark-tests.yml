@@ -1,24 +1,31 @@
-name: Benchmark runner and API tests
+name: Benchmark runner, API and live-client tests
 on:
   push:
-    paths: ["benchmark/**", "tests/**", ".github/workflows/benchmark-tests.yml", ".github/workflows/benchmark-api-tests.yml"]
+    paths: ["benchmark/**","tests/**",".github/workflows/benchmark-tests.yml",".github/workflows/benchmark-api-tests.yml"]
   pull_request:
-    paths: ["benchmark/**", "tests/**", ".github/workflows/benchmark-tests.yml", ".github/workflows/benchmark-api-tests.yml"]
+    paths: ["benchmark/**","tests/**",".github/workflows/benchmark-tests.yml",".github/workflows/benchmark-api-tests.yml"]
 permissions:
   contents: read
 jobs:
-  test:
+  python-tests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Install runner and API test dependencies
+        with: {python-version: "3.12"}
+      - name: Install runner and API dependencies
         run: pip install -r benchmark/requirements.txt -r benchmark/requirements-api.txt
-      - name: Run all runner and API contract tests
+      - name: Run runner and API tests
         run: python -m unittest discover -s tests -v
-      - name: Check command-line interface
+      - name: Check runner CLI
         run: python -m benchmark.runner --help
-      - name: Check API import and OpenAPI generation
+      - name: Check API import and OpenAPI
         run: python -c "from benchmark.api import app; assert app.openapi()['info']['title'] == 'DB Performance Lab API'"
+  live-client-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - name: Test live request mapping, ranking and CSV export
+        run: node --test tests/test_live_client.cjs
