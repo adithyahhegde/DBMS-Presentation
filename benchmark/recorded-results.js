@@ -4,7 +4,11 @@ function formatMs(value){return Number(value).toLocaleString("en-IN",{maximumFra
 function compatibleSessionCohort(runs){
  if(!Array.isArray(runs)||!runs.length)return [];
  const latest=runs[0],scale=latest.scale_rows,schema=latest.method?.schema,boundary=latest.method?.timing_boundary;
+ const repetitions=latest.method?.repetitions,warmups=latest.method?.warmups;
+ const versions={mysql:latest.engines?.mysql?.version,postgresql:latest.engines?.postgresql?.version};
  return runs.filter(run=>run.scale_rows===scale&&run.method?.schema===schema&&run.method?.timing_boundary===boundary&&
+   run.method?.repetitions===repetitions&&run.method?.warmups===warmups&&
+   ["mysql","postgresql"].every(engine=>run.engines?.[engine]?.version===versions[engine])&&
    ["mysql","postgresql"].every(engine=>["select","join","count","sum","insert","update"].every(workload=>{
      const value=run.workload_summary?.[engine]?.[workload]?.mean_ms;
      return typeof value==="number"&&Number.isFinite(value)&&value>0;
