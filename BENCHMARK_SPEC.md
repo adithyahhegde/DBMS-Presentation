@@ -133,3 +133,26 @@ The summary is still descriptive of one paired run. Three repetitions within one
 The initial paired summary describes one workflow run. For repeatability across independent runs, `scripts/summarize_sessions.py` accepts two or more validated `paired-summary.json` files. It checks unique workflow run IDs, the same 1M scale, schema, timing boundary, engine pair and six workload set. For each engine/workload it aggregates the per-session mean, then reports mean/median/range and sample standard deviation between sessions. It also reports how often each engine had a lower session mean. It does not pool the three within-session repetitions as though they were independent sessions, run significance tests, or create a universal winner. Batch-level memory observations remain listed per workflow session.
 
 The controlled workflow currently stores artifacts for 90 days. The tool reads downloaded summaries; it does not access GitHub or download artifacts automatically. This supports descriptive repeatability checks without changing the experiment's hardware or database setup.
+
+
+## Source-checked comparison with the paper
+
+The ScienceDirect article page was re-opened for this iteration. Its methodology and results text state that the paper compares MySQL, PostgreSQL, SQL Server and Oracle; uses isolated VirtualBox VMs with 2 CPU cores, 8 GB RAM and 60 GB storage; and uses a grocery-store schema normalized to 3NF. Its tested dataset sizes are 1M, 2M, 3M, 4M and 5M rows. It reports three runs per query and describes these as cold starts with no warm-up. Its eight operations include simple SELECT, one LEFT JOIN, two LEFT JOINs, COUNT, SUM, INSERT, UPDATE and TRUNCATE. INSERT/UPDATE/TRUNCATE are described as stored-procedure operations on product_image. The paper measures execution time and memory. See the linked article and DOI above, especially Methodology, Dataset, Software and Hardware, and Results and Discussion.
+
+The current lab deliberately narrows that design:
+
+| Dimension | Published paper | This lab's current controlled Actions run |
+|---|---|---|
+| Engines | MySQL, PostgreSQL, SQL Server, Oracle | MySQL and PostgreSQL only |
+| Host isolation | Separate VMs per engine | Two service containers on one ephemeral hosted runner |
+| Resource allocation | 2 CPU, 8 GB RAM, 60 GB VM storage per engine | Per-container cap of 2 CPU and 8 GiB RAM; storage/host conditions differ |
+| Data model | Grocery-store schema normalized to 3NF | Simplified customer / sales_order / write_probe schema |
+| Dataset scales | 1M, 2M, 3M, 4M, 5M | 1M only in the automated paired workflow |
+| Query coverage | Eight operations, including two-LEFT-JOIN and TRUNCATE | Six statements: SELECT, one JOIN, COUNT, SUM, INSERT, UPDATE |
+| Repetitions | Three cold-start runs, no warm-up | One untimed warm-up plus three measured repetitions |
+| Timing | Paper's Python process-restart/cold-start approach | Client-observed timing with full fetch for SELECT/JOIN, scalar fetch for COUNT/SUM, and commit for writes |
+| Memory | Paper reports memory for individual query experiments | Docker-reported peak memory sampled over the entire engine batch; not attributable to a query |
+
+The controlled workflow therefore does not reproduce the paper's cold-start policy, host topology, schema, four-engine scope, full scale progression, or per-query memory measurement. Its batch-memory observation is useful contextual resource evidence only. The result dashboard must not imply that this is the paper's memory metric or that the paper's rankings have been validated.
+
+The paper's methodology describes cold-start process restarts with no warm-up, while the current workflow intentionally uses one untimed warm-up to reduce first-execution effects in a sequential hosted-container experiment. This is a methodological deviation, not a claim of equivalence. Keep it visible in presentations and any future interpretation.
