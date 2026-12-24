@@ -33,7 +33,13 @@ assert parser.parts, "No inline application script found"
 assert 'id="run"' in html, "Run simulation control is missing"
 assert 'id="result-body"' in html, "Results table body is missing"
 assert "educational simulation" in html.lower(), "Simulation disclaimer is missing"
-assert "not a reproduction" in html.lower(), "Research/evidence distinction is missing"
+assert "not a live benchmark" in html.lower(), "Live-benchmark distinction is missing"
+assert "focused scope" in html.lower(), "Focused workload scope disclosure is missing"
+assert 'value="1000000"' in html and 'value="3000000"' in html and 'value="5000000"' in html, "Expected dataset scales are missing"
+assert 'value="2000000"' not in html, "Unapproved 2M scale remains in the primary selector"
+assert 'value="truncate"' not in html.lower(), "TRUNCATE must remain outside the main workload selector"
+for workload in ['value="select"', 'value="join"', 'value="aggregate"', 'value="insert"', 'value="update"']:
+    assert workload in html, f"Required focused workload is missing: {workload}"
 
 for index, js in enumerate(parser.parts):
     with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as f:
