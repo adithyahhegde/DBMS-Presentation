@@ -67,6 +67,12 @@ class PublishSummaryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "outside filesystem capacity"):
             publish(self.summary, self.manifest, "https://example.test/run", "https://example.test/artifact")
 
+    def test_rejects_invalid_host_disk_scope(self):
+        self.data["engines"]["mysql"]["host_disk_observation"]["scope"] = "database container only"
+        self.summary.write_text(json.dumps(self.data))
+        with self.assertRaisesRegex(ValueError, "scope or sample interval"):
+            publish(self.summary, self.manifest, "https://example.test/run", "https://example.test/artifact")
+
     def test_rejects_missing_workload_and_memory(self):
         del self.data["workload_summary"]["mysql"]["sum"]
         self.summary.write_text(json.dumps(self.data))
