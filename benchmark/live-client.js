@@ -54,6 +54,8 @@ function render(result,op,scale){
 async function api(url,opts){const r=await fetch(url,opts);let d={};try{d=await r.json();}catch(e){}if(!r.ok){const x=d.detail;throw new Error(typeof x==="string"?x:x?.message||"API request failed ("+r.status+").");}return d;}
 async function runLiveBenchmark(c){
  const b=c.button;b.disabled=true;$("export-csv").hidden=true;resultCache=null;
+ const locked=[$("execution-mode"),$("dataset"),$("operation"),$("reset"),...document.querySelectorAll(".engine input")];
+ const previousDisabled=locked.map(x=>x.disabled);locked.forEach(x=>x.disabled=true);
  try{
   const base=$("api-url").value.trim().replace(/\/+$/,""),token=$("api-token").value.trim();if(!base||!token)throw new Error("Enter the benchmark API URL and bearer token.");
   const u=new URL(base);if(u.protocol!=="https:"&&u.hostname!=="localhost"&&u.hostname!=="127.0.0.1")throw new Error("Use HTTPS for a remote API.");
@@ -75,7 +77,20 @@ async function runLiveBenchmark(c){
   const data=await api(base+"/api/v1/benchmark-jobs/"+encodeURIComponent(job.job_id)+"/results",{headers});data.status=state.status;render(data,c.operation,c.scale_rows);
   if(state.error)$("insight-text").textContent+=" Worker details: "+state.error;
  }catch(e){fail(e instanceof Error?e.message:"Unexpected live benchmark error.");}
- finally{b.disabled=false;b.firstElementChild.textContent=$("execution-mode").value==="live"?"Run live benchmark":"Run simulation";}
+ finally{locked.forEach((x,i)=>x.disabled=previousDisabled[i]);b.disabled=false;b.firstElementChild.textContent=$("execution-mode").value==="live"?"Run live benchmark":"Run simulation";}
+}
+function clearDisplayedResults(live){
+ resultCache=null;$("export-csv").hidden=true;
+ $("result-title").textContent="A benchmark waiting to run";
+ $("result-subtitle").textContent=live?"Configure the API and run a live database comparison.":"Choose a workload and run the simulation to see a comparison.";
+ $("run-meta").textContent=live?"NO LIVE RUN YET · API NOT CONTACTED":"NO RUN YET · MODEL STATUS: READY";
+ $("metric-fastest").textContent="—";$("metric-fastest-sub").textContent=live?"Awaiting database measurements":"Awaiting simulation";
+ $("metric-time").textContent="—";$("metric-count").textContent=String(document.querySelectorAll(".engine input:checked").length);
+ $("chart").className="chart-empty";$("chart").innerHTML="<div><strong>No results yet</strong>Run a comparison to populate this view.</div>";
+ $("table-caption").textContent="NO DATA GENERATED";
+ $("result-body").innerHTML='<tr class="empty"><td colspan="5">No results yet. Configure a run to populate this table.</td></tr>';
+ $("insight-label").textContent="Waiting for results";
+ $("insight-text").textContent=live?"Only completed observations returned by the configured API will appear here.":"The illustrative model is deterministic and is not a database measurement.";
 }
 function updateMode(){
  const live=$("execution-mode").value==="live";$("live-config").hidden=!live;
@@ -89,7 +104,7 @@ function updateMode(){
  if(memoryHeading)memoryHeading.textContent=live?"Memory (not measured)":"Illustrative memory estimate";
  $("export-csv").textContent=live?"Export raw measurements · CSV":"Export this simulation · CSV";
  document.querySelectorAll(".legend-item").forEach(item=>{item.hidden=live&&(item.textContent.includes("SQL Server")||item.textContent.includes("Oracle"));});
- if(live){$("metric-fastest").textContent="—";$("metric-fastest-sub").textContent="Awaiting database measurements";}
+ clearDisplayedResults(live);
 }
 $("execution-mode").addEventListener("change",updateMode);$("reset").addEventListener("click",()=>{resultCache=null;setTimeout(updateMode,0);});
 $("run").addEventListener("click",()=>{if($("execution-mode").value!=="live")resultCache=null;},true);
