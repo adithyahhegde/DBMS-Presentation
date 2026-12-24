@@ -4,7 +4,7 @@ from benchmark.runner import run, collect_measurements, prepare
 from benchmark.runner import SCALES, WORKLOADS, SPEC_VERSION, measure_one, validate_scale
 
 class Cursor:
-    def __init__(self, verified=3): self.affected=3; self.verified=verified; self.batches=[]
+    def __init__(self, verified=3): self.affected=3; self.verified=verified; self.batches=[]; self.fetchall_calls=0
     def __enter__(self): return self
     def __exit__(self,*args): return False
     def execute(self,sql,params=()): self.sql=sql
@@ -14,6 +14,7 @@ class Cursor:
         self.affected=len(rows)
     def fetchmany(self,size): return []
     def fetchone(self): return (self.verified,)
+    def fetchall(self): self.fetchall_calls+=1; return []
 
 class Connection:
     def __init__(self,verified=3): self.c=Cursor(verified); self.commits=0
@@ -30,6 +31,11 @@ class RunnerTests(unittest.TestCase):
         c=Connection()
         prepare(c,"postgresql",10,batch_size=5,write_rows=3)
         self.assertEqual([row[0] for row in c.c.batches[-1]],[1,2,3])
+
+    def test_mysql_analyze_result_set_is_consumed(self):
+        c=Connection()
+        prepare(c,"mysql",10,batch_size=5,write_rows=3)
+        self.assertEqual(c.c.fetchall_calls,1)
 
     def test_focused_scope(self):
         self.assertEqual(SCALES,(1000000,3000000,5000000))

@@ -60,7 +60,7 @@ jobs:
       - name: Alternate engine order by workflow run
         id: order
         run: |
-          if (( GITHUB_RUN_ID % 2 == 0 )); then
+          if (( GITHUB_RUN_NUMBER % 2 == 0 )); then
             echo "first=postgresql" >> "$GITHUB_OUTPUT"
             echo "second=mysql" >> "$GITHUB_OUTPUT"
           else
@@ -75,6 +75,7 @@ jobs:
           MYSQL_CONTAINER_ID: ${{ job.services.mysql.id }}
         run: |
           set -euo pipefail
+          export BENCHMARK_ENGINE_ORDER="$FIRST_ENGINE,$SECOND_ENGINE"
           run_engine() {
             engine="$1"
             if [ "$engine" = "postgresql" ]; then

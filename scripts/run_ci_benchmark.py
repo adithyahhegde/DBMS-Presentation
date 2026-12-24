@@ -89,7 +89,7 @@ def main() -> int:
     metadata_path = output.with_suffix(".metadata.json")
     resource_path = output.with_suffix(".resources.json")
     limits = docker_limits(args.container_id)
-    free_disk_before = shutil.disk_usage(output.parent).free
+    workspace_disk = shutil.disk_usage(output.parent)
     samples = []
     run_started_at = datetime.now(timezone.utc).isoformat()
 
@@ -140,13 +140,20 @@ def main() -> int:
     }
     metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
     metadata["source_revision"] = os.getenv("GITHUB_SHA")
+    metadata["workflow_run_id"] = os.getenv("GITHUB_RUN_ID")
+    metadata["workflow_run_number"] = os.getenv("GITHUB_RUN_NUMBER")
+    metadata["workflow_run_attempt"] = os.getenv("GITHUB_RUN_ATTEMPT")
+    metadata["engine_order"] = os.getenv("BENCHMARK_ENGINE_ORDER")
     metadata["hosted_runner"] = {
         "provider": "GitHub-hosted Actions runner",
         "os": platform.platform(),
         "architecture": platform.machine(),
         "logical_cpu_count": os.cpu_count(),
         "host_memory_total_bytes": host_memory_total_bytes(),
-        "free_disk_bytes_before_engine_run": free_disk_before,
+        "runner_image_os": os.getenv("ImageOS"),
+        "runner_image_version": os.getenv("ImageVersion"),
+        "workspace_filesystem_total_bytes": workspace_disk.total,
+        "workspace_filesystem_free_bytes_before_engine_run": workspace_disk.free,
         "container_limits": limits,
     }
     metadata["memory_measurement"] = memory
