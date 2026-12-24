@@ -68,6 +68,6 @@ async function load(url,doc,fetcher){
  try{const response=await fetcher(url,{cache:"no-store"});if(!response.ok)throw new Error("Catalogue request failed ("+response.status+").");const data=await response.json();return renderCatalogue(data,doc);}
  catch(error){status.textContent="Recorded results could not be loaded: "+(error.message||"network error")+". The original Actions artifacts remain available from the repository.";throw error;}
 }
-if(typeof module!=="undefined"&&module.exports)module.exports={renderCatalogue,load};
+if(typeof module!=="undefined"&&module.exports)module.exports={renderCatalogue,renderSessionComparison,compatibleSessionCohort,load};
 if(typeof document!=="undefined"){const node=document.getElementById("recorded-results");if(node){const url=node.dataset.catalogue||"data/recorded-results.json";load(url,document,window.fetch.bind(window)).catch(()=>{});}}
 })(typeof window!=="undefined"?window:globalThis);
