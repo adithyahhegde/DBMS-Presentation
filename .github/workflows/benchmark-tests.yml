@@ -7,27 +7,18 @@ on:
 permissions:
   contents: read
 jobs:
-  unit-tests:
+  test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Run runner contract tests
+      - name: Install runner and API test dependencies
+        run: pip install -r benchmark/requirements.txt -r benchmark/requirements-api.txt
+      - name: Run all runner and API contract tests
         run: python -m unittest discover -s tests -v
       - name: Check command-line interface
         run: python -m benchmark.runner --help
-  api-tests:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Install API test dependencies
-        run: pip install -r benchmark/requirements-api.txt httpx
-      - name: Run API contract and job lifecycle tests
-        run: python -m unittest tests.test_api -v
       - name: Check API import and OpenAPI generation
         run: python -c "from benchmark.api import app; assert app.openapi()['info']['title'] == 'DB Performance Lab API'"
