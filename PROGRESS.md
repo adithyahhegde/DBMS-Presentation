@@ -539,3 +539,15 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - No new database benchmark was triggered or claimed. The published empirical evidence remains the two previously recorded 1M paired sessions.
 - GitHub Pages remains unverified/disabled at repository level; no public dashboard deployment is claimed. The experimental API is still not deployed.
 - 3M/5M, SQL Server/Oracle live execution and per-query memory measurement remain unverified or unsupported.
+
+
+### Verification follow-up — independent-session CSV and Pages guard
+
+- The first Node run exposed a fixture omission: the sample batch-memory records lacked their documented scope string. The test fixture was corrected; the production exporter preserves the scope when present.
+- The first Chromium run exposed that the export binder had not been invoked from `renderSessionComparison`. The binder call was added. The subsequent browser run passed and confirmed a real CSV download from the two-session repository catalogue.
+- Node live-client and recorded-results suite: **15/15 passed** in workflow [51627295736](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51627295736).
+- Python runner/API suite: **50 tests ran** and the workflow passed in [51627295736](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51627295736). The separate API suite passed in [51627295684](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51627295684), with 11 tests run.
+- Chromium browser suite: **9/9 passed**, including `test_independent_session_summary_exports_descriptive_csv`, in [51627295807](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51627295807).
+- The latest static-site/browser workflow after the Pages guard update also completed successfully: [51627389831](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51627389831).
+- The Pages workflow now checks the repository Pages endpoint before configuring or deploying. On [run 51627390065](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51627390065), the check succeeded, detected that Pages is not enabled, skipped checkout/build/upload/deploy, and the workflow completed successfully. This is a successful skip, **not a deployment**.
+- No benchmark workflow was triggered. Existing empirical catalogue remains two compatible 1M sessions. No new benchmark measurements are claimed.
