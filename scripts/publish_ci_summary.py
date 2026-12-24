@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Publish a validated paired-run summary into the static dashboard catalogue."""
+from __future__ import annotations
+import argparse, json
+from pathlib import Path
+
+ENGINES = ("mysql", "postgresql")
+WORKLOADS = ("select", "join", "count", "sum", "insert", "update")
+
+
+def publish(summary_path: Path, manifest_path: Path, run_url: str, artifact_url: str) -> dict:
+    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    if summary.get("record_type") != "paired_run_summary" or summary.get("result_type") != "empirical_client_observation_summary":
+        raise ValueError("Only validated empirical paired-run summaries can be published")
+    run_id = str(summary.get("workflow_run_id", ""))
+    revision = str(summary.get("source_revision", ""))
+    if not run_id.isdigit() or not revision:
+        raise ValueError("Missing workflow run ID or source revision")
+    if set(summary.get("engines", {})) != set(ENGINES):
+        raise ValueError("Expected exactly MySQL and PostgreSQL")
+    if set(summary.get("workload_summary", {})) != set(ENGINES):
+        raise ValueError("Missing engine workload summaries")
+    for engine in ENGINES:
+        if set(summary["workload_summary"][engine]) != set(WORKLOADS):
+            raise ValueError(f"Incomplete workload summary for {engine}")
+        for workload in WORKLOADS:
+            value = summary["workload_summary"][engine][workload].get("mean_ms")
+            if not isinstance(value, (int, float)) or isinstance(value, bool) or value <= 0:
+                raise ValueError(f"Invalid mean for {engine}/{workload}")
+        memory = summary["engines"][engine].get("batch_memory", {})
+        if memory.get("metric") != "peak_database_container_memory_bytes" or not isinstance(memory.get("peak_usage_bytes"), int) or memory["peak_usage_bytes"] <= 0:
+            raise ValueError(f"Missing batch memory observation for {engine}")
+    manifest = {"schema_version": 1, "result_type": "empirical_client_observation_catalogue", "runs": []}
+    if manifest_path.exists():
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if manifest.get("schema_version") != 1 or not isinstance(manifest.get("runs"), list):
+            raise ValueError("Unsupported or malformed results catalogue")
+    if any(str(item.get("workflow_run_id")) == run_id for item in manifest["runs"]):
+        raise ValueError(f"Workflow run {run_id} is already published")
+    record = {
+        "workflow_run_id": run_id,
+        "workflow_run_number": summary.get("workflow_run_number"),
+        "source_revision": revision,
+        "scale_rows": summary.get("scale_rows"),
+        "run_url": run_url,
+        "artifact_url": artifact_url,
+        "claim_boundary": summary.get("claim_boundary"),
+        "method": summary.get("method"),
+        "engines": summary["engines"],
+        "workload_summary": summary["workload_summary"],
+        "paired_descriptive_comparison": summary.get("paired_descriptive_comparison", []),
+    }
+    manifest["runs"] = [record] + manifest["runs"]
+    manifest["runs"] = manifest["runs"][:20]
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    return manifest
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--summary", default="results/paired-summary.json")
+    parser.add_argument("--manifest", default="data/recorded-results.json")
+    parser.add_argument("--run-url", required=True)
+    parser.add_argument("--artifact-url", required=True)
+    args = parser.parse_args()
+    manifest = publish(Path(args.summary), Path(args.manifest), args.run_url, args.artifact_url)
+    print(f"Published workflow run {manifest['runs'][0]['workflow_run_id']}; catalogue contains {len(manifest['runs'])} run(s).")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
