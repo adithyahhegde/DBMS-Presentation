@@ -107,7 +107,7 @@ A partial run with fewer engines, smaller scales or fewer repetitions can still 
 - It uses 1M, 3M and 5M scales, not every 1M increment from 1M to 5M.
 - It uses client-side timing with full fetch/commit boundaries, not the paper's process-restart cold-start procedure.
 - It does not measure memory and cannot validate memory conclusions.
-- There is no evidence yet of live runs under matched host/resource conditions.
+- Two successful 1M paired PostgreSQL/MySQL workflow sessions have been recorded and their validated artifacts inspected. They use the same documented hosted-runner profile with alternating engine order; they are still only two independent sessions and do not establish general performance conclusions.
 
 These are material deviations. Results must be described as a focused partial replication / partial validation and not as reproduction of the paper's complete findings.
 
@@ -118,7 +118,7 @@ The opt-in GitHub Actions workflow uses two service containers on one ephemeral 
 
 Each engine uses the same generator, simplified schema, 1M `sales_order` rows, 5,000 customers, a 10,000-row write-probe baseline and 10,000-row measured write batch, one untimed warm-up per workload and three measured repetitions. After loading, the workflow runs PostgreSQL `ANALYZE` or MySQL `ANALYZE TABLE` for `customer` and `sales_order` before timing. The six measurements are SELECT, JOIN, COUNT, SUM, INSERT and UPDATE. Preparation is destructive but occurs only inside disposable CI service containers.
 
-This is an intentionally limited feasibility profile. It does not emulate the paper's complete VM, storage, schema, four engines or test procedure. The workflow currently does not attempt 3M/5M. CI artifacts expire after 14 days unless manually downloaded and archived.
+This is an intentionally limited feasibility profile. It does not emulate the paper's complete VM, storage, schema, four engines or test procedure. The workflow currently does not attempt 3M/5M. The current controlled workflow retains artifacts for 90 days; download and archive any results needed beyond that period.
 
 
 ## Paired-run validation and descriptive summary
