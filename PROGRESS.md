@@ -176,3 +176,12 @@
 ### Verification
 - Added a separate API test workflow. CI execution evidence is pending; do not claim the tests passed until the workflow result is confirmed.
 - No live engine, browser integration, cloud deployment or public endpoint is claimed.
+
+
+### Follow-up verification and review
+- GitHub Actions run for the combined runner/API workflow completed successfully: [run 51550912104](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51550912104). All discovered runner and API contract tests passed; CLI help and API OpenAPI import checks passed.
+- Static site checks also completed successfully: [run 51550912174](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51550912174).
+- An earlier API-workflow attempt failed because the original runner test workflow discovered the new API tests without installing FastAPI. The workflow was corrected to install the API test dependencies before running full test discovery; the subsequent combined workflow passed.
+- Rechecked the current upstream design references: Design Slop's symptom catalog and before/after examples; no-slop-design's research-before-composition and token/platform rules; and frontend-design-deslop's strategy-first dashboard guidance. No visual changes were warranted in this backend-focused batch.
+- Checked FastAPI's official background-task guidance. It notes that heavier or multi-process work may need a separate queue/worker system; this implementation is deliberately documented as a single-process prototype, not a production job platform.
+- This CI validates API contracts with mocked runner execution. It does not prove real database connectivity, empirical benchmark results, production security or deployment readiness.
