@@ -102,3 +102,8 @@
 - The export is a client-side download of model output only. It is not a raw benchmark result and does not imply a backend or database connection.
 - The CSV path is source-checked and JavaScript syntax-checked by the repository smoke script. A real browser download test remains pending.
 - Live database execution, cloud deployment and empirical memory measurement remain unimplemented.
+
+
+
+### CSV export verification correction
+- A follow-up source inspection found the CSV row separator was escaped one level too far, which would have produced literal backslash characters instead of line breaks. Corrected the emitted JavaScript string and strengthened the smoke check to guard the CRLF separator. The earlier static syntax check alone would not have caught this behavioural issue.

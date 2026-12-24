@@ -45,6 +45,7 @@ for workload in ['value="select"', 'value="join"', 'value="aggregate"', 'value="
 assert 'id="export-csv"' in html, "Simulation CSV export control is missing"
 assert "result_type:\"illustrative_simulation\"" in parser.parts[0], "Export must identify simulation records"
 assert "createObjectURL" in parser.parts[0] and "text/csv" in parser.parts[0], "CSV export implementation is missing"
+assert 'lines.join("\\r\\n")' in parser.parts[0], "CSV rows must use actual CRLF separators"
 assert "Illustrative memory estimate" in html, "Memory values must be labelled as illustrative estimates"
 
 for index, js in enumerate(parser.parts):
