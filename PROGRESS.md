@@ -107,3 +107,24 @@
 
 ### CSV export verification correction
 - A follow-up source inspection found the CSV row separator was escaped one level too far, which would have produced literal backslash characters instead of line breaks. Corrected the emitted JavaScript string and strengthened the smoke check to guard the CRLF separator. The earlier static syntax check alone would not have caught this behavioural issue.
+
+
+## 2026-12-24 — First real-execution harness
+
+### Completed
+- Added an experimental Python CLI for PostgreSQL and MySQL using their native Python drivers.
+- Added deterministic synthetic data preparation for a simplified customer/sales_order schema, with 1M/3M/5M target fact-table scales.
+- Implemented six separately measured statements: SELECT, JOIN, COUNT, SUM, INSERT and UPDATE. SELECT/JOIN include full client fetch; writes include commit.
+- Added write-test reset and affected-row verification outside the timed interval.
+- Added per-repetition CSV output and JSON environment metadata. Actual successful driver runs are labelled empirical_client_observation.
+- Deliberately left memory observations null rather than inventing a cross-engine memory metric.
+- Added unit tests and a GitHub Actions workflow for the runner contract.
+- Added BENCHMARK_RUNNER.md with setup and usage guidance.
+
+### Not yet verified
+- No database instance was available in this development run, so no empirical benchmark was executed.
+- The dashboard does not yet invoke the CLI or consume its result files.
+- No public backend or deployment was added. The CLI still requires a database endpoint and credentials supplied by the operator.
+- No live database integration test has run. GitHub Actions run status must be checked after workflow dispatch completes.
+- The generated schema is intentionally simplified and must not be described as an exact reproduction of the paper schema.
+- Memory is not measured. A future implementation must choose a documented source and avoid cross-engine ranking unless comparable host-level measurement is possible.
