@@ -2,10 +2,10 @@
 
 An interactive classroom companion for understanding relational database performance comparisons.
 
-## What it does
+## Current status\n\nThe current page is a deterministic **browser-side simulation**. The repository now defines a focused experiment scope and a planned backend contract, but no live database execution is implemented. Do not present the generated values as measurements.\n\n## What it does
 
 - Compare MySQL, PostgreSQL, SQL Server and Oracle in one illustrative scenario.
-- Change dataset size and SQL operation (SELECT, JOIN, COUNT/SUM, INSERT, UPDATE).
+- Change dataset size (1M, 3M or 5M rows) and choose one of five tests across four categories: simple SELECT, SELECT + JOIN, COUNT/SUM, INSERT or UPDATE.
 - Run a browser-side simulation and inspect execution-time and memory estimates.
 - Read a plain-language interpretation of the selected scenario.
 - See the research context and distinguish the published paper from the simulator.
@@ -36,7 +36,7 @@ Then open http://localhost:8000.
 - `DESIGN.md` — product-specific visual direction and anti-slop review rules.
 - `PROGRESS.md` — implementation status and next work.
 
-## Model assumptions and reproducibility
+## Focused benchmark scope\n\nSee [BENCHMARK_SPEC.md](BENCHMARK_SPEC.md) for the selected workloads, timing boundaries, controls, repetition plan, memory caveat and result metadata. The intended scope is a focused partial replication, not a complete validation of the paper. TRUNCATE is excluded from the main demonstration.\n\nSee [API_CONTRACTS.md](API_CONTRACTS.md) for the planned live-run API. It is a design contract only; the static site does not currently call it.\n\n## Model assumptions and reproducibility
 
 The current simulator is deterministic: repeating the same selection returns the same values. It uses fixed illustrative baseline values, database and operation multipliers, and dataset-size scaling factors. These assumptions are documented in the page itself. They are not derived from the paper, calibrated against vendor systems, or intended to predict production performance.
 
