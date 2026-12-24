@@ -32,6 +32,11 @@ class MultiSessionTests(unittest.TestCase):
             "engines": {e: {"version": "test-version", "batch_memory": {
                 "metric": "peak_database_container_memory_bytes", "peak_usage_bytes": 1000,
                 "sample_count": 10, "scope": "entire engine benchmark batch: preparation and queries"
+            }, "host_disk_observation": {
+                "metric": "host_root_filesystem_free_bytes", "scope": "runner root filesystem; shared host capacity",
+                "total_bytes_at_start": 10000, "free_bytes_at_start": 8000,
+                "minimum_free_bytes_observed": 7000, "free_bytes_at_end": 7500,
+                "sample_count": 10, "sample_interval_seconds": 1.0
             }} for e in ("mysql", "postgresql")},
             "workload_summary": summary,
         }
@@ -43,6 +48,7 @@ class MultiSessionTests(unittest.TestCase):
     def test_aggregates_session_means_and_direction_consistency(self):
         result, rows = aggregate(self.paths)
         self.assertEqual(result["independent_sessions"], 2)
+        self.assertEqual(len(result["host_disk_observations"]["mysql"]), 2)
         self.assertEqual(len(rows), 12)
         self.assertEqual(result["direction_consistency"][0]["direction_consistency"], "postgresql")
         self.assertEqual(result["workload_summary"]["mysql"]["select"]["mean_of_session_means_ms"], 24.0)
