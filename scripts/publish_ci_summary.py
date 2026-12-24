@@ -44,6 +44,8 @@ def publish(summary_path: Path, manifest_path: Path, run_url: str, artifact_url:
             raise ValueError(f"Host disk observation is outside filesystem capacity for {engine}")
         if not isinstance(disk.get("sample_count"), int) or disk["sample_count"] < 2:
             raise ValueError(f"Invalid host disk sample count for {engine}")
+        if "runner root filesystem" not in str(disk.get("scope", "")) or not isinstance(disk.get("sample_interval_seconds"), (int, float)) or isinstance(disk.get("sample_interval_seconds"), bool) or disk["sample_interval_seconds"] < 0.5:
+            raise ValueError(f"Invalid host disk scope or sample interval for {engine}")
     manifest = {"schema_version": 1, "result_type": "empirical_client_observation_catalogue", "runs": []}
     if manifest_path.exists():
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
