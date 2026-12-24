@@ -50,6 +50,12 @@ def host_memory_total_bytes() -> int | None:
         return None
 
 
+def disk_capacity_snapshot(path: str = "/") -> dict:
+    """Return host filesystem capacity; this is not database-volume attribution."""
+    usage = shutil.disk_usage(path)
+    return {"total_bytes": usage.total, "used_bytes": usage.used, "free_bytes": usage.free}
+
+
 def docker_stats(container_id: str) -> tuple[int, int]:
     result = subprocess.run(
         ["docker", "stats", "--no-stream", "--format", "{{.MemUsage}}", container_id],
@@ -91,6 +97,7 @@ def main() -> int:
     limits = docker_limits(args.container_id)
     workspace_disk = shutil.disk_usage(output.parent)
     samples = []
+    disk_samples = [disk_capacity_snapshot("/")]
     run_started_at = datetime.now(timezone.utc).isoformat()
 
     command = [
@@ -113,11 +120,13 @@ def main() -> int:
             if now >= next_sample:
                 usage, limit = docker_stats(args.container_id)
                 samples.append({"elapsed_seconds": round(now - started, 3), "usage_bytes": usage, "limit_bytes": limit})
+                disk_samples.append(disk_capacity_snapshot("/"))
                 next_sample = now + args.sample_interval
             time.sleep(0.1)
         return_code = process.wait()
         usage, limit = docker_stats(args.container_id)
         samples.append({"elapsed_seconds": round(time.monotonic() - started, 3), "usage_bytes": usage, "limit_bytes": limit})
+        disk_samples.append(disk_capacity_snapshot("/"))
         if return_code:
             return return_code
     finally:
@@ -156,11 +165,22 @@ def main() -> int:
         "workspace_filesystem_free_bytes_before_engine_run": workspace_disk.free,
         "container_limits": limits,
     }
+    metadata["host_disk_observation"] = {
+        "metric": "host_root_filesystem_free_bytes",
+        "scope": "runner root filesystem; shared host capacity, not attributable to either database container or its writable layer",
+        "sample_interval_seconds": args.sample_interval,
+        "sample_count": len(disk_samples),
+        "total_bytes_at_start": disk_samples[0]["total_bytes"],
+        "free_bytes_at_start": disk_samples[0]["free_bytes"],
+        "minimum_free_bytes_observed": min(item["free_bytes"] for item in disk_samples),
+        "free_bytes_at_end": disk_samples[-1]["free_bytes"],
+    }
     metadata["memory_measurement"] = memory
     metadata["memory_metric"] = memory["metric"]
     metadata_path.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
     resource_path.write_text(json.dumps({"engine": args.engine, "scale_rows": args.scale, **memory}, indent=2), encoding="utf-8")
     print("Peak database-container memory: %s bytes (%s samples)" % (memory["peak_usage_bytes"], len(samples)))
+    print("Minimum host root-filesystem free space: %s bytes (%s samples)" % (metadata["host_disk_observation"]["minimum_free_bytes_observed"], len(disk_samples)))
     return 0
 
 
