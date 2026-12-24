@@ -610,3 +610,15 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - Replaced the abbreviated fixture with the repository's actual validated catalogue JSON. The browser test now exercises the real catalogue schema and asserts the latest-run status, six operation rows, memory disclosure and Actions provenance link.
 - This is a test-fixture correction, not a relaxation of production validation. The previous failure is retained as evidence of the stricter validation working as intended.
 - Commit: 146a8f5237e51e9204b79f422575d95e864ac959. Browser CI for this commit has not yet been confirmed.
+
+
+## 2026-12-25 — Backfilled third validated 1M paired session
+
+- Retrieved the still-unexpired Actions artifacts for workflow runs 6, 8 and 12. Each archive contained both engine CSVs, engine metadata, resource summaries, and a paired-summary JSON/CSV.
+- Independently checked all three paired summaries against the current Python multi-session contract: empirical summary type, numeric workflow ID, source revision, exactly MySQL/PostgreSQL, three positive repetition timings for each of six operations, means matching the repetitions, exact engine versions, and valid whole-engine-batch memory observations.
+- Confirmed the three sessions match on 1M scale, simplified schema, client-observed timing boundary, three measured repetitions, one warm-up, MySQL 8.4.13 and PostgreSQL 17.12. No dataset or version mismatch was found.
+- Backfilled workflow run #6 into `data/recorded-results.json`; the catalogue now contains runs #12, #8 and #6 in descending workflow order. The complete raw evidence remains in each original Actions artifact; no raw CSV was reconstructed or altered.
+- Recomputed descriptive cross-session statistics from the three session means. This remains a small descriptive cohort, not a significance test or universal ranking.
+- Updated the browser regression test and README to expect three independent sessions. The browser fixture now uses the repository's real validated catalogue rather than an abbreviated object that correctly failed production provenance checks.
+- The corrected browser fixture workflow 51655687139 passed all nine Chromium tests. The data-backfill commit's browser run 51655845741 and the three-session regression run 51655894189 were still running at the time of this entry.
+- Backfill commit: 4e9d06c05c76b838f7869326fef2adf7a200331c. Three-session test commit: 4566f5ac7fa6bbeaac2616a702aa88db34e27052. README update: 1eef5226ee0f6e92d73d066c6616577562c1ab2b.
