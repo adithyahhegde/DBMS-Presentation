@@ -264,3 +264,11 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - The first Chromium run exposed an overly strict assertion about engine ordering. The UI intentionally submits the checked-engine order (MySQL before PostgreSQL), while the test had assumed the reverse.
 - Corrected the test to assert the required engine set, not a presentation-dependent order. The other three browser checks passed on the first run: simulation/export, stale-result clearing, and mobile page overflow.
 - The corrected test is committed; its rerun is pending. No pass is claimed yet for the complete browser suite.
+
+
+### Final verification — corrected browser suite passed
+- Static/dashboard workflow run 51568442191 completed successfully. All four Chromium tests passed: mocked live request/results/export, 375 px overflow, simulation CSV provenance, and stale-result clearing on mode changes.
+- API workflow run 51568442227 completed successfully.
+- Runner/API/live-client workflow run 51568442209 completed successfully: Python suite reported 21 tests, OK, with the four browser tests intentionally skipped because that job does not install Playwright; the dedicated browser job ran them separately. The Node live-client suite passed all five tests.
+- The earlier browser assertion failure was test-only (engine checkbox order), corrected to compare the required engine set. The rerun passed.
+- These checks establish browser behavior against a mocked API, not live database connectivity, memory measurement, or deployment.
