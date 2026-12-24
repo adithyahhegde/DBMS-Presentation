@@ -1,6 +1,6 @@
 const test=require("node:test");const assert=require("node:assert/strict");const {renderCatalogue,renderSessionComparison}=require("../benchmark/recorded-results.js");
 function fakeDocument(){const ids=["recorded-status","recorded-body","recorded-meta","recorded-memory","recorded-run-link","recorded-session-body","recorded-session-meta","recorded-memory-history"];const values=Object.fromEntries(ids.map(id=>[id,{textContent:"",innerHTML:"",hidden:false,href:"",title:""}]));return {getElementById:id=>values[id],values};}
-function sample(){const workload={};for(const w of ["select","join","count","sum","insert","update"]){workload[w]={mean_ms:w==="insert"?5:10};}return {result_type:"empirical_client_observation_catalogue",runs:[{workflow_run_id:"42",workflow_run_number:8,scale_rows:1000000,run_url:"https://github.com/a/b/actions/runs/42",engines:{postgresql:{batch_memory:{peak_usage_bytes:1048576}},mysql:{batch_memory:{peak_usage_bytes:2097152}}},workload_summary:{mysql:JSON.parse(JSON.stringify(workload)),postgresql:JSON.parse(JSON.stringify(workload))}}]};}
+function sample(){const workload={};for(const w of ["select","join","count","sum","insert","update"]){workload[w]={mean_ms:w==="insert"?5:10};}return {result_type:"empirical_client_observation_catalogue",runs:[{workflow_run_id:"42",workflow_run_number:8,scale_rows:1000000,run_url:"https://github.com/a/b/actions/runs/42",engines:{postgresql:{batch_memory:{peak_usage_bytes:1048576,scope:"entire engine benchmark batch: preparation, warm-up and measured queries"}},mysql:{batch_memory:{peak_usage_bytes:2097152,scope:"entire engine benchmark batch: preparation, warm-up and measured queries"}}},workload_summary:{mysql:JSON.parse(JSON.stringify(workload)),postgresql:JSON.parse(JSON.stringify(workload))}}]};}
 test("renders validated six-operation recorded comparison and batch memory",()=>{const doc=fakeDocument();renderCatalogue(sample(),doc);assert.equal((doc.values["recorded-body"].innerHTML.match(/<tr>/g)||[]).length,6);assert.match(doc.values["recorded-meta"].textContent,/RUN #8/);assert.match(doc.values["recorded-memory"].textContent,/1.0 MiB/);assert.equal(doc.values["recorded-run-link"].hidden,false);});
 test("empty catalogue is explicit and does not invent results",()=>{const doc=fakeDocument();renderCatalogue({result_type:"empirical_client_observation_catalogue",runs:[]},doc);assert.match(doc.values["recorded-status"].textContent,/No validated runs/);assert.match(doc.values["recorded-body"].innerHTML,/No recorded/);});
 test("rejects illustrative data",()=>{assert.throws(()=>renderCatalogue({result_type:"illustrative_simulation",runs:[]},fakeDocument()),/unsupported format/);});
@@ -33,5 +33,5 @@ test("CSV quotes embedded commas, quotes and newlines",()=>{
  const runs=[sample().runs[0],secondSession()];
  runs[0].workflow_run_id='run,"42"';
  const csv=buildSessionCsv(runs);
- assert.match(csv,/"run,""42"";43"/);
+ assert.match(csv,/"run,""42""\\nline;43"/);
 });
