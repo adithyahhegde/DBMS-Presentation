@@ -37,6 +37,9 @@ Then open http://localhost:8000.
 ## Project files
 
 - `index.html` — simulator, controls, chart and responsive styling.
+- `benchmark/runner.py` — experimental real-execution CLI for PostgreSQL and MySQL.
+- `BENCHMARK_RUNNER.md` — setup, commands, timing boundaries and limitations.
+- `tests/test_runner.py` — runner contract tests.
 - `DESIGN.md` — product-specific visual direction and anti-slop review rules.
 - `PROGRESS.md` — implementation status and next work.
 
