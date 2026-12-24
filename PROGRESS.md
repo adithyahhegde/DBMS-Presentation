@@ -299,3 +299,12 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - The real 1M-row DB execution is therefore **implemented but not yet verified**. No benchmark result, engine winner, or 3M/5M capacity claim is made.
 - API mode still cannot measure remote database memory. The dashboard does not yet ingest the GitHub Actions artifact automatically.
 - This workflow is ephemeral and does not deploy the API. Its 2-vCPU/8-GiB database containers run on a 4-vCPU/16-GB/14-GB hosted runner; OS, storage and engine versions differ from the paper.
+
+
+## 2026-12-24 — Live-run debugging and regression correction
+
+- The first real MySQL attempt reached the INSERT workload and exposed a genuine primary-key collision: measured INSERT reused the baseline key range. The measured rows now use IDs `write_rows + 1` through `2 * write_rows`, with the baseline reset outside the timed interval.
+- Added a regression test asserting the two key ranges do not overlap. The first test revision had an incomplete fake cursor fixture; CI exposed this and the fixture was corrected.
+- The runner now prepares exactly the configured 10,000-row write-probe baseline and refreshes query statistics after data load using PostgreSQL `ANALYZE` or MySQL `ANALYZE TABLE`, outside measured timings.
+- Latest unit/API/live-client CI at commit `b9deb16a9feb30876f97bc678875af336fcbff25`: Python suite reported 27 tests, OK (4 browser tests skipped in this job because browser tests run separately); live-client suite passed. The separate browser workflow is also passing.
+- A fresh paired-engine 1M workflow has been triggered for commit `b9deb16a9feb30876f97bc678875af336fcbff25`. The earlier integration attempt is still being inspected; no measurements are yet accepted as final evidence.

@@ -47,7 +47,7 @@ This is an initial real-execution milestone, not full validation of the paper. N
 
 ## No-laptop 1M-row paired run
 
-The repository's **Controlled PostgreSQL and MySQL benchmark** GitHub Actions workflow provisions PostgreSQL 17 and MySQL 8.4 service containers on the same ephemeral public-repository runner. It applies 2 vCPU / 8 GiB memory ceilings to each database container, alternates engine order between runs, and executes both engines sequentially. It prepares 1M rows and runs all six statements with one untimed warm-up and three measured repetitions. It currently does not attempt 3M or 5M.
+The repository's **Controlled PostgreSQL and MySQL benchmark** GitHub Actions workflow provisions PostgreSQL 17 and MySQL 8.4 service containers on the same ephemeral public-repository runner. It applies 2 vCPU / 8 GiB memory ceilings to each database container, alternates engine order between runs, and executes both engines sequentially. It prepares 1M rows, refreshes table statistics after loading, and runs all six statements with one untimed warm-up and three measured repetitions. The write-probe baseline and each INSERT/UPDATE batch are 10,000 rows; INSERT keys are outside the baseline key range. It currently does not attempt 3M or 5M.
 
 The wrapper `scripts/run_ci_benchmark.py` samples the database container's Docker-reported memory every second. The peak covers the complete engine batch, including data preparation and warm-ups; it is not a per-query memory measurement. It records the exact engine version, runner details, resource limits, memory peak, sample count and source revision in the metadata/resource JSON. Raw measurement CSV and metadata are uploaded as a 14-day GitHub Actions artifact.
 

@@ -95,3 +95,12 @@ The live results view now changes its labels to observed timings and explicitly 
 ## Browser verification added (2026-12-24)
 
 The dashboard now has an automated Chromium journey suite covering the simulation result and provenance CSV, switching modes without stale results, a mocked live API job through raw CSV export, and a 375 px page-overflow check. The live journey uses mocked API responses; it validates browser integration and rendering, not real database connectivity or benchmark performance. The live controls are locked while a submitted job is in progress so changing modes cannot relabel a result mid-run.
+
+
+## Controlled GitHub Actions execution path (2026-12-24)
+
+The dashboard remains a teaching interface with a distinct optional live API mode. A separate Actions workflow now provisions PostgreSQL 17 and MySQL 8.4 as disposable services on a public-repository runner. Each service container is limited to 2 vCPU and 8 GiB RAM; engines run sequentially and their order alternates between workflow runs. The initial target is 1M sales-order rows only, with one untimed warm-up and three measured repetitions for SELECT, JOIN, COUNT, SUM, INSERT and UPDATE.
+
+The data loader uses the same deterministic generator for both engines and refreshes optimizer statistics outside the timed queries. INSERT uses a key range after the baseline rows so each measured insert is valid and repeatable. The workflow exports raw measurements and engine metadata, plus a one-second-sampled peak database-container memory observation for the whole engine batch. That memory value is not a per-query metric.
+
+The Actions path is a real, ephemeral experiment, not a deployed API and not automatically connected to the dashboard. It compares two engines only and differs from the paper's full four-engine environment. Do not publish results until the current Actions run completes and its artifact is inspected.
