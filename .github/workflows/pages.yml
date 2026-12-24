@@ -8,7 +8,6 @@ on:
       - "benchmark/live-client.js"
       - "benchmark/recorded-results.js"
       - "data/recorded-results.json"
-      - ".github/workflows/pages.yml"
 permissions:
   contents: read
   pages: write
