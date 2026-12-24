@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Focused real-execution harness for PostgreSQL and MySQL."""
 from __future__ import annotations
-import argparse, csv, json, os, platform, random, statistics, time, uuid
+import argparse, csv, json, os, platform, random, statistics, time, uuid, importlib.metadata
 from datetime import datetime, timezone
 from pathlib import Path
 
 SCALES=(1_000_000,3_000_000,5_000_000)
 WORKLOADS=("select","join","count","sum","insert","update")
-SPEC_VERSION="1.0"
+SPEC_VERSION="1.1"
 
 def connection_for(engine):
     if engine=="postgresql":
@@ -75,14 +75,29 @@ def measure_one(conn,workload,write_rows=10000):
             if actual!=write_rows: raise RuntimeError("%s verification failed: expected %s, got %s"%(workload,write_rows,actual))
         return elapsed
 
+def driver_version(engine):
+    package = "psycopg" if engine == "postgresql" else "mysql-connector-python"
+    try:
+        return importlib.metadata.version(package)
+    except importlib.metadata.PackageNotFoundError:
+        return None
+
+def server_metadata(conn, engine):
+    with conn.cursor() as cur:
+        cur.execute("SELECT VERSION()" if engine == "mysql" else "SHOW server_version")
+        row = cur.fetchone()
+    return str(row[0]) if row else None
+
 def run(args):
+    if args.prepare and not args.allow_destructive_prepare:
+        raise SystemExit("--prepare drops and recreates benchmark tables. Re-run with --allow-destructive-prepare only in a dedicated disposable database.")
     conn=connection_for(args.engine)
     try:
         if args.prepare: prepare(conn,args.engine,args.scale)
         validate_scale(conn,args.scale)
         with conn.cursor() as cur: cur.execute("SELECT 1"); cur.fetchone()
         run_id=str(uuid.uuid4())
-        metadata={"record_type":"run_metadata","result_type":"empirical_client_observation","run_id":run_id,"created_at":datetime.now(timezone.utc).isoformat(),"spec_version":SPEC_VERSION,"engine":args.engine,"scale_rows":args.scale,"workloads":args.workloads,"repetitions":args.repetitions,"host_platform":platform.platform(),"architecture":platform.machine(),"python_version":platform.python_version(),"timing_boundary":"client-observed; SELECT/JOIN include full fetch; writes include commit","memory_metric":None,"limitations":"Single client; one engine per host; not directly comparable across different hosts/configurations."}
+        metadata={"record_type":"run_metadata","result_type":"empirical_client_observation","run_id":run_id,"created_at":datetime.now(timezone.utc).isoformat(),"spec_version":SPEC_VERSION,"engine":args.engine,"engine_version":server_metadata(conn,args.engine),"driver_version":driver_version(args.engine),"scale_rows":args.scale,"table_row_counts":{"customer":5000,"sales_order":args.scale,"write_probe_baseline":args.write_rows},"workloads":args.workloads,"repetitions":args.repetitions,"write_rows":args.write_rows,"host_platform":platform.platform(),"architecture":platform.machine(),"python_version":platform.python_version(),"cpu_count_logical":os.cpu_count(),"timing_boundary":"client-observed; SELECT/JOIN include complete fetch; COUNT/SUM include scalar result fetch; INSERT/UPDATE include commit","cache_policy":"unspecified; connection preflight only; no controlled cold-cache procedure","warmup_policy":"no timed warm-up; one SELECT 1 preflight","memory_metric":None,"limitations":"Single client; one engine per host; no controlled cache state; not directly comparable across different hosts/configurations. SELECT/JOIN include ORDER BY order_id, which is part of this implementation's workload."}
         records=[]
         for workload in args.workloads:
             for repetition in range(1,args.repetitions+1):
@@ -105,7 +120,8 @@ def main():
     p.add_argument("--workloads",nargs="+",choices=WORKLOADS,default=list(WORKLOADS))
     p.add_argument("--repetitions",type=int,choices=(1,2,3),default=3)
     p.add_argument("--write-rows",type=int,default=10000)
-    p.add_argument("--prepare",action="store_true")
+    p.add_argument("--prepare",action="store_true",help="Destructively recreate benchmark tables and generate data")
+    p.add_argument("--allow-destructive-prepare",action="store_true",help="Required acknowledgement that --prepare drops existing benchmark tables")
     p.add_argument("--output",default="results/measurements.csv")
     a=p.parse_args()
     if not 1<=a.write_rows<=100000: p.error("--write-rows must be between 1 and 100000")
