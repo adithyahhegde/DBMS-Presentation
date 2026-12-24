@@ -156,3 +156,8 @@ The current lab deliberately narrows that design:
 The controlled workflow therefore does not reproduce the paper's cold-start policy, host topology, schema, four-engine scope, full scale progression, or per-query memory measurement. Its batch-memory observation is useful contextual resource evidence only. The result dashboard must not imply that this is the paper's memory metric or that the paper's rankings have been validated.
 
 The paper's methodology describes cold-start process restarts with no warm-up, while the current workflow intentionally uses one untimed warm-up to reduce first-execution effects in a sequential hosted-container experiment. This is a methodological deviation, not a claim of equivalence. Keep it visible in presentations and any future interpretation.
+
+
+## Independent-session reporting
+
+The recorded-results dashboard separates the latest paired workflow run from the across-session view. The latter includes only catalogue entries matching the latest session's row count, schema and timing boundary, with complete means for all six SQL statements on both engines. For each engine/workload it reports the mean of workflow-level means and the sample standard deviation between workflow sessions. Direction counts are paired within each workflow. Three repetitions inside one workflow are not treated as three independent sessions. Run-level memory peaks are shown by session and remain explicitly separate from per-query timings. With fewer than two compatible sessions, the dashboard displays an insufficiency message rather than a comparison. The current catalogue has two published 1M sessions, which is descriptive evidence only and too small for strong general claims.
