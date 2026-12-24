@@ -308,3 +308,11 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - The runner now prepares exactly the configured 10,000-row write-probe baseline and refreshes query statistics after data load using PostgreSQL `ANALYZE` or MySQL `ANALYZE TABLE`, outside measured timings.
 - Latest unit/API/live-client CI at commit `b9deb16a9feb30876f97bc678875af336fcbff25`: Python suite reported 27 tests, OK (4 browser tests skipped in this job because browser tests run separately); live-client suite passed. The separate browser workflow is also passing.
 - A fresh paired-engine 1M workflow has been triggered for commit `b9deb16a9feb30876f97bc678875af336fcbff25`. The earlier integration attempt is still being inspected; no measurements are yet accepted as final evidence.
+
+
+## 2026-12-24 — MySQL statistics-refresh correction
+
+- The first paired 1M run on commit `a56bdcc7c928d1556d1434ed8232c81fe4963334` completed against both real engines and produced an Actions artifact, confirming that the no-laptop architecture can execute the full workload set. Its raw artifact was inspected, but it is exploratory only: the metadata had not yet recorded the warm-up policy and the data-preparation baseline/statistics refresh were subsequently tightened. Do not use it as the accepted final dataset.
+- The next run using the improved preparation failed on MySQL because `ANALYZE TABLE` returns a result set; Connector/Python requires that result to be consumed before the next commit. The runner now drains that result set, with a regression test.
+- Memory metadata now distinguishes workspace filesystem capacity from the documented runner SSD specification, records runner image details, workflow run ID/number/attempt and engine order. Engine order now alternates using the workflow-specific run number, not the global run ID.
+- A fresh paired-engine workflow is triggered by this fix. No timings from the failed run are accepted.

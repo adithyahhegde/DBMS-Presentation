@@ -114,7 +114,7 @@ These are material deviations. Results must be described as a focused partial re
 
 ## Hosted 1M-row execution profile
 
-The opt-in GitHub Actions workflow uses two service containers on one ephemeral public-repository runner: PostgreSQL 17 and MySQL 8.4. Each database container is capped at 2 vCPU and 8 GiB memory. The runner host currently advertises 4 vCPU, 16 GiB RAM and 14 GiB SSD; exact host values and database patch versions are recorded for every run. Both databases are prepared and benchmarked sequentially, and engine order alternates by workflow run ID.
+The opt-in GitHub Actions workflow uses two service containers on one ephemeral public-repository runner: PostgreSQL 17 and MySQL 8.4. Each database container is capped at 2 vCPU and 8 GiB memory. The runner host currently advertises 4 vCPU, 16 GiB RAM and 14 GiB SSD; exact host values and database patch versions are recorded for every run. Both databases are prepared and benchmarked sequentially, and engine order alternates by workflow run number.
 
 Each engine uses the same generator, simplified schema, 1M `sales_order` rows, 5,000 customers, a 10,000-row write-probe baseline and 10,000-row measured write batch, one untimed warm-up per workload and three measured repetitions. After loading, the workflow runs PostgreSQL `ANALYZE` or MySQL `ANALYZE TABLE` for `customer` and `sales_order` before timing. The six measurements are SELECT, JOIN, COUNT, SUM, INSERT and UPDATE. Preparation is destructive but occurs only inside disposable CI service containers.
 
