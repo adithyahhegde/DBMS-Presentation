@@ -11,3 +11,27 @@ test("aggregates session means, between-session SD and direction without pooling
 test("does not combine incompatible scales",()=>{const d=fakeDocument(),a=sample().runs[0],b=secondSession();b.scale_rows=3000000;assert.equal(renderSessionComparison([a,b],d),null);assert.match(d.values["recorded-session-body"].innerHTML,/At least two compatible/);});
 
 test("does not combine sessions with different database versions",()=>{const d=fakeDocument(),a=sample().runs[0],b=secondSession();a.engines.postgresql.version="17.12";b.engines.postgresql.version="18.0";assert.equal(renderSessionComparison([a,b],d),null);assert.match(d.values["recorded-session-body"].innerHTML,/At least two compatible/);});
+
+test("exports descriptive session means and separately scoped batch memory",()=>{
+ const runs=[sample().runs[0],secondSession()];
+ runs[0].workflow_run_id="run,42";
+ runs[0].workload_summary.postgresql.select.mean_ms=9;
+ runs[0].workload_summary.mysql.select.mean_ms=11;
+ const csv=require("../benchmark/recorded-results.js").buildSessionCsv(runs);
+ assert.match(csv,/workload_summary,1000000,postgresql,select,2/);
+ assert.match(csv,/"run,42;43"/);
+ assert.match(csv,/batch_memory,1000000,postgresql/);
+ assert.match(csv,/entire engine benchmark batch/);
+ assert.match(csv,/peak_batch_memory_mib/);
+});
+test("refuses cross-session CSV when fewer than two compatible runs exist",()=>{
+ const {buildSessionCsv}=require("../benchmark/recorded-results.js");
+ assert.throws(()=>buildSessionCsv(sample().runs),/At least two compatible sessions/);
+});
+test("CSV quotes embedded commas, quotes and newlines",()=>{
+ const {buildSessionCsv}=require("../benchmark/recorded-results.js");
+ const runs=[sample().runs[0],secondSession()];
+ runs[0].workflow_run_id='run,"42"';
+ const csv=buildSessionCsv(runs);
+ assert.match(csv,/"run,""42"";43"/);
+});
