@@ -572,3 +572,9 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - Code, tests and documentation were committed together. CI is triggered by the push; test results will be recorded after the relevant Actions workflows complete.
 - No new benchmark was run and no new measurements were added to the catalogue.
 - No Pages or API deployment was performed. 3M/5M, SQL Server/Oracle live execution and per-query memory remain unverified or unsupported.
+
+
+### First CI run findings and correction
+- The first CI run found two test-fixture expectation problems, not a production validation defect: the mean-of-session-means fixture expected 22 instead of 24, and the repetition-policy test was rejected earlier by the intended per-session repetition-length validator.
+- Corrected the expected aggregate to 24 and made the mismatched-policy fixture internally valid for its declared five repetitions, so the test now reaches and verifies the cross-session compatibility rejection.
+- The first run's exact failure log is available in workflow run 51636992391. A follow-up CI run is triggered by this correction; no test pass is claimed until it completes.

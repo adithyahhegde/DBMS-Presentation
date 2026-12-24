@@ -45,7 +45,7 @@ class MultiSessionTests(unittest.TestCase):
         self.assertEqual(result["independent_sessions"], 2)
         self.assertEqual(len(rows), 12)
         self.assertEqual(result["direction_consistency"][0]["direction_consistency"], "postgresql")
-        self.assertEqual(result["workload_summary"]["mysql"]["select"]["mean_of_session_means_ms"], 22.0)
+        self.assertEqual(result["workload_summary"]["mysql"]["select"]["mean_of_session_means_ms"], 24.0)
 
     def test_rejects_single_session(self):
         with self.assertRaisesRegex(ValueError, "At least two"):
@@ -75,6 +75,10 @@ class MultiSessionTests(unittest.TestCase):
     def test_rejects_different_repetition_policy(self):
         data = self.session("102")
         data["method"]["repetitions"] = 5
+        for engine in ("mysql", "postgresql"):
+            for item in data["workload_summary"][engine].values():
+                item["repetitions_ms"] = [10, 11, 12, 13, 14]
+                item["mean_ms"] = 12.0
         self.paths[1].write_text(json.dumps(data))
         with self.assertRaisesRegex(ValueError, "method.repetitions"):
             aggregate(self.paths)
