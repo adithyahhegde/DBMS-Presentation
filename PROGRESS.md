@@ -376,3 +376,26 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - One run per engine per session, one client, no controlled cold-cache reset, and vendor default settings differ. The two runs are not enough for broad or statistically strong conclusions.
 - Memory is sampled once per second for the entire engine batch; short peaks between samples may be missed. The metric is container-level and not attributable to a specific query.
 - The 2025 paper's four-engine grocery schema, exact workloads and cold-start protocol are not reproduced. This remains a focused partial replication / validation exercise.
+
+
+## 2026-12-24 — Independent-session analysis
+
+### Completed
+- Inspected the current default-branch head (`fb7fddd`), recent commit history, current controlled workflow, runner, paired-summary validator, existing tests and research/design documentation before making changes.
+- Added `scripts/summarize_sessions.py` to combine validated summaries from separate workflow runs. It requires distinct workflow run IDs, the same 1M scale, schema, timing boundary, engine pair and all six workloads.
+- The aggregation unit is the per-session workload mean. Three repetitions within a workflow are not misrepresented as three independent sessions. Outputs include mean/median/range and between-session sample standard deviation, plus the count of sessions where each engine had the lower mean.
+- Preserved batch-memory observations separately by workflow; no per-query memory is inferred and no p-value or overall winner is generated.
+- Added tests for valid aggregation, one-session rejection, duplicate-run rejection, scale mismatch and incomplete workloads.
+- Updated README, runner instructions and benchmark specification with the workflow-artifact download and aggregation procedure.
+
+### Evidence and limitations
+- The new five-test suite passed locally with Python unittest discovery (5 tests, OK). The first invocation used module syntax but the repository has no `tests` package initializer; switching to the documented discovery command resolved the invocation issue. No product-code failure occurred.
+- A subsequent correction to the expected fixture mean is included in the repository test file; CI must verify the committed version.
+- This analysis uses previously validated paired-summary files. It does not add new database measurements or claim new engine results.
+- No 3M/5M execution, API deployment, public dashboard deployment, or browser UI change was performed.
+- The current hosted path remains 1M rows, PostgreSQL 17 / MySQL 8.4, sequential same-runner execution, one warm-up and three measured repetitions. Batch memory remains a one-second sampled whole-engine-batch peak.
+
+### Research/design review refreshed
+- GitHub's current runner documentation says standard public-repository `ubuntu-latest` runners are 4 vCPU / 16 GB RAM / 14 GB SSD and free/unlimited; the workflow separately caps each DB service container at 2 vCPU / 8 GiB. This does not mean the full host resources are allocated to each DB container.
+- DBMSBenchmarker documentation stores per-run execution and transfer timings, supports equal run counts and randomization, and can compare result sets; the present project borrows raw-run retention and session-level repeatability discipline but does not claim equivalence to that broader framework.
+- Reconsulted wpgaurav/design-slop (SKILL.md, symptom catalog and before/after examples), agshinrajabov/no-slop-design and samber/cc-skills frontend-design-deslop. This backend analysis milestone did not warrant a dashboard redesign; the existing compact lab-notebook interface was left unchanged.
