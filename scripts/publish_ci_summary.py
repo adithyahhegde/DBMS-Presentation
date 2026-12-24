@@ -30,6 +30,20 @@ def publish(summary_path: Path, manifest_path: Path, run_url: str, artifact_url:
         memory = summary["engines"][engine].get("batch_memory", {})
         if memory.get("metric") != "peak_database_container_memory_bytes" or not isinstance(memory.get("peak_usage_bytes"), int) or memory["peak_usage_bytes"] <= 0:
             raise ValueError(f"Missing batch memory observation for {engine}")
+        disk = summary["engines"][engine].get("host_disk_observation")
+        if not isinstance(disk, dict) or disk.get("metric") != "host_root_filesystem_free_bytes":
+            raise ValueError(f"Missing host disk observation for {engine}")
+        total = disk.get("total_bytes_at_start")
+        start_free = disk.get("free_bytes_at_start")
+        minimum_free = disk.get("minimum_free_bytes_observed")
+        end_free = disk.get("free_bytes_at_end")
+        values = (total, start_free, minimum_free, end_free)
+        if any(not isinstance(value, int) or isinstance(value, bool) for value in values):
+            raise ValueError(f"Invalid host disk byte observation for {engine}")
+        if total <= 0 or any(value < 0 or value > total for value in values[1:]) or minimum_free > min(start_free, end_free):
+            raise ValueError(f"Host disk observation is outside filesystem capacity for {engine}")
+        if not isinstance(disk.get("sample_count"), int) or disk["sample_count"] < 2:
+            raise ValueError(f"Invalid host disk sample count for {engine}")
     manifest = {"schema_version": 1, "result_type": "empirical_client_observation_catalogue", "runs": []}
     if manifest_path.exists():
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
