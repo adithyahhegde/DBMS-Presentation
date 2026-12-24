@@ -475,3 +475,10 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - Code and tests are committed, but no new workflow run has yet executed this fix. The script's GitHub Actions behavior is therefore pending CI verification.
 - The previous failed run remains a failed run and is not silently relabelled as successful. Its artifact is retained by Actions, but no validated paired summary was published.
 - No new database benchmark or Pages deployment was performed in this batch.
+
+
+### CI evidence after the publication fix
+- Commit `b479b22` triggered runner/API/live-client and API workflows. The combined Python job completed successfully with 48 tests, including the new publisher idempotence and orchestration-order tests; 9 Node tests passed. The separate API job passed 11 tests.
+- Static Chromium workflows [51607385414](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51607385414) and [51607400438](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51607400438) were still in progress when this entry was written; browser-level success for this change is not claimed.
+- Controlled real-engine workflow [51607385455](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51607385455), run #12, was still executing the paired engine job. Its benchmark and publication outcome is pending and must not be counted as a new completed session yet.
+- The publisher script has not yet been exercised to a successful push by the new real-engine workflow. The unit tests verify ordering and idempotency, but only the workflow can validate the full Git fetch/reset/commit/push path.
