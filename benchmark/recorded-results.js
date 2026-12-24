@@ -1,10 +1,55 @@
 (function(root){
 "use strict";
 function formatMs(value){return Number(value).toLocaleString("en-IN",{maximumFractionDigits:2})+" ms";}
+function compatibleSessionCohort(runs){
+ if(!Array.isArray(runs)||!runs.length)return [];
+ const latest=runs[0],scale=latest.scale_rows,schema=latest.method?.schema,boundary=latest.method?.timing_boundary;
+ return runs.filter(run=>run.scale_rows===scale&&run.method?.schema===schema&&run.method?.timing_boundary===boundary&&
+   ["mysql","postgresql"].every(engine=>["select","join","count","sum","insert","update"].every(workload=>{
+     const value=run.workload_summary?.[engine]?.[workload]?.mean_ms;
+     return typeof value==="number"&&Number.isFinite(value)&&value>0;
+   })));
+}
+function renderSessionComparison(runs,doc){
+ const body=doc.getElementById("recorded-session-body"),meta=doc.getElementById("recorded-session-meta"),memory=doc.getElementById("recorded-memory-history");
+ const cohort=compatibleSessionCohort(runs);
+ if(cohort.length<2){
+   body.innerHTML='<tr class="empty"><td colspan="4">At least two compatible independent sessions are needed for a cross-session comparison.</td></tr>';
+   meta.textContent=cohort.length+" COMPATIBLE SESSION"+(cohort.length===1?"":"S")+" · INSUFFICIENT FOR COMPARISON";
+   memory.textContent="No cross-session memory history available.";
+   return null;
+ }
+ const labels={select:"SELECT",join:"JOIN",count:"COUNT",sum:"SUM",insert:"INSERT",update:"UPDATE"};
+ const order=["select","join","count","sum","insert","update"];
+ const mean=values=>values.reduce((sum,value)=>sum+value,0)/values.length;
+ const sd=values=>{const avg=mean(values);return Math.sqrt(values.reduce((sum,value)=>sum+(value-avg)**2,0)/(values.length-1));};
+ const fmt=value=>Number(value).toLocaleString("en-IN",{maximumFractionDigits:2})+" ms";
+ const rows=order.map(workload=>{
+   const pg=cohort.map(run=>run.workload_summary.postgresql[workload].mean_ms);
+   const my=cohort.map(run=>run.workload_summary.mysql[workload].mean_ms);
+   const pgWins=pg.filter((value,index)=>value<my[index]).length;
+   const myWins=my.filter((value,index)=>value<pg[index]).length;
+   const direction=pgWins===cohort.length?"PostgreSQL lower in "+pgWins+"/"+cohort.length:
+     myWins===cohort.length?"MySQL lower in "+myWins+"/"+cohort.length:
+     "Mixed / tied ("+pgWins+" PG, "+myWins+" MySQL)";
+   return {workload,pgMean:mean(pg),pgSd:sd(pg),myMean:mean(my),mySd:sd(my),direction};
+ });
+ body.innerHTML=rows.map(row=>'<tr><td>'+labels[row.workload]+'</td><td class="num">'+fmt(row.pgMean)+' <span class="muted">· SD '+fmt(row.pgSd)+'</span></td><td class="num">'+fmt(row.myMean)+' <span class="muted">· SD '+fmt(row.mySd)+'</span></td><td>'+row.direction+'</td></tr>').join("");
+ meta.textContent=cohort.length+" INDEPENDENT SESSIONS · "+Number(cohort[0].scale_rows).toLocaleString("en-IN")+" ROWS";
+ memory.textContent=cohort.map(run=>{
+   const label="Run #"+run.workflow_run_number;
+   const pg=run.engines?.postgresql?.batch_memory?.peak_usage_bytes;
+   const my=run.engines?.mysql?.batch_memory?.peak_usage_bytes;
+   return label+": PostgreSQL "+(Number.isFinite(pg)?(pg/1048576).toFixed(1)+" MiB":"n/a")+
+     " · MySQL "+(Number.isFinite(my)?(my/1048576).toFixed(1)+" MiB":"n/a");
+ }).join(" | ");
+ return {sessions:cohort.length,rows};
+}
 function renderCatalogue(data,doc){
  const status=doc.getElementById("recorded-status"),body=doc.getElementById("recorded-body"),meta=doc.getElementById("recorded-meta"),memory=doc.getElementById("recorded-memory"),link=doc.getElementById("recorded-run-link");
  if(!data||data.result_type!=="empirical_client_observation_catalogue"||!Array.isArray(data.runs))throw new Error("The recorded-results catalogue has an unsupported format.");
- if(!data.runs.length){status.textContent="No validated runs have been published yet. Complete a controlled benchmark workflow to populate this section.";body.innerHTML='<tr class="empty"><td colspan="4">No recorded benchmark sessions yet.</td></tr>';meta.textContent="NO RECORDED SESSIONS";memory.textContent="Not available";link.hidden=true;return;}
+ if(!data.runs.length){status.textContent="No validated runs have been published yet. Complete a controlled benchmark workflow to populate this section.";body.innerHTML='<tr class="empty"><td colspan="4">No recorded benchmark sessions yet.</td></tr>';meta.textContent="NO RECORDED SESSIONS";memory.textContent="Not available";link.hidden=true;renderSessionComparison([],doc);return;}
+ renderSessionComparison(data.runs,doc);
  const run=data.runs[0],summary=run.workload_summary||{},labels={select:"SELECT",join:"JOIN",count:"COUNT",sum:"SUM",insert:"INSERT",update:"UPDATE"};
  const order=["select","join","count","sum","insert","update"];
  const rows=order.map(workload=>({workload,mysql:summary.mysql?.[workload]?.mean_ms,postgresql:summary.postgresql?.[workload]?.mean_ms}));
