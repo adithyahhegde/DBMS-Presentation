@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""Focused real-execution harness for PostgreSQL and MySQL."""
+from __future__ import annotations
+import argparse, csv, json, os, platform, random, statistics, time, uuid
+from datetime import datetime, timezone
+from pathlib import Path
+
+SCALES=(1_000_000,3_000_000,5_000_000)
+WORKLOADS=("select","join","count","sum","insert","update")
+SPEC_VERSION="1.0"
+
+def connection_for(engine):
+    if engine=="postgresql":
+        import psycopg
+        return psycopg.connect(host=os.getenv("DB_HOST","127.0.0.1"),port=int(os.getenv("DB_PORT","5432")),dbname=os.environ["DB_NAME"],user=os.environ["DB_USER"],password=os.environ["DB_PASSWORD"],connect_timeout=10)
+    if engine=="mysql":
+        import mysql.connector
+        return mysql.connector.connect(host=os.getenv("DB_HOST","127.0.0.1"),port=int(os.getenv("DB_PORT","3306")),database=os.environ["DB_NAME"],user=os.environ["DB_USER"],password=os.environ["DB_PASSWORD"],connection_timeout=10,autocommit=False)
+    raise ValueError("Unsupported engine: "+engine)
+
+def prepare(conn,engine,rows,batch_size=5000):
+    identity="BIGSERIAL PRIMARY KEY" if engine=="postgresql" else "BIGINT AUTO_INCREMENT PRIMARY KEY"
+    with conn.cursor() as cur:
+        for table in ("write_probe","sales_order","customer"):
+            cur.execute("DROP TABLE IF EXISTS "+table)
+        cur.execute("CREATE TABLE customer (customer_id BIGINT PRIMARY KEY, customer_name VARCHAR(80) NOT NULL)")
+        cur.execute("CREATE TABLE sales_order (order_id "+identity+", customer_id BIGINT NOT NULL, sales_amount DECIMAL(12,2) NOT NULL, order_status VARCHAR(16) NOT NULL, created_at TIMESTAMP NOT NULL, FOREIGN KEY (customer_id) REFERENCES customer(customer_id))")
+        cur.execute("CREATE INDEX idx_sales_order_customer ON sales_order(customer_id)")
+        cur.execute("CREATE TABLE write_probe (probe_id BIGINT PRIMARY KEY, amount DECIMAL(12,2) NOT NULL, marker INTEGER NOT NULL)")
+        cur.executemany("INSERT INTO customer (customer_id,customer_name) VALUES (%s,%s)",[(i,"Customer %05d"%i) for i in range(1,5001)])
+        conn.commit()
+        rng=random.Random(20261224); base=datetime(2024,1,1)
+        sql="INSERT INTO sales_order (customer_id,sales_amount,order_status,created_at) VALUES (%s,%s,%s,%s)"
+        for start in range(0,rows,batch_size):
+            batch=[]
+            for _ in range(min(batch_size,rows-start)):
+                batch.append((rng.randint(1,5000),rng.randint(100,250000)/100,("paid","pending","refunded")[rng.randrange(3)],base))
+            cur.executemany(sql,batch); conn.commit()
+        cur.executemany("INSERT INTO write_probe (probe_id,amount,marker) VALUES (%s,%s,%s)",[(i,10.0,0) for i in range(1,min(rows,100000)+1)])
+        conn.commit()
+
+def measure_one(conn,workload,write_rows=10000):
+    with conn.cursor() as cur:
+        if workload in ("insert","update"):
+            cur.execute("DELETE FROM write_probe")
+            cur.executemany("INSERT INTO write_probe (probe_id,amount,marker) VALUES (%s,%s,%s)",[(i,10.0,0) for i in range(1,write_rows+1)])
+            conn.commit()
+        start=time.perf_counter_ns()
+        if workload=="select":
+            cur.execute("SELECT order_id,customer_id,sales_amount,order_status FROM sales_order ORDER BY order_id")
+            while cur.fetchmany(10000): pass
+        elif workload=="join":
+            cur.execute("SELECT s.order_id,s.sales_amount,c.customer_name FROM sales_order s LEFT JOIN customer c ON c.customer_id=s.customer_id ORDER BY s.order_id")
+            while cur.fetchmany(10000): pass
+        elif workload=="count":
+            cur.execute("SELECT COUNT(*) FROM sales_order"); cur.fetchone()
+        elif workload=="sum":
+            cur.execute("SELECT SUM(sales_amount) FROM sales_order"); cur.fetchone()
+        elif workload=="insert":
+            cur.executemany("INSERT INTO write_probe (probe_id,amount,marker) VALUES (%s,%s,%s)",[(i,25.0,1) for i in range(1,write_rows+1)]); conn.commit()
+        elif workload=="update":
+            cur.execute("UPDATE write_probe SET amount=amount+1.25,marker=1 WHERE probe_id<=%s",(write_rows,)); conn.commit()
+        else: raise ValueError("Unknown workload: "+workload)
+        elapsed=(time.perf_counter_ns()-start)/1_000_000
+        if workload in ("insert","update"):
+            cur.execute("SELECT COUNT(*) FROM write_probe WHERE marker=1")
+            actual=cur.fetchone()[0]
+            if actual!=write_rows: raise RuntimeError("%s verification failed: expected %s, got %s"%(workload,write_rows,actual))
+        return elapsed
+
+def run(args):
+    conn=connection_for(args.engine)
+    try:
+        if args.prepare: prepare(conn,args.engine,args.scale)
+        with conn.cursor() as cur: cur.execute("SELECT 1"); cur.fetchone()
+        run_id=str(uuid.uuid4())
+        metadata={"record_type":"run_metadata","result_type":"empirical_client_observation","run_id":run_id,"created_at":datetime.now(timezone.utc).isoformat(),"spec_version":SPEC_VERSION,"engine":args.engine,"scale_rows":args.scale,"workloads":args.workloads,"repetitions":args.repetitions,"host_platform":platform.platform(),"architecture":platform.machine(),"python_version":platform.python_version(),"timing_boundary":"client-observed; SELECT/JOIN include full fetch; writes include commit","memory_metric":None,"limitations":"Single client; one engine per host; not directly comparable across different hosts/configurations."}
+        records=[]
+        for workload in args.workloads:
+            for repetition in range(1,args.repetitions+1):
+                duration=measure_one(conn,workload,args.write_rows)
+                records.append({"record_type":"measurement","result_type":"empirical_client_observation","run_id":run_id,"engine":args.engine,"scale_rows":args.scale,"workload":workload,"repetition":repetition,"duration_ms":round(duration,3),"status":"completed","timing_boundary":metadata["timing_boundary"],"memory_observation":None})
+        output=Path(args.output); output.parent.mkdir(parents=True,exist_ok=True)
+        with output.open("w",newline="",encoding="utf-8") as handle:
+            writer=csv.DictWriter(handle,fieldnames=list(records[0])); writer.writeheader(); writer.writerows(records)
+        output.with_suffix(".metadata.json").write_text(json.dumps(metadata,indent=2),encoding="utf-8")
+        for workload in args.workloads:
+            vals=[r["duration_ms"] for r in records if r["workload"]==workload]
+            print("%-8s mean=%.3f ms runs=%d"%(workload,statistics.mean(vals),len(vals)))
+        print("Saved measurements:",output)
+    finally: conn.close()
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--engine",choices=("postgresql","mysql"),required=True)
+    p.add_argument("--scale",type=int,choices=SCALES,default=1_000_000)
+    p.add_argument("--workloads",nargs="+",choices=WORKLOADS,default=list(WORKLOADS))
+    p.add_argument("--repetitions",type=int,choices=(1,2,3),default=3)
+    p.add_argument("--write-rows",type=int,default=10000)
+    p.add_argument("--prepare",action="store_true")
+    p.add_argument("--output",default="results/measurements.csv")
+    a=p.parse_args()
+    if not 1<=a.write_rows<=100000: p.error("--write-rows must be between 1 and 100000")
+    run(a)
+if __name__=="__main__": main()
