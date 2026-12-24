@@ -1,0 +1,134 @@
+import json
+import threading
+import unittest
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class QuietHandler(SimpleHTTPRequestHandler):
+    def log_message(self, *_args):
+        pass
+
+
+class DashboardBrowserTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        handler = partial(QuietHandler, directory=str(ROOT))
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        cls.server_thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.server_thread.start()
+        cls.base_url = f"http://127.0.0.1:{cls.server.server_port}"
+        cls.playwright = sync_playwright().start()
+        cls.browser = cls.playwright.chromium.launch()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.playwright.stop()
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.server_thread.join(timeout=2)
+
+    def setUp(self):
+        self.page = self.browser.new_page(viewport={"width": 1365, "height": 900})
+
+    def tearDown(self):
+        self.page.close()
+
+    def test_simulation_renders_results_and_downloads_provenance_csv(self):
+        self.page.goto(self.base_url, wait_until="domcontentloaded")
+        self.page.locator("#run").click()
+        self.assertIn("MODEL STATUS: COMPLETE", self.page.locator("#run-meta").inner_text())
+        self.assertEqual(self.page.locator("#result-body tr").count(), 4)
+        self.assertTrue(self.page.locator("#chart svg[role='img']").count())
+        self.assertFalse(self.page.locator("#export-csv").is_hidden())
+        with self.page.expect_download() as download_info:
+            self.page.locator("#export-csv").click()
+        download = download_info.value
+        self.assertTrue(download.suggested_filename.endswith(".csv"))
+        download_path = download.path()
+        self.assertIsNotNone(download_path)
+        content = Path(download_path).read_text(encoding="utf-8-sig")
+        self.assertIn("illustrative_simulation", content)
+        self.assertIn("illustrative_memory_estimate_mb", content)
+
+    def test_switching_execution_mode_clears_stale_results(self):
+        self.page.goto(self.base_url, wait_until="domcontentloaded")
+        self.page.locator("#run").click()
+        self.assertEqual(self.page.locator("#result-body tr").count(), 4)
+        self.page.locator("#execution-mode").select_option("live")
+        self.assertTrue(self.page.locator("#live-config").is_visible())
+        self.assertIn("NO LIVE RUN YET", self.page.locator("#run-meta").inner_text())
+        self.assertEqual(self.page.locator("#result-body tr").count(), 1)
+        self.assertFalse(self.page.locator("#chart svg").count())
+        self.assertTrue(self.page.locator("#export-csv").is_hidden())
+        self.page.locator("#execution-mode").select_option("simulation")
+        self.assertIn("NO RUN YET", self.page.locator("#run-meta").inner_text())
+        self.assertEqual(self.page.locator("#result-body tr").count(), 1)
+
+    def test_live_flow_uses_api_observations_and_exports_raw_rows(self):
+        self.page.add_init_script("""
+        window.__apiCalls = [];
+        window.fetch = async (input, init = {}) => {
+          const url = String(input);
+          const method = String(init.method || "GET").toUpperCase();
+          window.__apiCalls.push({url, method, body: init.body || null});
+          const json = (value, status = 200) => new Response(JSON.stringify(value), {
+            status, headers: {"Content-Type": "application/json"}
+          });
+          if (url.endsWith("/api/v1/health")) return json({status: "ok"});
+          if (url.endsWith("/api/v1/engines")) return json({engines: [
+            {engine: "postgresql", available_for_submission: true},
+            {engine: "mysql", available_for_submission: true}
+          ]});
+          if (url.endsWith("/api/v1/benchmark-jobs") && method === "POST")
+            return json({job_id: "browser-job-1", status: "queued"});
+          if (url.endsWith("/api/v1/benchmark-jobs/browser-job-1"))
+            return json({status: "completed", progress: {completed_engines: 2, engine_count: 2}});
+          if (url.endsWith("/api/v1/benchmark-jobs/browser-job-1/results"))
+            return json({status: "completed", result_type: "empirical_client_observation",
+              job_id: "browser-job-1", measurements: [
+                {engine: "postgresql", workload: "select", repetition: 1, duration_ms: "10", status: "completed"},
+                {engine: "postgresql", workload: "select", repetition: 2, duration_ms: "12", status: "completed"},
+                {engine: "postgresql", workload: "select", repetition: 3, duration_ms: "11", status: "completed"},
+                {engine: "mysql", workload: "select", repetition: 1, duration_ms: "15", status: "completed"},
+                {engine: "mysql", workload: "select", repetition: 2, duration_ms: "16", status: "completed"},
+                {engine: "mysql", workload: "select", repetition: 3, duration_ms: "14", status: "completed"}
+              ]});
+          return json({detail: "Unexpected mocked API request"}, 404);
+        };
+        """)
+        self.page.goto(self.base_url, wait_until="domcontentloaded")
+        self.page.locator("#execution-mode").select_option("live")
+        self.page.locator("#api-url").fill(self.base_url)
+        self.page.locator("#api-token").fill("browser-test-token")
+        self.page.locator("#operation").select_option("select")
+        self.page.locator("#run").click()
+        self.page.get_by_text("LIVE RUN COMPLETE").wait_for()
+        self.assertEqual(self.page.locator("#result-body tr").count(), 2)
+        self.assertIn("Not measured", self.page.locator("#result-body").inner_text())
+        self.assertIn("11.000 ms", self.page.locator("#result-body").inner_text())
+        request = self.page.evaluate("window.__apiCalls.find(x => x.method === 'POST')")
+        payload = json.loads(request["body"])
+        self.assertEqual(payload["engines"], ["postgresql", "mysql"])
+        self.assertEqual(payload["workloads"], ["select"])
+        self.assertEqual(payload["repetitions"], 3)
+        with self.page.expect_download() as download_info:
+            self.page.locator("#export-csv").click()
+        self.assertIn("raw-measurements", download_info.value.suggested_filename)
+        self.assertTrue(self.page.locator("#run").is_enabled())
+
+    def test_mobile_viewport_has_no_page_level_horizontal_overflow(self):
+        self.page.set_viewport_size({"width": 375, "height": 812})
+        self.page.goto(self.base_url, wait_until="domcontentloaded")
+        widths = self.page.evaluate("({body: document.body.scrollWidth, viewport: window.innerWidth})")
+        self.assertLessEqual(widths["body"], widths["viewport"])
+
+
+if __name__ == "__main__":
+    unittest.main()
