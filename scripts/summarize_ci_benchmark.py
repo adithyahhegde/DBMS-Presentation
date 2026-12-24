@@ -94,6 +94,25 @@ def validate_engine(directory: Path, engine: str, scale: int) -> tuple[dict, lis
         raise ValueError(f"{engine}: valid database-container memory limit is required")
     if memory["peak_usage_bytes"] > memory["container_memory_limit_bytes"]:
         raise ValueError(f"{engine}: reported peak memory exceeds the container limit")
+    disk = metadata.get("host_disk_observation")
+    if not isinstance(disk, dict) or disk.get("metric") != "host_root_filesystem_free_bytes":
+        raise ValueError(f"{engine}: valid host root-filesystem observation is required")
+    if "runner root filesystem" not in str(disk.get("scope", "")):
+        raise ValueError(f"{engine}: host disk scope must identify the runner root filesystem")
+    keys = ("total_bytes_at_start", "free_bytes_at_start", "minimum_free_bytes_observed", "free_bytes_at_end")
+    if any(not isinstance(disk.get(key), int) or isinstance(disk.get(key), bool) for key in keys):
+        raise ValueError(f"{engine}: host disk byte observations must be integers")
+    total, start_free, minimum_free, end_free = (disk[key] for key in keys)
+    if total <= 0 or any(value < 0 or value > total for value in (start_free, minimum_free, end_free)):
+        raise ValueError(f"{engine}: host disk byte observations are outside filesystem capacity")
+    if minimum_free > min(start_free, end_free):
+        raise ValueError(f"{engine}: minimum host disk free space exceeds a boundary observation")
+    if not isinstance(disk.get("sample_count"), int) or isinstance(disk.get("sample_count"), bool) or disk["sample_count"] < 2:
+        raise ValueError(f"{engine}: at least two host disk samples are required")
+    if not isinstance(disk.get("sample_interval_seconds"), (int, float)) or isinstance(disk.get("sample_interval_seconds"), bool) or not math.isfinite(disk["sample_interval_seconds"]) or disk["sample_interval_seconds"] < 0.5:
+        raise ValueError(f"{engine}: invalid host disk sample interval")
+    if resources.get("host_disk_observation") != disk:
+        raise ValueError(f"{engine}: resource summary host disk observation does not match run metadata")
     return metadata, rows, resources
 
 
@@ -144,7 +163,7 @@ def summarize(directory: Path, scale: int) -> tuple[dict, list[dict]]:
         "workflow_run_number": mysql_meta["workflow_run_number"],
         "source_revision": mysql_meta["source_revision"],
         "scale_rows": scale,
-        "engines": {engine: {"version": runs[engine][0]["engine_version"], "driver_version": runs[engine][0]["driver_version"], "run_id": runs[engine][0]["run_id"], "engine_order": runs[engine][0]["engine_order"], "batch_memory": runs[engine][2]} for engine in EXPECTED_ENGINES},
+        "engines": {engine: {"version": runs[engine][0]["engine_version"], "driver_version": runs[engine][0]["driver_version"], "run_id": runs[engine][0]["run_id"], "engine_order": runs[engine][0]["engine_order"], "batch_memory": runs[engine][2], "host_disk_observation": runs[engine][0]["host_disk_observation"]} for engine in EXPECTED_ENGINES},
         "method": {"repetitions": EXPECTED_REPETITIONS, "warmups": 1, "timing_boundary": mysql_meta["timing_boundary"], "cache_policy": mysql_meta["cache_policy"], "schema": "simplified customer/sales_order/write_probe", "memory_scope": "Peak database-container memory across the entire engine batch; not attributable to individual workloads."},
         "workload_summary": by_engine,
         "paired_descriptive_comparison": comparisons,
