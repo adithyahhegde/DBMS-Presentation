@@ -1,0 +1,20 @@
+name: Benchmark runner contract tests
+on:
+  push:
+    paths: ["benchmark/**", "tests/**", ".github/workflows/benchmark-tests.yml"]
+  pull_request:
+    paths: ["benchmark/**", "tests/**", ".github/workflows/benchmark-tests.yml"]
+permissions:
+  contents: read
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run runner contract tests
+        run: python -m unittest discover -s tests -v
+      - name: Check command-line interface
+        run: python -m benchmark.runner --help
