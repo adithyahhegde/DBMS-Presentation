@@ -10,7 +10,7 @@ There are three distinct components:
 2. **Experimental CLI runner:** executes six predefined SQL operations against a real PostgreSQL or MySQL database supplied by the operator.
 3. **Experimental asynchronous API:** authenticated job submission, sequential engine execution, SQLite job persistence, status polling and result retrieval. The dashboard now includes a live mode that can call this API when an operator supplies its URL and bearer token. The API is not deployed.
 
-Three successful 1M paired PostgreSQL/MySQL sessions have been completed (workflow runs 5, 6 and 8). The latest validated summary is published in the dashboard catalogue; complete raw results remain available in each run's 90-day GitHub Actions artifact. A separate multi-session tool now compares independent workflow sessions without treating within-run repetitions as independent samples. A validation-and-summary step now checks paired provenance and measurement completeness before generating descriptive output. Do not treat a single run as a stable ranking.
+The recorded-results catalogue currently contains two published 1M paired PostgreSQL/MySQL sessions (workflow runs 8 and 12). The dashboard shows the latest run separately from a cross-session descriptive comparison. Each workflow's three repetitions are first reduced to one session mean; the cross-session table then reports the mean and between-session sample standard deviation across compatible workflow sessions. The two sessions are not enough for a robust general conclusion. Complete raw results remain available in each run's 90-day GitHub Actions artifact. Do not treat these observations as a stable ranking.
 
 ## Browser dashboard
 
@@ -56,7 +56,7 @@ See [BENCHMARK_SPEC.md](BENCHMARK_SPEC.md) for selected workloads and experiment
 
 ## Development and tests
 
-The dashboard browser suite uses Playwright with Chromium to exercise simulation, CSV download, live API response handling, mode switching and a 375 px viewport. Install it with pip install playwright==1.66.1 and python -m playwright install chromium, then run python -m unittest tests.test_dashboard_browser -v. CI installs the browser and runs this suite automatically.
+The dashboard browser suite uses Playwright with Chromium to exercise simulation, CSV download, live API response handling, mode switching, the published catalogue and its independent-session summary, and a 375 px viewport. Install it with pip install playwright==1.66.1 and python -m playwright install chromium, then run python -m unittest tests.test_dashboard_browser -v. CI installs the browser and runs this suite automatically.
 
 Run the runner contract tests:
 
