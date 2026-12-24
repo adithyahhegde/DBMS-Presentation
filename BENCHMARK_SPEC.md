@@ -119,3 +119,10 @@ The opt-in GitHub Actions workflow uses two service containers on one ephemeral 
 Each engine uses the same generator, simplified schema, 1M `sales_order` rows, 5,000 customers, a 10,000-row write-probe baseline and 10,000-row measured write batch, one untimed warm-up per workload and three measured repetitions. After loading, the workflow runs PostgreSQL `ANALYZE` or MySQL `ANALYZE TABLE` for `customer` and `sales_order` before timing. The six measurements are SELECT, JOIN, COUNT, SUM, INSERT and UPDATE. Preparation is destructive but occurs only inside disposable CI service containers.
 
 This is an intentionally limited feasibility profile. It does not emulate the paper's complete VM, storage, schema, four engines or test procedure. The workflow currently does not attempt 3M/5M. CI artifacts expire after 14 days unless manually downloaded and archived.
+
+
+## Paired-run validation and descriptive summary
+
+Before the hosted workflow uploads a successful paired result, a validation script requires both engine outputs to contain exactly six workload IDs × three completed measured repetitions, with unique repetition numbers, finite positive durations, matching source revision/workflow run/scale/timing-boundary metadata, and consistent batch-memory records. A mismatch fails the summary step rather than producing a misleading comparison. The summary contains mean, median, sample standard deviation, minimum, maximum and coefficient of variation for each engine/workload, plus a per-workload mean ratio. It intentionally does not produce a single overall winner. The raw CSV remains the primary evidence; the summary is a convenience derived from it.
+
+The summary is still descriptive of one paired run. Three repetitions within one run are not three independent experimental sessions. Engine defaults differ, cache state is uncontrolled and the two databases are sequential on one ephemeral runner. Repeat complete workflow runs, alternate engine order, and inspect variability before making stronger claims. Batch-level container memory remains a contextual measurement, not a per-query memory metric.

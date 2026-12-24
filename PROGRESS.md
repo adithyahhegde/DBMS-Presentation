@@ -316,3 +316,32 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - The next run using the improved preparation failed on MySQL because `ANALYZE TABLE` returns a result set; Connector/Python requires that result to be consumed before the next commit. The runner now drains that result set, with a regression test.
 - Memory metadata now distinguishes workspace filesystem capacity from the documented runner SSD specification, records runner image details, workflow run ID/number/attempt and engine order. Engine order now alternates using the workflow-specific run number, not the global run ID.
 - A fresh paired-engine workflow is triggered by this fix. No timings from the failed run are accepted.
+
+
+## 2026-12-24 — First completed paired 1M experiment and validated summary pipeline
+
+### Repository and evidence inspected
+- Latest main head before this batch: `7e37a1eb205d58a3ffba0fc37c7c844f7b001edf`; latest commit history included the real-run fixes and a successful paired-engine workflow run.
+- Inspected successful Actions run [51580121165](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51580121165), its job log and artifact [17766045734](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51580121165/artifacts/17766045734). The job completed successfully and uploaded six files for both real DB containers.
+- Downloaded and inspected the artifact. It contains 18 completed measurement rows for MySQL and 18 for PostgreSQL, one untimed warm-up and three measured repetitions for each of SELECT, JOIN, COUNT, SUM, INSERT and UPDATE. The metadata records PostgreSQL 17.12 and MySQL 8.4.13, 1,000,000 sales_order rows per engine, 5,000 customers, 10,000 write-probe baseline rows, engine order, source revision, runner details and exact memory sampling scope.
+- The run used the same ephemeral GitHub-hosted runner, 4 logical CPUs and 16 GB host RAM, with each database container capped at 2 CPUs and 8 GiB. MySQL ran first, then PostgreSQL. Cache state was not controlled.
+
+### Implemented in this batch
+- Added `scripts/summarize_ci_benchmark.py` to validate paired run completeness, provenance, timing boundaries, repetitions, row counts and batch-memory metadata before producing any comparison.
+- Added JSON and CSV summaries with mean, median, sample standard deviation, range, coefficient of variation and descriptive per-workload mean ratios. It does not compute an overall winner.
+- Added five tests for valid paired output and rejection of missing repetitions, failed measurements, provenance mismatch and memory metadata mismatch.
+- Updated the controlled workflow to run validation before artifact upload and retain the complete output for 90 days.
+- Updated README, runner instructions and the benchmark specification to describe the validation gate and summary interpretation.
+
+### Exploratory observations from run 5 (not a stable conclusion)
+- In this one run, PostgreSQL had lower arithmetic mean timings for SELECT, JOIN, COUNT and SUM; MySQL had lower mean timings for INSERT and UPDATE. These are per-workload observations only, not a universal engine ranking.
+- The single-run means were: SELECT 696.186 ms PostgreSQL / 1,833.337 ms MySQL; JOIN 803.616 / 1,736.265 ms; COUNT 20.854 / 70.623 ms; SUM 58.805 / 112.912 ms; INSERT 170.337 / 66.456 ms; UPDATE 71.555 / 28.446 ms.
+- Whole-engine-batch peak container memory observations were 149.6 MiB PostgreSQL and 572.1 MiB MySQL, sampled at one-second intervals. These include preparation, warm-ups and all workloads; they are not per-query memory.
+- PostgreSQL UPDATE had high spread in this run (29.943–122.073 ms) and SUM also varied (38.870–70.514 ms). This reinforces the need for repeated full paired sessions before drawing conclusions.
+
+### Verification boundary
+- The new summarizer and its five tests passed locally against generated fixtures.
+- The summarizer also validated the downloaded successful run-5 artifact and produced JSON/CSV summaries.
+- The workflow change will trigger a new real paired-engine run and CI; those results are pending until GitHub Actions completes.
+- No 3M/5M run is claimed. No live API deployment or dashboard artifact ingestion was added. The current browser dashboard remains simulation by default; the Actions experiment is a separate manual workflow.
+- This remains a focused partial replication, not a full reproduction or validation of the paper.

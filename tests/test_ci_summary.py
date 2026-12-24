@@ -1,0 +1,86 @@
+import csv, json, tempfile, unittest
+from pathlib import Path
+from scripts.summarize_ci_benchmark import summarize
+
+
+class PairedSummaryTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.directory = Path(self.tmp.name)
+        self.make_pair()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def make_pair(self):
+        for engine in ("mysql", "postgresql"):
+            stem = f"{engine}-1m"
+            metadata = {
+                "record_type": "run_metadata", "result_type": "empirical_client_observation",
+                "run_id": f"{engine}-run", "created_at": "2026-12-24T00:00:00+00:00",
+                "spec_version": "1.2", "engine": engine, "engine_version": "test-version",
+                "driver_version": "test-driver", "scale_rows": 1_000_000,
+                "table_row_counts": {"customer": 5000, "sales_order": 1_000_000, "write_probe_baseline": 10000},
+                "workloads": ["select", "join", "count", "sum", "insert", "update"],
+                "repetitions": 3, "write_rows": 10000, "warmup_repetitions": 1,
+                "timing_boundary": "client-observed test boundary", "cache_policy": "not controlled",
+                "source_revision": "abc123", "workflow_run_id": "42", "workflow_run_number": "5",
+                "workflow_run_attempt": "1", "engine_order": "mysql,postgresql",
+                "memory_measurement": {"metric": "peak_database_container_memory_bytes", "peak_usage_bytes": 1000,
+                    "container_memory_limit_bytes": 8_000_000, "sample_count": 3,
+                    "scope": "entire engine benchmark batch: data preparation and queries"}
+            }
+            (self.directory / f"{stem}.metadata.json").write_text(json.dumps(metadata))
+            resources = {"engine": engine, "scale_rows": 1_000_000,
+                "metric": "peak_database_container_memory_bytes", "peak_usage_bytes": 1000,
+                "sample_count": 3, "scope": "entire engine benchmark batch"}
+            (self.directory / f"{stem}.resources.json").write_text(json.dumps(resources))
+            with (self.directory / f"{stem}.csv").open("w", newline="") as f:
+                writer = csv.DictWriter(f, fieldnames=["workload", "repetition", "duration_ms", "record_type", "result_type", "run_id", "engine", "scale_rows", "status", "timing_boundary"])
+                writer.writeheader()
+                for index, workload in enumerate(metadata["workloads"], 1):
+                    for repetition, duration in enumerate((index * 10, index * 10 + 1, index * 10 + 2), 1):
+                        writer.writerow({"workload": workload, "repetition": repetition, "duration_ms": duration * (1 if engine == "postgresql" else 2),
+                            "record_type": "measurement", "result_type": "empirical_client_observation", "run_id": metadata["run_id"],
+                            "engine": engine, "scale_rows": 1_000_000, "status": "completed", "timing_boundary": metadata["timing_boundary"]})
+
+    def test_summarizes_exact_paired_measurements(self):
+        summary, rows = summarize(self.directory, 1_000_000)
+        self.assertEqual(len(rows), 12)
+        self.assertEqual(len(summary["paired_descriptive_comparison"]), 6)
+        self.assertEqual(summary["paired_descriptive_comparison"][0]["lower_mean_engine_for_this_run_only"], "postgresql")
+        self.assertNotIn("overall_winner", summary)
+
+    def test_rejects_missing_repetition(self):
+        path = self.directory / "mysql-1m.csv"
+        lines = path.read_text().splitlines()
+        path.write_text("\n".join(lines[:-1]) + "\n")
+        with self.assertRaisesRegex(ValueError, "expected 18"):
+            summarize(self.directory, 1_000_000)
+
+    def test_rejects_non_completed_measurement(self):
+        path = self.directory / "mysql-1m.csv"
+        text = path.read_text().replace(",completed,", ",failed,", 1)
+        path.write_text(text)
+        with self.assertRaisesRegex(ValueError, "non-completed"):
+            summarize(self.directory, 1_000_000)
+
+    def test_rejects_engine_provenance_mismatch(self):
+        path = self.directory / "postgresql-1m.metadata.json"
+        data = json.loads(path.read_text())
+        data["source_revision"] = "different"
+        path.write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError, "source_revision"):
+            summarize(self.directory, 1_000_000)
+
+    def test_rejects_memory_metadata_mismatch(self):
+        path = self.directory / "mysql-1m.resources.json"
+        data = json.loads(path.read_text())
+        data["peak_usage_bytes"] = 2000
+        path.write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError, "resource summary"):
+            summarize(self.directory, 1_000_000)
+
+
+if __name__ == "__main__":
+    unittest.main()

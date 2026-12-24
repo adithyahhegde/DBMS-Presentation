@@ -90,11 +90,13 @@ jobs:
           }
           run_engine "$FIRST_ENGINE"
           run_engine "$SECOND_ENGINE"
-      - name: Upload raw measurements, metadata and memory summaries
+      - name: Validate paired measurements and build descriptive summary
+        run: python scripts/summarize_ci_benchmark.py --directory results --scale 1000000
+      - name: Upload raw measurements, metadata, memory and paired summary
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: db-performance-lab-1m-${{ github.run_id }}
           path: results/
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 90

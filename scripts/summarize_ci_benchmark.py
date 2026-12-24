@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+"""Validate and summarize one paired PostgreSQL/MySQL CI benchmark artifact."""
+from __future__ import annotations
+import argparse, csv, json, math, statistics
+from pathlib import Path
+
+EXPECTED_WORKLOADS = ("select", "join", "count", "sum", "insert", "update")
+EXPECTED_ENGINES = ("mysql", "postgresql")
+EXPECTED_REPETITIONS = 3
+
+
+def read_json(path: Path) -> dict:
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError(f"Cannot read valid JSON from {path.name}: {exc}") from exc
+    if not isinstance(value, dict):
+        raise ValueError(f"{path.name} must contain a JSON object")
+    return value
+
+
+def validate_engine(directory: Path, engine: str, scale: int) -> tuple[dict, list[dict], dict]:
+    stem = f"{engine}-{scale // 1_000_000}m"
+    metadata = read_json(directory / f"{stem}.metadata.json")
+    resources = read_json(directory / f"{stem}.resources.json")
+    csv_path = directory / f"{stem}.csv"
+    try:
+        with csv_path.open(newline="", encoding="utf-8") as handle:
+            rows = list(csv.DictReader(handle))
+    except OSError as exc:
+        raise ValueError(f"Cannot read {csv_path.name}: {exc}") from exc
+
+    if metadata.get("record_type") != "run_metadata" or metadata.get("result_type") != "empirical_client_observation":
+        raise ValueError(f"{engine}: metadata does not identify an empirical client observation")
+    if metadata.get("engine") != engine or metadata.get("scale_rows") != scale:
+        raise ValueError(f"{engine}: metadata engine or dataset scale mismatch")
+    if metadata.get("repetitions") != EXPECTED_REPETITIONS or metadata.get("warmup_repetitions") != 1:
+        raise ValueError(f"{engine}: expected one untimed warm-up and three measured repetitions")
+    if not metadata.get("engine_version") or not metadata.get("driver_version"):
+        raise ValueError(f"{engine}: exact engine and driver versions are required")
+    if metadata.get("table_row_counts", {}).get("sales_order") != scale:
+        raise ValueError(f"{engine}: sales_order row count does not match requested scale")
+    if metadata.get("table_row_counts", {}).get("write_probe_baseline") != metadata.get("write_rows"):
+        raise ValueError(f"{engine}: write-probe baseline does not match metadata")
+    if not metadata.get("source_revision") or not metadata.get("workflow_run_id"):
+        raise ValueError(f"{engine}: source revision and workflow run ID are required")
+
+    required = {"workload", "repetition", "duration_ms", "record_type", "result_type", "run_id", "engine", "scale_rows", "status", "timing_boundary"}
+    if not rows or not required.issubset(rows[0]):
+        raise ValueError(f"{engine}: measurement CSV is empty or missing required columns")
+    if len(rows) != len(EXPECTED_WORKLOADS) * EXPECTED_REPETITIONS:
+        raise ValueError(f"{engine}: expected 18 measurement rows, found {len(rows)}")
+    counts = {workload: 0 for workload in EXPECTED_WORKLOADS}
+    seen = set()
+    for row in rows:
+        workload = row["workload"]
+        if workload not in counts:
+            raise ValueError(f"{engine}: unexpected workload {workload!r}")
+        try:
+            repetition = int(row["repetition"])
+            duration = float(row["duration_ms"])
+            row_scale = int(row["scale_rows"])
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"{engine}: invalid repetition, duration or scale") from exc
+        if repetition not in (1, 2, 3) or (workload, repetition) in seen:
+            raise ValueError(f"{engine}: duplicate or out-of-range repetition for {workload}")
+        if not math.isfinite(duration) or duration <= 0:
+            raise ValueError(f"{engine}: duration must be finite and positive")
+        if row["record_type"] != "measurement" or row["result_type"] != "empirical_client_observation" or row["status"] != "completed":
+            raise ValueError(f"{engine}: non-completed or non-measurement row found")
+        if row["run_id"] != metadata.get("run_id") or row["engine"] != engine or row_scale != scale:
+            raise ValueError(f"{engine}: measurement provenance does not match metadata")
+        if row["timing_boundary"] != metadata.get("timing_boundary"):
+            raise ValueError(f"{engine}: timing boundary differs from run metadata")
+        seen.add((workload, repetition))
+        counts[workload] += 1
+    if any(count != EXPECTED_REPETITIONS for count in counts.values()):
+        raise ValueError(f"{engine}: each workload must have exactly three measured repetitions")
+
+    memory = metadata.get("memory_measurement", {})
+    if memory.get("metric") != "peak_database_container_memory_bytes" or not isinstance(memory.get("peak_usage_bytes"), int) or memory["peak_usage_bytes"] <= 0:
+        raise ValueError(f"{engine}: valid batch-level Docker memory observation is required")
+    if not isinstance(memory.get("sample_count"), int) or memory["sample_count"] < 2:
+        raise ValueError(f"{engine}: at least two memory samples are required")
+    if memory.get("scope", "").find("entire engine benchmark batch") < 0:
+        raise ValueError(f"{engine}: memory scope must identify the entire engine batch")
+    if resources.get("engine") != engine or resources.get("scale_rows") != scale:
+        raise ValueError(f"{engine}: resource summary engine or scale mismatch")
+    if resources.get("metric") != memory["metric"]:
+        raise ValueError(f"{engine}: resource summary metric mismatch")
+    if resources.get("peak_usage_bytes") != memory["peak_usage_bytes"] or resources.get("sample_count") != memory["sample_count"]:
+        raise ValueError(f"{engine}: resource summary does not match run metadata")
+    if not isinstance(memory.get("container_memory_limit_bytes"), int) or memory["container_memory_limit_bytes"] <= 0:
+        raise ValueError(f"{engine}: valid database-container memory limit is required")
+    if memory["peak_usage_bytes"] > memory["container_memory_limit_bytes"]:
+        raise ValueError(f"{engine}: reported peak memory exceeds the container limit")
+    return metadata, rows, resources
+
+
+def summarize(directory: Path, scale: int) -> tuple[dict, list[dict]]:
+    runs = {engine: validate_engine(directory, engine, scale) for engine in EXPECTED_ENGINES}
+    mysql_meta, mysql_rows, _ = runs["mysql"]
+    pg_meta, pg_rows, _ = runs["postgresql"]
+    shared_fields = ("source_revision", "workflow_run_id", "workflow_run_number", "workflow_run_attempt", "scale_rows", "repetitions", "warmup_repetitions", "write_rows", "timing_boundary")
+    for field in shared_fields:
+        if mysql_meta.get(field) != pg_meta.get(field):
+            raise ValueError(f"Paired runs disagree on {field}")
+    if mysql_meta.get("workloads") != list(EXPECTED_WORKLOADS) or pg_meta.get("workloads") != list(EXPECTED_WORKLOADS):
+        raise ValueError("Paired runs do not declare the six agreed workload statements")
+    if mysql_meta.get("engine_order") != pg_meta.get("engine_order"):
+        raise ValueError("Paired runs disagree on engine order")
+    if mysql_meta.get("run_id") == pg_meta.get("run_id"):
+        raise ValueError("Each engine must have a distinct run ID")
+
+    measurements = {"mysql": mysql_rows, "postgresql": pg_rows}
+    detail_rows = []
+    by_engine = {}
+    for engine in EXPECTED_ENGINES:
+        by_engine[engine] = {}
+        for workload in EXPECTED_WORKLOADS:
+            values = [float(row["duration_ms"]) for row in measurements[engine] if row["workload"] == workload]
+            mean = statistics.mean(values)
+            median = statistics.median(values)
+            stdev = statistics.stdev(values)
+            item = {"engine": engine, "workload": workload, "repetitions_ms": values, "mean_ms": round(mean, 3), "median_ms": round(median, 3), "sample_stdev_ms": round(stdev, 3), "min_ms": round(min(values), 3), "max_ms": round(max(values), 3), "coefficient_of_variation_pct": round(stdev / mean * 100, 2) if mean else None}
+            by_engine[engine][workload] = item
+            detail_rows.append({k: v for k, v in item.items() if k != "repetitions_ms"} | {"mysql_over_postgresql_mean_ratio": None, "lower_mean_engine": None})
+    comparisons = []
+    for workload in EXPECTED_WORKLOADS:
+        mysql_mean = by_engine["mysql"][workload]["mean_ms"]
+        pg_mean = by_engine["postgresql"][workload]["mean_ms"]
+        ratio = mysql_mean / pg_mean
+        lower = "mysql" if mysql_mean < pg_mean else "postgresql" if pg_mean < mysql_mean else "tie"
+        comparisons.append({"workload": workload, "mysql_mean_ms": mysql_mean, "postgresql_mean_ms": pg_mean, "mysql_over_postgresql_mean_ratio": round(ratio, 3), "lower_mean_engine_for_this_run_only": lower})
+        for row in detail_rows:
+            if row["workload"] == workload:
+                row["mysql_over_postgresql_mean_ratio"] = round(ratio, 3)
+                row["lower_mean_engine"] = lower
+    summary = {
+        "record_type": "paired_run_summary",
+        "result_type": "empirical_client_observation_summary",
+        "claim_boundary": "One paired 1M-row run on a shared ephemeral GitHub-hosted runner. Descriptive only; not a stable winner or a reproduction of the paper.",
+        "workflow_run_id": mysql_meta["workflow_run_id"],
+        "workflow_run_number": mysql_meta["workflow_run_number"],
+        "source_revision": mysql_meta["source_revision"],
+        "scale_rows": scale,
+        "engines": {engine: {"version": runs[engine][0]["engine_version"], "driver_version": runs[engine][0]["driver_version"], "run_id": runs[engine][0]["run_id"], "engine_order": runs[engine][0]["engine_order"], "batch_memory": runs[engine][2]} for engine in EXPECTED_ENGINES},
+        "method": {"repetitions": EXPECTED_REPETITIONS, "warmups": 1, "timing_boundary": mysql_meta["timing_boundary"], "cache_policy": mysql_meta["cache_policy"], "schema": "simplified customer/sales_order/write_probe", "memory_scope": "Peak database-container memory across the entire engine batch; not attributable to individual workloads."},
+        "workload_summary": by_engine,
+        "paired_descriptive_comparison": comparisons,
+        "interpretation_warning": "Do not infer a universal winner. This is one run, database defaults differ, cache state is uncontrolled, and measured timing includes full client fetch for SELECT/JOIN and commit for writes."
+    }
+    return summary, detail_rows
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--directory", default="results", help="Directory containing both engine CSV/metadata/resource files")
+    parser.add_argument("--scale", type=int, choices=(1_000_000,), default=1_000_000)
+    args = parser.parse_args()
+    directory = Path(args.directory)
+    summary, rows = summarize(directory, args.scale)
+    (directory / "paired-summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    with (directory / "paired-summary.csv").open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    print(f"Validated paired run {summary['workflow_run_id']}: 2 engines × 6 workloads × 3 repetitions")
+    print("Wrote paired-summary.json and paired-summary.csv")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
