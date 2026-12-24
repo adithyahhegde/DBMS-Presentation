@@ -148,3 +148,31 @@
 - Added a regression test, but this environment did not provide a local database instance or an executed Python test result in this run. Do not claim live database validation or passing CI until GitHub Actions confirms it.
 - Metadata now makes cache policy explicit, but cache state is still uncontrolled. The runner remains a single-client CLI, not a hosted API.
 - Memory remains unmeasured. PostgreSQL/MySQL live end-to-end runs, browser-to-runner integration, deployment and cross-engine same-host comparability remain outstanding.
+
+
+## 2026-12-24 — Authenticated asynchronous benchmark API milestone
+
+### Implemented
+- Re-inspected the current main-branch runner, test suite, CLI instructions, API contract, dashboard and latest commit before starting this batch.
+- Added an experimental FastAPI service with authenticated job submission, status polling, result retrieval and a non-sensitive health endpoint.
+- Added an engine configuration endpoint for PostgreSQL and MySQL. It reports driver and credential configuration only; it does not claim that the remote database is reachable.
+- Added fixed allowlists for engines, scales and workloads. Unknown request fields (including arbitrary SQL) are rejected.
+- Added one in-process worker that runs selected engines sequentially through the existing CLI, stores job state/results in SQLite and reports completed/partial/failed outcomes.
+- Added engine-specific server environment variables so each worker subprocess receives only its selected engine's DB connection settings.
+- Added API contract tests for authentication, request validation, arbitrary-SQL rejection, preconfigured-engine requirements, premature-result protection and truthful partial results.
+- Added API dependencies, a container build file and an API-specific GitHub Actions workflow.
+- Updated README, API contract and CLI documentation to distinguish the implemented API from the still-static dashboard.
+
+### Important limitations
+- The API is not deployed; the Dockerfile is only a build recipe.
+- The browser dashboard is not connected to the API. It continues to display illustrative values only.
+- No PostgreSQL or MySQL server was available for this development batch, so no live database job or empirical measurement was executed.
+- API engine availability is a configuration probe, not a connectivity check.
+- The API requires a pre-created schema and exact row count. It deliberately does not run destructive table preparation.
+- The job worker is single-process/in-memory with SQLite persistence. It is not a distributed queue and does not recover queued/running jobs after a process crash.
+- Authentication uses a bearer token; public deployment still requires HTTPS, exact CORS allowlists, persistent storage, rate limits, quotas, token rotation and process supervision.
+- Memory remains unmeasured.
+
+### Verification
+- Added a separate API test workflow. CI execution evidence is pending; do not claim the tests passed until the workflow result is confirmed.
+- No live engine, browser integration, cloud deployment or public endpoint is claimed.
