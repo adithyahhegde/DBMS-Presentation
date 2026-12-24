@@ -1,62 +1,72 @@
-import json, os, tempfile, unittest
+import json,os,tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
 from fastapi.testclient import TestClient
-from benchmark.api import create_app, execute_job, connect_store
-
+from benchmark.api import create_app,execute_job,connect_store,prefixed_environment,safe_error
 class ImmediateExecutor:
  def submit(self,fn,*args): fn(*args)
-
 class ApiTests(unittest.TestCase):
  def setUp(self):
-  self.temp=tempfile.TemporaryDirectory()
-  self.client=TestClient(create_app(self.temp.name,token="test-secret",executor=ImmediateExecutor()))
- def tearDown(self):
-  self.client.close(); self.temp.cleanup()
+  self.temp=tempfile.TemporaryDirectory();self.client=TestClient(create_app(self.temp.name,token="test-secret",executor=ImmediateExecutor()))
+ def tearDown(self): self.client.close();self.temp.cleanup()
  def auth(self): return {"Authorization":"Bearer test-secret"}
  def test_health_and_engine_disclosure(self):
   self.assertEqual(self.client.get("/api/v1/health").json()["status"],"ok")
-  engines=self.client.get("/api/v1/engines").json()["engines"]
-  self.assertEqual([x["engine"] for x in engines],["postgresql","mysql"])
-  self.assertIn("credentials_configured",engines[0])
+  e=self.client.get("/api/v1/engines").json()["engines"];self.assertEqual([x["engine"] for x in e],["postgresql","mysql"]);self.assertIn("credentials_configured",e[0])
  def test_submission_requires_token(self):
-  body={"mode":"live","engines":["postgresql","mysql"],"scale_rows":1000000,"workloads":["select"]}
-  self.assertEqual(self.client.post("/api/v1/benchmark-jobs",json=body).status_code,401)
+  b={"mode":"live","engines":["postgresql","mysql"],"scale_rows":1000000,"workloads":["select"]}
+  self.assertEqual(self.client.post("/api/v1/benchmark-jobs",json=b).status_code,401)
  def test_rejects_duplicate_engine_and_unsupported_scale(self):
-  body={"mode":"live","engines":["postgresql","postgresql"],"scale_rows":1000000,"workloads":["select"]}
-  self.assertEqual(self.client.post("/api/v1/benchmark-jobs",json=body,headers=self.auth()).status_code,422)
-  body["engines"]=["postgresql","mysql"]; body["scale_rows"]=2000000
-  self.assertEqual(self.client.post("/api/v1/benchmark-jobs",json=body,headers=self.auth()).status_code,422)
+  b={"mode":"live","engines":["postgresql","postgresql"],"scale_rows":1000000,"workloads":["select"]}
+  self.assertEqual(self.client.post("/api/v1/benchmark-jobs",json=b,headers=self.auth()).status_code,422)
+  b["engines"]=["postgresql","mysql"];b["scale_rows"]=2000000
+  self.assertEqual(self.client.post("/api/v1/benchmark-jobs",json=b,headers=self.auth()).status_code,422)
  def test_rejects_arbitrary_sql_and_extra_fields(self):
-  body={"mode":"live","engines":["postgresql","mysql"],"scale_rows":1000000,"workloads":["select"],"sql":"DROP TABLE customer"}
-  self.assertEqual(self.client.post("/api/v1/benchmark-jobs",json=body,headers=self.auth()).status_code,422)
+  b={"mode":"live","engines":["postgresql","mysql"],"scale_rows":1000000,"workloads":["select"],"sql":"DROP TABLE customer"}
+  self.assertEqual(self.client.post("/api/v1/benchmark-jobs",json=b,headers=self.auth()).status_code,422)
  def test_engine_credentials_are_not_configured_by_default(self):
   with patch.dict(os.environ,{},clear=True):
-   response=self.client.post("/api/v1/benchmark-jobs",json={"mode":"live","engines":["postgresql","mysql"],"scale_rows":1000000,"workloads":["count"]},headers=self.auth())
-  self.assertEqual(response.status_code,409)
+   r=self.client.post("/api/v1/benchmark-jobs",json={"mode":"live","engines":["postgresql","mysql"],"scale_rows":1000000,"workloads":["count"]},headers=self.auth())
+  self.assertEqual(r.status_code,409)
  def test_queued_job_does_not_expose_results_early(self):
   class QueuedExecutor:
    def submit(self,fn,*args): self.pending=(fn,args)
-  queued=QueuedExecutor(); client=TestClient(create_app(Path(self.temp.name)/"queued",token="test-secret",executor=queued))
+  client=TestClient(create_app(Path(self.temp.name)/"queued",token="test-secret",executor=QueuedExecutor()))
   env={"DB_POSTGRESQL_NAME":"db","DB_POSTGRESQL_USER":"u","DB_POSTGRESQL_PASSWORD":"p","DB_MYSQL_NAME":"db","DB_MYSQL_USER":"u","DB_MYSQL_PASSWORD":"p"}
   with patch.dict(os.environ,env),patch("benchmark.api.importlib.util.find_spec",return_value=object()):
-   response=client.post("/api/v1/benchmark-jobs",headers=self.auth(),json={"mode":"live","engines":["postgresql","mysql"],"scale_rows":1000000,"workloads":["count"]})
-  self.assertEqual(response.status_code,202)
-  job=response.json()["job_id"]
-  self.assertEqual(client.get(f"/api/v1/benchmark-jobs/{job}/results",headers=self.auth()).status_code,409)
-  client.close()
+   r=client.post("/api/v1/benchmark-jobs",headers=self.auth(),json={"mode":"live","engines":["postgresql","mysql"],"scale_rows":1000000,"workloads":["count"]})
+  self.assertEqual(r.status_code,202);job=r.json()["job_id"]
+  self.assertEqual(client.get(f"/api/v1/benchmark-jobs/{job}/results",headers=self.auth()).status_code,409);client.close()
  def test_partial_results_are_persisted_truthfully(self):
-  store=self.client.app.state.store_path; data=Path(self.temp.name)/"data"; job="test-job"
+  store=self.client.app.state.store_path;data=Path(self.temp.name)/"data";job="test-job"
   payload={"engines":["postgresql","mysql"],"scale_rows":1000000,"workloads":["count"],"repetitions":1,"write_rows":10}
-  with connect_store(store) as conn:
-   conn.execute("INSERT INTO jobs VALUES(?,?,?,?,?,?,?,?)",(job,"queued",json.dumps(payload),"now","now","{}",None,None))
-  def fake_run(engine,payload,job_dir,timeout):
-   if engine=="mysql": raise RuntimeError("test engine failure")
+  with connect_store(store) as c:c.execute("INSERT INTO jobs VALUES(?,?,?,?,?,?,?,?)",(job,"queued",json.dumps(payload),"now","now","{}",None,None))
+  def fake(engine,payload,job_dir,timeout):
+   if engine=="mysql":raise RuntimeError("test engine failure")
    return ([{"result_type":"empirical_client_observation","engine":engine,"workload":"count","duration_ms":"4.2"}],{"engine":engine,"engine_version":"test"})
-  with patch("benchmark.api.run_engine",side_effect=fake_run): execute_job(job,payload,store,data,10)
-  with connect_store(store) as conn: row=conn.execute("SELECT status,results_json,error FROM jobs WHERE job_id=?",(job,)).fetchone()
-  result=json.loads(row["results_json"])
-  self.assertEqual(row["status"],"partial"); self.assertEqual(result["result_type"],"empirical_client_observation")
-  self.assertEqual(len(result["measurements"]),1); self.assertIn("test engine failure",row["error"])
-
-if __name__=="__main__": unittest.main()
+  with patch("benchmark.api.run_engine",side_effect=fake):execute_job(job,payload,store,data,10)
+  with connect_store(store) as c:row=c.execute("SELECT status,results_json,error FROM jobs WHERE job_id=?",(job,)).fetchone()
+  result=json.loads(row["results_json"]);self.assertEqual(row["status"],"partial");self.assertEqual(result["result_type"],"empirical_client_observation");self.assertEqual(len(result["measurements"]),1);self.assertIn("test engine failure",row["error"])
+ def test_child_process_gets_only_selected_engine_credentials(self):
+  env={"DB_POSTGRESQL_HOST":"pg","DB_POSTGRESQL_PORT":"5432","DB_POSTGRESQL_NAME":"pgdb","DB_POSTGRESQL_USER":"pguser","DB_POSTGRESQL_PASSWORD":"pg-secret","DB_MYSQL_HOST":"my","DB_MYSQL_PORT":"3306","DB_MYSQL_NAME":"mydb","DB_MYSQL_USER":"myuser","DB_MYSQL_PASSWORD":"my-secret","DB_BENCHMARK_API_TOKEN":"api-token","DB_PASSWORD":"stale"}
+  with patch.dict(os.environ,env,clear=True): child=prefixed_environment("postgresql")
+  self.assertEqual(child["DB_HOST"],"pg");self.assertEqual(child["DB_PASSWORD"],"pg-secret")
+  for key in ("DB_MYSQL_PASSWORD","DB_BENCHMARK_API_TOKEN","DB_POSTGRESQL_PASSWORD"):self.assertNotIn(key,child)
+ def test_restart_marks_queued_and_running_jobs_failed(self):
+  root=Path(self.temp.name)/"restart";first=create_app(root,token="x",executor=ImmediateExecutor())
+  with connect_store(first.state.store_path) as c:
+   for state in ("queued","running"):c.execute("INSERT INTO jobs VALUES(?,?,?,?,?,?,?,?)",(state,state,"{}","old","old","{}",None,None))
+  second=create_app(root,token="x",executor=ImmediateExecutor())
+  self.assertEqual(second.state.recovered_jobs,2)
+  with connect_store(second.state.store_path) as c:rows=c.execute("SELECT status,error FROM jobs ORDER BY job_id").fetchall()
+  self.assertTrue(all(x["status"]=="failed" and "Service restarted" in x["error"] for x in rows))
+ def test_worker_setup_failure_is_persisted(self):
+  store=self.client.app.state.store_path;job="startup-failure";payload={"engines":["postgresql","mysql"]}
+  with connect_store(store) as c:c.execute("INSERT INTO jobs VALUES(?,?,?,?,?,?,?,?)",(job,"queued",json.dumps(payload),"now","now","{}",None,None))
+  with patch("benchmark.api.Path.mkdir",side_effect=OSError("disk password=supersecret")):execute_job(job,payload,store,Path(self.temp.name)/"unwritable",10)
+  with connect_store(store) as c:row=c.execute("SELECT status,error FROM jobs WHERE job_id=?",(job,)).fetchone()
+  self.assertEqual(row["status"],"failed");self.assertNotIn("supersecret",row["error"])
+ def test_safe_error_redacts_configured_secret(self):
+  with patch.dict(os.environ,{"DB_POSTGRESQL_PASSWORD":"my-secret-pass"},clear=True):
+   self.assertNotIn("my-secret-pass",safe_error("connection failed: my-secret-pass"));self.assertIn("[REDACTED]",safe_error("connection failed: my-secret-pass"))
+if __name__=="__main__":unittest.main()
