@@ -247,7 +247,7 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - Fixed a trust-critical state issue: switching between illustrative and live modes now clears prior results, chart, metrics and export availability. A simulation can no longer remain visible under live-mode labels, or vice versa.
 - Locked the execution mode and workload controls while a live job is in progress. This prevents a user from changing the selected mode while an asynchronous job is still returning results.
 - Added a Chromium browser suite covering simulation rendering, CSV download and provenance, mode-switch clearing, mocked live API submission/poll/result rendering and raw CSV export, plus a 375 px page-overflow check.
-- Extended the static-site workflow to install Playwright/Chromium and execute the browser suite on pushes and pull requests.
+- Extended the static-site workflow to install Playwright 1.66.1/Chromium and execute the browser suite on pushes and pull requests.
 
 ### Research and feasibility re-check
 - Re-read the published paper's methodology and workload sections. It uses isolated VirtualBox VMs with 2 vCPU, 8 GB RAM and 60 GB storage, host-only networking, separate Linux VMs for Oracle/MySQL/PostgreSQL and a Windows VM for SQL Server; the paper describes 1M–5M in 1M increments and three runs, including two-LEFT-JOIN and stored-procedure write workloads. Our implementation remains a materially narrower partial replication.
