@@ -29,9 +29,18 @@ class PublishSummaryTests(unittest.TestCase):
         self.assertEqual(result["runs"][0]["workflow_run_id"], "123")
         self.assertEqual(json.loads(self.manifest.read_text())["result_type"], "empirical_client_observation_catalogue")
 
-    def test_rejects_duplicate_run(self):
+    def test_exact_duplicate_publication_is_idempotent(self):
+        first = publish(self.summary, self.manifest, "https://example.test/run", "https://example.test/artifact")
+        before = self.manifest.read_text()
+        second = publish(self.summary, self.manifest, "https://example.test/run", "https://example.test/artifact")
+        self.assertEqual(second, first)
+        self.assertEqual(self.manifest.read_text(), before)
+
+    def test_conflicting_duplicate_run_is_rejected(self):
         publish(self.summary, self.manifest, "https://example.test/run", "https://example.test/artifact")
-        with self.assertRaisesRegex(ValueError, "already published"):
+        self.data["workload_summary"]["mysql"]["select"]["mean_ms"] = 99.0
+        self.summary.write_text(json.dumps(self.data))
+        with self.assertRaisesRegex(ValueError, "conflicting data"):
             publish(self.summary, self.manifest, "https://example.test/run", "https://example.test/artifact")
 
     def test_rejects_incomplete_or_non_empirical_summary(self):
