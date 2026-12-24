@@ -551,3 +551,24 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - The latest static-site/browser workflow after the Pages guard update also completed successfully: [51627389831](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51627389831).
 - The Pages workflow now checks the repository Pages endpoint before configuring or deploying. On [run 51627390065](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51627390065), the check succeeded, detected that Pages is not enabled, skipped checkout/build/upload/deploy, and the workflow completed successfully. This is a successful skip, **not a deployment**.
 - No benchmark workflow was triggered. Existing empirical catalogue remains two compatible 1M sessions. No new benchmark measurements are claimed.
+
+
+## 2026-12-24 — Multi-session aggregation compatibility hardening
+
+### Inspection
+- Rechecked main at a598219060cddc302a33c6266898927c34cab911, the current empirical catalogue, browser cohort logic, Python multi-session CLI, tests, latest workflow runs and benchmark specification.
+- Found a consistency gap: the browser cohort already required equal repetitions, warm-ups and exact engine versions, but the Python multi-session CLI only checked scale, schema and timing boundary. It could pool summaries that the dashboard correctly excluded.
+- Found validation gaps in the CLI: non-finite means, incomplete repetition arrays, means inconsistent with repetition values, and missing batch-memory provenance could pass its initial checks.
+
+### Changes
+- Aligned the Python CLI compatibility boundary with the browser: same scale, schema, timing boundary, repetition count, warm-up count and exact MySQL/PostgreSQL versions.
+- Added validation for exactly the declared finite positive repetition values and a mean consistent with those values at three-decimal published precision.
+- Added validation for exact engine versions and whole-engine-batch memory provenance, positive peak bytes and at least two samples.
+- Expanded unit tests for mismatched repetitions, warm-ups, engine versions, non-finite means, incomplete repetition arrays, inconsistent means and missing memory scope.
+- Updated BENCHMARK_SPEC.md with the shared eligibility and validation contract.
+- No dashboard styling or interaction was changed: the existing comparison already applied the stricter cohort boundary. This avoids adding surface area when the defect was in the CLI data contract.
+
+### Verification boundary
+- Code, tests and documentation were committed together. CI is triggered by the push; test results will be recorded after the relevant Actions workflows complete.
+- No new benchmark was run and no new measurements were added to the catalogue.
+- No Pages or API deployment was performed. 3M/5M, SQL Server/Oracle live execution and per-query memory remain unverified or unsupported.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pool independent paired benchmark sessions without treating repetitions as independent sessions."""
 from __future__ import annotations
-import argparse, csv, json, statistics
+import argparse, csv, json, math, statistics
 from pathlib import Path
 
 ENGINES = ("mysql", "postgresql")
@@ -17,18 +17,51 @@ def load_session(path: Path) -> dict:
         raise ValueError(f"{path}: not a validated paired-run summary")
     if not data.get("workflow_run_id") or not data.get("source_revision"):
         raise ValueError(f"{path}: missing workflow/run provenance")
+    method = data.get("method")
+    if not isinstance(method, dict):
+        raise ValueError(f"{path}: missing method metadata")
+    repetitions, warmups = method.get("repetitions"), method.get("warmups")
+    if not isinstance(repetitions, int) or isinstance(repetitions, bool) or repetitions < 1:
+        raise ValueError(f"{path}: method.repetitions must be a positive integer")
+    if not isinstance(warmups, int) or isinstance(warmups, bool) or warmups < 0:
+        raise ValueError(f"{path}: method.warmups must be a non-negative integer")
+    for field in ("schema", "timing_boundary"):
+        if not isinstance(method.get(field), str) or not method[field].strip():
+            raise ValueError(f"{path}: missing method.{field}")
     if set(data.get("engines", {})) != set(ENGINES):
         raise ValueError(f"{path}: expected exactly MySQL and PostgreSQL")
     if set(data.get("workload_summary", {})) != set(ENGINES):
         raise ValueError(f"{path}: missing per-engine workload summaries")
     for engine in ENGINES:
+        engine_meta = data["engines"][engine]
+        if not isinstance(engine_meta.get("version"), str) or not engine_meta["version"].strip():
+            raise ValueError(f"{path}: missing exact {engine} version")
+        memory = engine_meta.get("batch_memory")
+        if not isinstance(memory, dict) or memory.get("metric") != "peak_database_container_memory_bytes":
+            raise ValueError(f"{path}: missing {engine} batch-memory metric")
+        peak = memory.get("peak_usage_bytes")
+        samples = memory.get("sample_count")
+        if not isinstance(peak, (int, float)) or isinstance(peak, bool) or not math.isfinite(peak) or peak <= 0:
+            raise ValueError(f"{path}: invalid {engine} batch-memory peak")
+        if not isinstance(samples, int) or isinstance(samples, bool) or samples < 2:
+            raise ValueError(f"{path}: invalid {engine} batch-memory sample count")
+        if "entire engine benchmark batch" not in str(memory.get("scope", "")):
+            raise ValueError(f"{path}: {engine} memory scope is not a whole-engine batch observation")
         if set(data["workload_summary"][engine]) != set(WORKLOADS):
             raise ValueError(f"{path}: {engine} workload set is incomplete")
         for workload in WORKLOADS:
             item = data["workload_summary"][engine][workload]
             value = item.get("mean_ms")
-            if not isinstance(value, (int, float)) or value <= 0:
+            repetitions_ms = item.get("repetitions_ms")
+            if not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(value) or value <= 0:
                 raise ValueError(f"{path}: invalid mean for {engine}/{workload}")
+            if not isinstance(repetitions_ms, list) or len(repetitions_ms) != repetitions or any(
+                not isinstance(v, (int, float)) or isinstance(v, bool) or not math.isfinite(v) or v <= 0
+                for v in repetitions_ms
+            ):
+                raise ValueError(f"{path}: {engine}/{workload} must contain exactly {repetitions} finite positive repetition values")
+            if not math.isclose(float(value), round(statistics.mean(repetitions_ms), 3), rel_tol=0, abs_tol=0.001):
+                raise ValueError(f"{path}: {engine}/{workload} mean does not match its repetition values")
     return data
 
 
@@ -44,9 +77,12 @@ def aggregate(paths: list[Path]) -> tuple[dict, list[dict]]:
         for field in ("scale_rows",):
             if session.get(field) != reference.get(field):
                 raise ValueError(f"Sessions disagree on {field}")
-        for field in ("timing_boundary", "schema"):
+        for field in ("timing_boundary", "schema", "repetitions", "warmups"):
             if session.get("method", {}).get(field) != reference.get("method", {}).get(field):
                 raise ValueError(f"Sessions disagree on method.{field}")
+        for engine in ENGINES:
+            if session["engines"][engine]["version"] != reference["engines"][engine]["version"]:
+                raise ValueError(f"Sessions disagree on engines.{engine}.version")
     comparisons = []
     rows = []
     per_engine = {}

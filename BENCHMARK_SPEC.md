@@ -161,3 +161,18 @@ The paper's methodology describes cold-start process restarts with no warm-up, w
 ## Independent-session reporting
 
 The recorded-results dashboard separates the latest paired workflow run from the across-session view. The latter includes only catalogue entries matching the latest session's row count, schema, timing boundary, repetition/warm-up counts and exact PostgreSQL/MySQL versions, with complete means for all six SQL statements on both engines. For each engine/workload it reports the mean of workflow-level means and the sample standard deviation between workflow sessions. Direction counts are paired within each workflow. Three repetitions inside one workflow are not treated as three independent sessions. Run-level memory peaks are shown by session and remain explicitly separate from per-query timings. With fewer than two compatible sessions, the dashboard displays an insufficiency message rather than a comparison. The current catalogue has two published 1M sessions, which is descriptive evidence only and too small for strong general claims.
+
+
+## Independent-session aggregation contract
+
+The command-line multi-session aggregator and browser cohort use the same compatibility boundary. A session is eligible only when scale, schema, timing boundary, measured repetition count, warm-up count and exact PostgreSQL/MySQL engine versions match the cohort reference.
+
+Each paired summary is validated before aggregation:
+- exactly the six agreed workload statements for both engines;
+- a finite positive mean and exactly the declared number of finite positive repetition values for each workload;
+- the stored mean agrees with the arithmetic mean of its repetition values to the published three-decimal precision;
+- exact engine-version strings are present;
+- each engine has a positive whole-batch Docker memory peak, at least two samples, and an explicit whole-engine-batch scope;
+- workflow ID and source revision are present, and workflow IDs are unique across sessions.
+
+A mismatch rejects the cohort rather than silently pooling incomparable experiments. The aggregator computes descriptive statistics across per-session means; it does not pool within-session repetitions, infer significance, or produce a universal winner.

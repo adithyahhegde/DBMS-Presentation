@@ -19,17 +19,20 @@ class MultiSessionTests(unittest.TestCase):
         workloads = ("select", "join", "count", "sum", "insert", "update")
         summary = {}
         for engine, factor in (("mysql", 2), ("postgresql", 1)):
-            summary[engine] = {
-                w: {"mean_ms": (i + 10 + shift) * factor}
-                for i, w in enumerate(workloads)
-            }
+            summary[engine] = {}
+            for i, workload in enumerate(workloads):
+                values = [(i + 10 + shift + offset) * factor for offset in (0, 1, 2)]
+                summary[engine][workload] = {"repetitions_ms": values, "mean_ms": round(sum(values) / 3, 3)}
         return {
             "record_type": "paired_run_summary",
             "result_type": "empirical_client_observation_summary",
             "workflow_run_id": run_id, "source_revision": "abc",
             "scale_rows": 1000000,
-            "method": {"timing_boundary": "client fetch and commit", "schema": "simplified"},
-            "engines": {e: {"batch_memory": {"peak_usage_bytes": 1000, "sample_count": 10, "scope": "batch"}} for e in ("mysql", "postgresql")},
+            "method": {"timing_boundary": "client fetch and commit", "schema": "simplified", "repetitions": 3, "warmups": 1},
+            "engines": {e: {"version": "test-version", "batch_memory": {
+                "metric": "peak_database_container_memory_bytes", "peak_usage_bytes": 1000,
+                "sample_count": 10, "scope": "entire engine benchmark batch: preparation and queries"
+            }} for e in ("mysql", "postgresql")},
             "workload_summary": summary,
         }
 
@@ -67,6 +70,56 @@ class MultiSessionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "workload set is incomplete"):
             aggregate(self.paths)
 
+
+
+    def test_rejects_different_repetition_policy(self):
+        data = self.session("102")
+        data["method"]["repetitions"] = 5
+        self.paths[1].write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError, "method.repetitions"):
+            aggregate(self.paths)
+
+    def test_rejects_different_warmup_policy(self):
+        data = self.session("102")
+        data["method"]["warmups"] = 0
+        self.paths[1].write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError, "method.warmups"):
+            aggregate(self.paths)
+
+    def test_rejects_different_database_versions(self):
+        data = self.session("102")
+        data["engines"]["postgresql"]["version"] = "different-version"
+        self.paths[1].write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError, "engines.postgresql.version"):
+            aggregate(self.paths)
+
+    def test_rejects_non_finite_mean(self):
+        data = self.session("102")
+        data["workload_summary"]["mysql"]["select"]["mean_ms"] = float("nan")
+        self.paths[1].write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError, "invalid mean"):
+            aggregate(self.paths)
+
+    def test_rejects_incomplete_repetition_values(self):
+        data = self.session("102")
+        data["workload_summary"]["mysql"]["select"]["repetitions_ms"] = [10, 11]
+        self.paths[1].write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError, "exactly 3"):
+            aggregate(self.paths)
+
+    def test_rejects_mean_that_disagrees_with_repetitions(self):
+        data = self.session("102")
+        data["workload_summary"]["mysql"]["select"]["mean_ms"] = 999
+        self.paths[1].write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError, "does not match"):
+            aggregate(self.paths)
+
+    def test_rejects_missing_batch_memory_scope(self):
+        data = self.session("102")
+        del data["engines"]["mysql"]["batch_memory"]["scope"]
+        self.paths[1].write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError, "whole-engine batch"):
+            aggregate(self.paths)
 
 if __name__ == "__main__":
     unittest.main()
