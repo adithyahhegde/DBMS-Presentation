@@ -63,3 +63,10 @@
 - Source-level validation is not a substitute for browser, screen-reader, 200% zoom or mobile viewport testing.
 - The chart has an accessible name with values, and the adjacent result table provides the exact values as a non-visual alternative. This aligns with current accessible-dashboard guidance recommending multiple pathways to the same information.
 - No live RDBMS execution, benchmark measurement or deployment was added.
+
+
+### Follow-up validation on this commit
+- Re-fetched the final `index.html` and parsed the inline JavaScript with the JavaScript engine: passed.
+- Checked duplicate IDs, live status region, reduced-motion rule, selection validation, error-state copy and removal of the artificial timer: passed.
+- Exercised the pure calculation function across all 4 database systems × 5 operations × 4 dataset sizes (80 combinations): every result was finite and positive, and repeated inputs returned identical values.
+- GitHub Actions run #11 for commit `475506afd105e8ad896ceadfb356d0fa1d7f59e0` was still in progress when checked; CI is not yet claimed as passing.
