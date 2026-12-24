@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""Pool independent paired benchmark sessions without treating repetitions as independent sessions."""
+from __future__ import annotations
+import argparse, csv, json, statistics
+from pathlib import Path
+
+ENGINES = ("mysql", "postgresql")
+WORKLOADS = ("select", "join", "count", "sum", "insert", "update")
+
+
+def load_session(path: Path) -> dict:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError(f"Cannot read {path}: {exc}") from exc
+    if data.get("record_type") != "paired_run_summary" or data.get("result_type") != "empirical_client_observation_summary":
+        raise ValueError(f"{path}: not a validated paired-run summary")
+    if not data.get("workflow_run_id") or not data.get("source_revision"):
+        raise ValueError(f"{path}: missing workflow/run provenance")
+    if set(data.get("engines", {})) != set(ENGINES):
+        raise ValueError(f"{path}: expected exactly MySQL and PostgreSQL")
+    if set(data.get("workload_summary", {})) != set(ENGINES):
+        raise ValueError(f"{path}: missing per-engine workload summaries")
+    for engine in ENGINES:
+        if set(data["workload_summary"][engine]) != set(WORKLOADS):
+            raise ValueError(f"{path}: {engine} workload set is incomplete")
+        for workload in WORKLOADS:
+            item = data["workload_summary"][engine][workload]
+            value = item.get("mean_ms")
+            if not isinstance(value, (int, float)) or value <= 0:
+                raise ValueError(f"{path}: invalid mean for {engine}/{workload}")
+    return data
+
+
+def aggregate(paths: list[Path]) -> tuple[dict, list[dict]]:
+    if len(paths) < 2:
+        raise ValueError("At least two independent paired workflow sessions are required")
+    sessions = [load_session(path) for path in paths]
+    ids = [str(s["workflow_run_id"]) for s in sessions]
+    if len(set(ids)) != len(ids):
+        raise ValueError("Duplicate workflow_run_id: repetitions from one workflow are not independent sessions")
+    reference = sessions[0]
+    for session in sessions[1:]:
+        for field in ("scale_rows",):
+            if session.get(field) != reference.get(field):
+                raise ValueError(f"Sessions disagree on {field}")
+        for field in ("timing_boundary", "schema"):
+            if session.get("method", {}).get(field) != reference.get("method", {}).get(field):
+                raise ValueError(f"Sessions disagree on method.{field}")
+    comparisons = []
+    rows = []
+    per_engine = {}
+    for engine in ENGINES:
+        per_engine[engine] = {}
+        for workload in WORKLOADS:
+            values = [float(s["workload_summary"][engine][workload]["mean_ms"]) for s in sessions]
+            item = {
+                "engine": engine, "workload": workload, "independent_sessions": len(values),
+                "session_mean_ms": values, "mean_of_session_means_ms": round(statistics.mean(values), 3),
+                "median_session_mean_ms": round(statistics.median(values), 3),
+                "min_session_mean_ms": round(min(values), 3), "max_session_mean_ms": round(max(values), 3),
+                "sample_stdev_between_sessions_ms": round(statistics.stdev(values), 3) if len(values) > 1 else None,
+            }
+            per_engine[engine][workload] = item
+            rows.append({k: v for k, v in item.items() if k != "session_mean_ms"})
+    for workload in WORKLOADS:
+        mysql = [float(s["workload_summary"]["mysql"][workload]["mean_ms"]) for s in sessions]
+        pg = [float(s["workload_summary"]["postgresql"][workload]["mean_ms"]) for s in sessions]
+        mysql_wins = sum(a < b for a, b in zip(mysql, pg))
+        pg_wins = sum(b < a for a, b in zip(mysql, pg))
+        comparisons.append({
+            "workload": workload, "sessions_mysql_lower_mean": mysql_wins,
+            "sessions_postgresql_lower_mean": pg_wins, "sessions_tied": len(sessions) - mysql_wins - pg_wins,
+            "direction_consistency": "mysql" if mysql_wins == len(sessions) else "postgresql" if pg_wins == len(sessions) else "mixed_or_tied",
+        })
+    output = {
+        "record_type": "multi_session_summary",
+        "result_type": "empirical_client_observation_across_independent_workflow_sessions",
+        "claim_boundary": "Descriptive aggregation of independent paired workflow sessions. The three repetitions inside each session are first reduced to that session's mean; sessions, not individual repetitions, are the aggregation units. No significance test or universal winner is claimed.",
+        "independent_sessions": len(sessions), "workflow_run_ids": ids,
+        "source_revisions": [s["source_revision"] for s in sessions],
+        "scale_rows": reference["scale_rows"], "engines": list(ENGINES),
+        "method": reference["method"], "workload_summary": per_engine,
+        "direction_consistency": comparisons,
+        "batch_memory_observations": {
+            engine: [{"workflow_run_id": s["workflow_run_id"], "peak_usage_bytes": s["engines"][engine]["batch_memory"]["peak_usage_bytes"], "sample_count": s["engines"][engine]["batch_memory"]["sample_count"], "scope": s["engines"][engine]["batch_memory"].get("scope")} for s in sessions]
+            for engine in ENGINES
+        },
+    }
+    return output, rows
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("summaries", nargs="+", help="Paths to paired-summary.json files from separate workflow runs")
+    parser.add_argument("--output-dir", default="multi-session-results")
+    args = parser.parse_args()
+    result, rows = aggregate([Path(p) for p in args.summaries])
+    output = Path(args.output_dir)
+    output.mkdir(parents=True, exist_ok=True)
+    (output / "multi-session-summary.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
+    with (output / "multi-session-summary.csv").open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    print(f"Aggregated {result['independent_sessions']} independent paired sessions at {result['scale_rows']:,} rows.")
+    print("Wrote multi-session-summary.json and multi-session-summary.csv")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
