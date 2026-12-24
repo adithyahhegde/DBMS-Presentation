@@ -455,3 +455,23 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - Runner/API/live-client workflow [51598292694](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51598292694) completed successfully: 46 Python tests discovered (3 Playwright-only tests skipped in this non-browser job), 9 Node tests passed.
 - Separate API workflow [51598292607](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51598292607) passed all 11 API tests.
 - The next controlled real-engine run [51598087217](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51598087217) is running its paired PostgreSQL/MySQL benchmark. It has not yet reached validation, artifact upload or catalogue publication; do not treat it as completed evidence.
+
+
+## 2026-12-24 — Race-safe empirical catalogue publication
+
+### Inspection and failure diagnosis
+- Rechecked the actual default-branch head, current catalogue, publisher, benchmark workflow and publisher tests before editing.
+- Inspected failed controlled benchmark run [51598087217](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51598087217). The paired-engine run reached cleanup, but publication failed with Git's exact error: local changes to `data/recorded-results.json` would be overwritten by checkout. This happened because the workflow modified the catalogue from its checkout snapshot before fetching and switching to the newer main branch.
+- Confirmed the failure was in the publication/checkout sequence, not evidence of a database benchmark failure. The run's artifact exists, but the workflow's summary validation/publication did not complete; it is not included in the empirical catalogue.
+
+### Changes
+- Made `scripts/publish_ci_summary.py` idempotent for an exact replay of an already published workflow run. A duplicate run ID with different empirical payload is still rejected.
+- Added `scripts/publish_ci_summary.sh`: fetch and hard-reset to the latest `origin/main` before merging the validated summary, then retry the complete refresh-and-publish sequence up to three times if a push race occurs.
+- Replaced the fragile inline Git checkout/copy logic in `.github/workflows/benchmark-integration.yml` with the publication script.
+- Added tests for exact idempotent replay, conflicting duplicate rejection and the required fetch/reset/publish/push order.
+- Updated README publication documentation.
+
+### Verification boundary
+- Code and tests are committed, but no new workflow run has yet executed this fix. The script's GitHub Actions behavior is therefore pending CI verification.
+- The previous failed run remains a failed run and is not silently relabelled as successful. Its artifact is retained by Actions, but no validated paired summary was published.
+- No new database benchmark or Pages deployment was performed in this batch.
