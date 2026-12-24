@@ -70,3 +70,19 @@
 - Checked duplicate IDs, live status region, reduced-motion rule, selection validation, error-state copy and removal of the artificial timer: passed.
 - Exercised the pure calculation function across all 4 database systems × 5 operations × 4 dataset sizes (80 combinations): every result was finite and positive, and repeated inputs returned identical values.
 - GitHub Actions run #11 for commit `475506afd105e8ad896ceadfb356d0fa1d7f59e0` was still in progress when checked; CI is not yet claimed as passing.
+
+
+## 2026-12-24 — Focused workload scope and experiment contract
+
+### Completed in this batch
+- Reworked the dashboard selector to focus on four workload categories: read (simple SELECT), relational (SELECT + JOIN), analytical (COUNT/SUM), and write (INSERT and UPDATE).
+- Reduced the dataset-size choices to 1M, 3M and 5M rows.
+- Removed TRUNCATE from the main demonstration and made the selected-scope disclosure visible before the controls.
+- Updated the dashboard language to say focused partial-validation companion and to keep the simulated/illustrative status explicit.
+- Added `BENCHMARK_SPEC.md` defining workload intent, scale interpretation, repetition plan, timing boundaries, memory caveat, write-test reset procedure, environment controls and result metadata.
+- Added `API_CONTRACTS.md` describing a future asynchronous live-run API, validation, result records and security requirements. It is explicitly marked as planned, not implemented.
+- Updated README and design notes to separate the present simulation from the intended empirical experiment.
+
+### Validation status
+- Source-level static checks are being expanded to enforce the agreed scope and prevent TRUNCATE from reappearing in the primary selector.
+- No live database execution, cloud deployment or empirical result was added in this batch.
