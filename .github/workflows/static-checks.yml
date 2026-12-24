@@ -1,4 +1,4 @@
-name: Static site checks
+name: Static site and browser checks
 on:
   push:
     branches: [main]
@@ -8,7 +8,7 @@ on:
 permissions:
   contents: read
 jobs:
-  smoke:
+  dashboard:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,3 +22,9 @@ jobs:
         run: python scripts/smoke_check.py
       - name: Test live request and result handling
         run: node --test tests/live-client.test.js
+      - name: Install browser test dependency
+        run: pip install playwright==1.57.0
+      - name: Install Chromium
+        run: python -m playwright install --with-deps chromium
+      - name: Exercise dashboard in a real browser
+        run: python -m unittest tests.test_dashboard_browser -v
