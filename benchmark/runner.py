@@ -39,6 +39,13 @@ def prepare(conn,engine,rows,batch_size=5000):
         cur.executemany("INSERT INTO write_probe (probe_id,amount,marker) VALUES (%s,%s,%s)",[(i,10.0,0) for i in range(1,min(rows,100000)+1)])
         conn.commit()
 
+def validate_scale(conn,expected_rows):
+    with conn.cursor() as cur:
+        cur.execute("SELECT COUNT(*) FROM sales_order")
+        actual=cur.fetchone()[0]
+    if actual!=expected_rows:
+        raise RuntimeError("Dataset scale mismatch: requested %s sales_order rows, found %s"%(expected_rows,actual))
+
 def measure_one(conn,workload,write_rows=10000):
     with conn.cursor() as cur:
         if workload in ("insert","update"):
@@ -72,6 +79,7 @@ def run(args):
     conn=connection_for(args.engine)
     try:
         if args.prepare: prepare(conn,args.engine,args.scale)
+        validate_scale(conn,args.scale)
         with conn.cursor() as cur: cur.execute("SELECT 1"); cur.fetchone()
         run_id=str(uuid.uuid4())
         metadata={"record_type":"run_metadata","result_type":"empirical_client_observation","run_id":run_id,"created_at":datetime.now(timezone.utc).isoformat(),"spec_version":SPEC_VERSION,"engine":args.engine,"scale_rows":args.scale,"workloads":args.workloads,"repetitions":args.repetitions,"host_platform":platform.platform(),"architecture":platform.machine(),"python_version":platform.python_version(),"timing_boundary":"client-observed; SELECT/JOIN include full fetch; writes include commit","memory_metric":None,"limitations":"Single client; one engine per host; not directly comparable across different hosts/configurations."}
