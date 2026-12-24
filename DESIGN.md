@@ -60,3 +60,10 @@ This project applies practical guidance from these public GitHub projects:
 - [ ] Does reduced-motion preference remove nonessential movement?
 - [ ] Have decorative containers, fake proof, redundant labels and unnecessary dependencies been removed?
 - [ ] Are all claims and paper links traceable to the source?
+
+
+## 2026-12-24 interaction-state review
+
+The simulation calculation is synchronous and local, so it should not pretend to perform a delayed server request. The run control validates that at least two systems are selected, rejects non-finite or non-positive model outputs, and always restores the button in a `finally` path. The run-status text is exposed with `role="status"` and `aria-live="polite"`. A failed calculation clears the chart and table to avoid leaving stale results looking current.
+
+This is a defensive state path, not evidence that a real server or database has failed. The model remains local and deterministic.
