@@ -512,3 +512,30 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - The two published sessions currently show PostgreSQL lower means in both sessions for SELECT, JOIN, COUNT, SUM and UPDATE; MySQL lower means in both sessions for INSERT. This is a description of two runs only, not evidence of a universal winner.
 - The computed mean-of-session-means (between-session sample SD) in milliseconds is: SELECT PostgreSQL 945.295 (71.339), MySQL 2320.289 (19.185); JOIN 1101.332 (91.529), 2213.468 (22.149); COUNT 36.376 (5.680), 77.787 (1.701); SUM 78.398 (3.871), 137.426 (5.091); INSERT 202.423 (9.284), 103.959 (7.538); UPDATE 32.370 (0.602), 36.696 (1.119).
 - Latest Node test job passed all 12 tests; Python runner/API job and standalone API job passed. Chromium browser verification for the current commit was still running when this note was prepared.
+
+
+## Independent-session CSV export milestone — 24 December 2026
+
+### Repository inspection
+- Inspected latest main commit `dc0962e2e9b11e104bf255cdbc0c0a4af80ebfb2`, the current recorded-results catalogue, session cohort logic, browser suite, workflows and project documentation.
+- Confirmed the catalogue contains two compatible 1M paired PostgreSQL/MySQL workflow sessions. The independent-session view was present but had no export action.
+
+### Implementation
+- Added a restrained text-style **Export session summary CSV** action beside the independent-session heading. It is hidden and disabled unless at least two compatible sessions are present.
+- The export contains one descriptive row per engine/workload with independent-session count, mean of session means, median, between-session sample SD, minimum/maximum, lower-mean direction count, run IDs and session mean values.
+- Batch-memory observations are emitted as separate rows per engine and workflow run. Their scope and sample counts are retained; they are not presented as per-query memory.
+- CSV cells are escaped for commas, quotes and line breaks. The browser creates the download locally; no new server or API is required.
+- Added Node tests for the summary export, separate memory records, insufficient cohorts and CSV escaping. Added a Chromium test that downloads the real catalogue's session CSV and checks its content.
+- Updated README with the export's statistical meaning and the distinction between derived summary and raw Actions artifacts.
+
+### Research and design review
+- Rechecked the paper's ScienceDirect record: the 2025 article describes four RDBMS products and 1M–5M records with execution time and memory metrics. This project remains a two-engine focused partial replication with a simplified schema and different measurement conditions. <https://www.sciencedirect.com/science/article/pii/S1877050925026134>
+- Rechecked current GitHub Actions artifact documentation: public repository artifacts can be listed/downloaded without authentication, and artifact download links are short-lived redirects. This does not make the full raw artifacts a sensible browser-side static catalogue source; the committed compact summary remains the dashboard data source. https://docs.github.com/en/rest/actions/artifacts
+- Rechecked DBMSBenchmarker documentation on separate execution/data-transfer timers, warm-ups, repeated runs and result-set comparison. The export preserves the existing client-observed timing boundary rather than implying server-only execution time. https://dbmsbenchmarker.readthedocs.io/en/latest/Options.html
+- Reconsulted wpgaurav/design-slop `SKILL.md`, symptom catalogue and before/after examples; agshinrajabov/no-slop-design; and samber/cc-skills frontend-design-deslop. The export is a single quiet text action, not a new card or chart. Existing typography, palette and spacing were retained. <https://github.com/wpgaurav/design-slop> <https://github.com/agshinrajabov/no-slop-design> <https://github.com/samber/cc-skills/tree/main/skills/frontend-design-deslop>
+
+### Verification boundary
+- Code and browser tests were committed and will run through the repository's existing Actions workflows. No local browser or Python execution was available through the GitHub contents interface in this run.
+- No new database benchmark was triggered or claimed. The published empirical evidence remains the two previously recorded 1M paired sessions.
+- GitHub Pages remains unverified/disabled at repository level; no public dashboard deployment is claimed. The experimental API is still not deployed.
+- 3M/5M, SQL Server/Oracle live execution and per-query memory measurement remain unverified or unsupported.
