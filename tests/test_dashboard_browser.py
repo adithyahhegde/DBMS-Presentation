@@ -163,10 +163,23 @@ class DashboardBrowserTests(unittest.TestCase):
                          "https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/42")
 
     def test_empty_recorded_results_stays_explicit(self):
+        self.page.route("**/data/recorded-results.json",
+                        lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps({
+                            "schema_version": 1, "result_type": "empirical_client_observation_catalogue", "runs": []
+                        })))
         self.page.goto(self.base_url, wait_until="domcontentloaded")
         self.page.get_by_text("No validated runs have been published yet.").wait_for()
         self.assertIn("No recorded benchmark sessions", self.page.locator("#recorded-body").inner_text())
         self.assertTrue(self.page.locator("#recorded-run-link").is_hidden())
+
+    def test_repository_catalogue_loads_its_current_state(self):
+        self.page.goto(self.base_url, wait_until="domcontentloaded")
+        self.page.locator("#recorded-status").wait_for()
+        self.assertNotIn("could not be loaded", self.page.locator("#recorded-status").inner_text())
+        if self.page.locator("#recorded-body tr").count() == 6:
+            self.assertIn("RUN #", self.page.locator("#recorded-meta").inner_text())
+        else:
+            self.assertIn("No recorded benchmark sessions", self.page.locator("#recorded-body").inner_text())
 
 if __name__ == "__main__":
     unittest.main()
