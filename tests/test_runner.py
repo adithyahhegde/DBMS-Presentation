@@ -1,6 +1,6 @@
 import unittest
 from types import SimpleNamespace
-from benchmark.runner import run
+from benchmark.runner import run, collect_measurements
 from benchmark.runner import SCALES, WORKLOADS, SPEC_VERSION, measure_one, validate_scale
 
 class Cursor:
@@ -26,7 +26,16 @@ class RunnerTests(unittest.TestCase):
     def test_focused_scope(self):
         self.assertEqual(SCALES,(1000000,3000000,5000000))
         self.assertEqual(WORKLOADS,("select","join","count","sum","insert","update"))
-        self.assertEqual(SPEC_VERSION,"1.1")
+        self.assertEqual(SPEC_VERSION,"1.2")
+    def test_warmups_are_excluded_from_measured_repetitions(self):
+        from unittest.mock import patch
+        conn=Connection()
+        with patch("benchmark.runner.measure_one",side_effect=[1,2,3,4,5]) as measured:
+            rows=collect_measurements(conn,["count"],3,10,warmups=2)
+        self.assertEqual(measured.call_count,5)
+        self.assertEqual([r["repetition"] for r in rows],[1,2,3])
+        self.assertEqual([r["duration_ms"] for r in rows],[3,4,5])
+
     def test_dataset_scale_validation(self):
         validate_scale(Connection(),3)
         with self.assertRaises(RuntimeError): validate_scale(Connection(verified=2),3)

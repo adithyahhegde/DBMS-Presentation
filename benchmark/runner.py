@@ -7,7 +7,7 @@ from pathlib import Path
 
 SCALES=(1_000_000,3_000_000,5_000_000)
 WORKLOADS=("select","join","count","sum","insert","update")
-SPEC_VERSION="1.1"
+SPEC_VERSION="1.2"
 
 def connection_for(engine):
     if engine=="postgresql":
@@ -75,6 +75,17 @@ def measure_one(conn,workload,write_rows=10000):
             if actual!=write_rows: raise RuntimeError("%s verification failed: expected %s, got %s"%(workload,write_rows,actual))
         return elapsed
 
+def collect_measurements(conn,workloads,repetitions,write_rows,warmups=1):
+    """Run untimed warm-ups, then retain only the requested measured repetitions."""
+    records=[]
+    for workload in workloads:
+        for _ in range(warmups):
+            measure_one(conn,workload,write_rows)
+        for repetition in range(1,repetitions+1):
+            duration=measure_one(conn,workload,write_rows)
+            records.append({"workload":workload,"repetition":repetition,"duration_ms":round(duration,3)})
+    return records
+
 def driver_version(engine):
     package = "psycopg" if engine == "postgresql" else "mysql-connector-python"
     try:
@@ -98,11 +109,11 @@ def run(args):
         with conn.cursor() as cur: cur.execute("SELECT 1"); cur.fetchone()
         run_id=str(uuid.uuid4())
         metadata={"record_type":"run_metadata","result_type":"empirical_client_observation","run_id":run_id,"created_at":datetime.now(timezone.utc).isoformat(),"spec_version":SPEC_VERSION,"engine":args.engine,"engine_version":server_metadata(conn,args.engine),"driver_version":driver_version(args.engine),"scale_rows":args.scale,"table_row_counts":{"customer":5000,"sales_order":args.scale,"write_probe_baseline":args.write_rows},"workloads":args.workloads,"repetitions":args.repetitions,"write_rows":args.write_rows,"host_platform":platform.platform(),"architecture":platform.machine(),"python_version":platform.python_version(),"cpu_count_logical":os.cpu_count(),"timing_boundary":"client-observed; SELECT/JOIN include complete fetch; COUNT/SUM include scalar result fetch; INSERT/UPDATE include commit","cache_policy":"unspecified; connection preflight only; no controlled cold-cache procedure","warmup_policy":"no timed warm-up; one SELECT 1 preflight","memory_metric":None,"limitations":"Single client; one engine per host; no controlled cache state; not directly comparable across different hosts/configurations. SELECT/JOIN include ORDER BY order_id, which is part of this implementation's workload."}
-        records=[]
-        for workload in args.workloads:
-            for repetition in range(1,args.repetitions+1):
-                duration=measure_one(conn,workload,args.write_rows)
-                records.append({"record_type":"measurement","result_type":"empirical_client_observation","run_id":run_id,"engine":args.engine,"scale_rows":args.scale,"workload":workload,"repetition":repetition,"duration_ms":round(duration,3),"status":"completed","timing_boundary":metadata["timing_boundary"],"memory_observation":None})
+        records=collect_measurements(conn,args.workloads,args.repetitions,args.write_rows,args.warmups)
+        for record in records:
+            record.update({"record_type":"measurement","result_type":"empirical_client_observation","run_id":run_id,
+                           "engine":args.engine,"scale_rows":args.scale,"status":"completed",
+                           "timing_boundary":metadata["timing_boundary"],"memory_observation":None})
         output=Path(args.output); output.parent.mkdir(parents=True,exist_ok=True)
         with output.open("w",newline="",encoding="utf-8") as handle:
             writer=csv.DictWriter(handle,fieldnames=list(records[0])); writer.writeheader(); writer.writerows(records)
@@ -119,6 +130,7 @@ def main():
     p.add_argument("--scale",type=int,choices=SCALES,default=1_000_000)
     p.add_argument("--workloads",nargs="+",choices=WORKLOADS,default=list(WORKLOADS))
     p.add_argument("--repetitions",type=int,choices=(1,2,3),default=3)
+    p.add_argument("--warmups",type=int,choices=(0,1,2),default=1,help="Untimed executions per workload before measured repetitions")
     p.add_argument("--write-rows",type=int,default=10000)
     p.add_argument("--prepare",action="store_true",help="Destructively recreate benchmark tables and generate data")
     p.add_argument("--allow-destructive-prepare",action="store_true",help="Required acknowledgement that --prepare drops existing benchmark tables")
