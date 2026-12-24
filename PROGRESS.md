@@ -687,3 +687,12 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - Pages workflow 51681757159 completed successfully only because the Pages-disabled guard skipped checkout, configure, assembly, upload and deployment. No public site was deployed.
 - Real benchmark workflow run 51681757160 was still executing the paired 1M PostgreSQL/MySQL batch at the latest inspection. Its new disk propagation and catalogue publication have not yet been confirmed by a completed run.
 - The test suite and browser test verify the disk metadata contract and the recovered run #13/#14 catalogue entries; the in-flight run is the next end-to-end confirmation.
+
+## 2026-12-25 — Separate resource export from independent-session CLI
+
+- Re-inspected main and verified real benchmark run #15 (51681757160) completed both database executions, paired validation, artifact upload and catalogue publication.
+- Downloaded artifact 17806353418 and inspected its paired summary and engine resource records. Both engines contain host root-filesystem observations, and the current catalogue includes them.
+- Added a companion `multi-session-resources.csv` to the Python independent-session CLI. Each row identifies workflow, engine, resource metric, byte value, sample count, interval where applicable, and scope.
+- Kept workload timing CSV unchanged and separated resource rows so batch memory and shared host disk headroom cannot be mistaken for query-level metrics.
+- Added tests for row counts, metric separation, workflow provenance and legacy sessions without disk instrumentation.
+- Changes are on a feature branch pending CI; no test pass is claimed until workflows finish. No new benchmark or deployment was performed.
