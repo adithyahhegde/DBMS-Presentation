@@ -33,6 +33,8 @@ The layout is intentionally asymmetric: a narrow experiment-control rail sits be
 ## Truth and evidence rules
 
 - All simulator outputs are synthetic and must be labelled illustrative.
+- Identical settings must produce identical outputs; avoid random variation that could be mistaken for measured run-to-run noise.
+- Make model assumptions visible in plain language and distinguish teaching constants from paper-derived parameters.
 - Never copy simulator values into a paper-results slide as if measured by the authors.
 - Do not claim that one RDBMS is universally fastest.
 - The published paper is the source for its own setup and findings. The website is an independent teaching illustration, not a replication.
