@@ -35,8 +35,23 @@ def publish(summary_path: Path, manifest_path: Path, run_url: str, artifact_url:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         if manifest.get("schema_version") != 1 or not isinstance(manifest.get("runs"), list):
             raise ValueError("Unsupported or malformed results catalogue")
-    if any(str(item.get("workflow_run_id")) == run_id for item in manifest["runs"]):
-        raise ValueError(f"Workflow run {run_id} is already published")
+    existing = next((item for item in manifest["runs"] if str(item.get("workflow_run_id")) == run_id), None)
+    if existing is not None:
+        # A retry after a successful push may see the same run already present.
+        # Treat an exact replay as idempotent; reject any conflicting payload.
+        comparable = {
+            "workflow_run_id": run_id,
+            "source_revision": revision,
+            "scale_rows": summary.get("scale_rows"),
+            "method": summary.get("method"),
+            "engines": summary["engines"],
+            "workload_summary": summary["workload_summary"],
+            "paired_descriptive_comparison": summary.get("paired_descriptive_comparison", []),
+        }
+        existing_comparable = {key: existing.get(key) for key in comparable}
+        if existing_comparable == comparable:
+            return manifest
+        raise ValueError(f"Workflow run {run_id} already exists with conflicting data")
     record = {
         "workflow_run_id": run_id,
         "workflow_run_number": summary.get("workflow_run_number"),
