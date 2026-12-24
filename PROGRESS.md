@@ -506,3 +506,9 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - Run #12's actual database, validation, artifact and catalogue publication steps are confirmed successful.
 - The new code and browser checks are committed; CI for the new dashboard aggregation change has not yet been checked in this entry.
 - No 3M/5M experiment, per-query memory measurement, public API deployment or GitHub Pages deployment is claimed.
+
+### Follow-up hardening and observed summary
+- Tightened the session cohort: in addition to row count, schema and timing boundary, it now requires matching measured repetition count, warm-up count and exact PostgreSQL/MySQL versions. This prevents combining runs across a database upgrade or changed repetition policy.
+- The two published sessions currently show PostgreSQL lower means in both sessions for SELECT, JOIN, COUNT, SUM and UPDATE; MySQL lower means in both sessions for INSERT. This is a description of two runs only, not evidence of a universal winner.
+- The computed mean-of-session-means (between-session sample SD) in milliseconds is: SELECT PostgreSQL 945.295 (71.339), MySQL 2320.289 (19.185); JOIN 1101.332 (91.529), 2213.468 (22.149); COUNT 36.376 (5.680), 77.787 (1.701); SUM 78.398 (3.871), 137.426 (5.091); INSERT 202.423 (9.284), 103.959 (7.538); UPDATE 32.370 (0.602), 36.696 (1.119).
+- Latest Node test job passed all 12 tests; Python runner/API job and standalone API job passed. Chromium browser verification for the current commit was still running when this note was prepared.
