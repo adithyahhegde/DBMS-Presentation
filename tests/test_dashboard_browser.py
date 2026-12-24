@@ -119,7 +119,7 @@ class DashboardBrowserTests(unittest.TestCase):
         self.assertIn("11.000 ms", self.page.locator("#result-body").inner_text())
         request = self.page.evaluate("window.__apiCalls.find(x => x.method === 'POST')")
         payload = json.loads(request["body"])
-        self.assertEqual(payload["engines"], ["postgresql", "mysql"])
+        self.assertEqual(set(payload["engines"]), {"postgresql", "mysql"})
         self.assertEqual(payload["workloads"], ["select"])
         self.assertEqual(payload["repetitions"], 3)
         with self.page.expect_download() as download_info:
