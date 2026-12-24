@@ -428,3 +428,10 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - Runner/API/live-client CI passed: 45 Python tests were discovered (browser-only tests are skipped in this non-browser job), 9 Node tests passed, and the separate API workflow passed 11 tests.
 - The controlled paired-engine workflow triggered by the integration workflow change is still queued/pending at the time of this entry. No additional empirical run or successful catalogue publication is claimed yet.
 - The catalogue remains empty until a successful workflow on main publishes a validated summary. Pages is not confirmed enabled, and no deployment is claimed.
+
+
+### Publisher rebase correction and Pages setup check — 2026-12-24
+- Review of the first queued publisher run found a sequencing defect: the generated catalogue was written before checking out the latest main branch, so checkout could overwrite the new catalogue. Fixed the workflow to preserve the generated JSON in RUNNER_TEMP, update to origin/main, then restore and commit the generated file.
+- The first Pages deployment attempt (workflow run 51597888447) failed at configure-pages with HTTP 404 because the repository has no Pages site enabled. This is confirmed by the job log, not inferred. The benchmark workflow now checks the Pages endpoint and skips dispatch when the site is absent or not readable.
+- The Pages workflow now uses current Node 24 action majors: checkout v5, configure-pages v6, upload-pages-artifact v5 and deploy-pages v5. Automatic enablement is not possible with the default GITHUB_TOKEN: the configure-pages action documents that it requires a PAT or GitHub App token with elevated repository permissions. No such token is configured, and none was created or requested.
+- The controlled workflow run 51597534115 is still executing its real 1M PostgreSQL/MySQL comparison; the next queued run 51598087217 includes the catalogue-preservation fix. No new run is described as complete until its result summary and publisher step are verified.
