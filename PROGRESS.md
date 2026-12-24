@@ -677,3 +677,13 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - These tests are committed for GitHub Actions execution; no test pass is claimed until the resulting workflows complete.
 - No new database benchmark was triggered in this batch. The two recovered runs are existing real experiments.
 - No public deployment was performed.
+
+## 2026-12-25 — Verification follow-up for host-disk provenance
+
+- Pull request #1 was merged to main as `2d9075aa72c91e4e0feb5bf9b3340bd9784703a7`.
+- On the merged code, runner/API/live-client workflow 51681757080 passed: Python unittest discovery ran 63 tests; Node live-client and recorded-results tests passed 21/21.
+- Separate API workflow 51681757115 passed: 11 tests and OpenAPI generation.
+- Static/browser workflow 51681757096 passed: Chromium browser suite ran 9 tests, including the five-session resource history and CSV export.
+- Pages workflow 51681757159 completed successfully only because the Pages-disabled guard skipped checkout, configure, assembly, upload and deployment. No public site was deployed.
+- Real benchmark workflow run 51681757160 was still executing the paired 1M PostgreSQL/MySQL batch at the latest inspection. Its new disk propagation and catalogue publication have not yet been confirmed by a completed run.
+- The test suite and browser test verify the disk metadata contract and the recovered run #13/#14 catalogue entries; the in-flight run is the next end-to-end confirmation.
