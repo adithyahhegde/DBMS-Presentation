@@ -36,6 +36,10 @@ Then open http://localhost:8000.
 - `DESIGN.md` — product-specific visual direction and anti-slop review rules.
 - `PROGRESS.md` — implementation status and next work.
 
+## Model assumptions and reproducibility
+
+The current simulator is deterministic: repeating the same selection returns the same values. It uses fixed illustrative baseline values, database and operation multipliers, and dataset-size scaling factors. These assumptions are documented in the page itself. They are not derived from the paper, calibrated against vendor systems, or intended to predict production performance.
+
 ## Current scope
 
 This first version focuses on the comparison flow: dataset size, SQL operation, four RDBMS options, simulated output chart, result table and explanation. Further iterations should improve validation, methodology transparency, test coverage and deployment.
