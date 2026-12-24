@@ -64,7 +64,7 @@ def measure_one(conn,workload,write_rows=10000):
         elif workload=="sum":
             cur.execute("SELECT SUM(sales_amount) FROM sales_order"); cur.fetchone()
         elif workload=="insert":
-            cur.executemany("INSERT INTO write_probe (probe_id,amount,marker) VALUES (%s,%s,%s)",[(i,25.0,1) for i in range(1,write_rows+1)]); conn.commit()
+            cur.executemany("INSERT INTO write_probe (probe_id,amount,marker) VALUES (%s,%s,%s)",[(i+write_rows,25.0,1) for i in range(1,write_rows+1)]); conn.commit()
         elif workload=="update":
             cur.execute("UPDATE write_probe SET amount=amount+1.25,marker=1 WHERE probe_id<=%s",(write_rows,)); conn.commit()
         else: raise ValueError("Unknown workload: "+workload)

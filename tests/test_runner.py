@@ -8,7 +8,10 @@ class Cursor:
     def __enter__(self): return self
     def __exit__(self,*args): return False
     def execute(self,sql,params=()): self.sql=sql
-    def executemany(self,sql,params): self.affected=len(params)
+    def executemany(self,sql,params):
+        rows=list(params)
+        self.batches.append(rows)
+        self.affected=len(rows)
     def fetchmany(self,size): return []
     def fetchone(self): return (self.verified,)
 
@@ -45,6 +48,12 @@ class RunnerTests(unittest.TestCase):
     def test_write_paths_commit_and_verify(self):
         for w in ("insert","update"):
             c=Connection(); self.assertGreater(measure_one(c,w,3),0); self.assertGreaterEqual(c.commits,2)
+    def test_insert_uses_non_overlapping_keys_after_reset(self):
+        c=Connection()
+        measure_one(c,"insert",3)
+        self.assertEqual([row[0] for row in c.c.batches[0]],[1,2,3])
+        self.assertEqual([row[0] for row in c.c.batches[1]],[4,5,6])
+
     def test_failed_write_verification_surfaces(self):
         with self.assertRaises(RuntimeError):
             measure_one(Connection(verified=2),"insert",3)
