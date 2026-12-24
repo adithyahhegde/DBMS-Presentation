@@ -155,12 +155,15 @@ class DashboardBrowserTests(unittest.TestCase):
     def test_repository_catalogue_shows_cross_session_summary(self):
         self.page.goto(self.base_url, wait_until="domcontentloaded")
         self.page.locator("#recorded-session-meta").wait_for()
-        self.assertIn("3 INDEPENDENT SESSIONS", self.page.locator("#recorded-session-meta").inner_text())
+        self.assertIn("5 INDEPENDENT SESSIONS", self.page.locator("#recorded-session-meta").inner_text())
         self.assertEqual(self.page.locator("#recorded-session-body tr").count(), 6)
         self.assertIn("SD", self.page.locator("#recorded-session-body").inner_text())
         self.assertIn("Run #6", self.page.locator("#recorded-memory-history").inner_text())
         self.assertIn("Run #8", self.page.locator("#recorded-memory-history").inner_text())
         self.assertIn("Run #12", self.page.locator("#recorded-memory-history").inner_text())
+        history = self.page.locator("#recorded-memory-history").inner_text()
+        self.assertIn("host root minimum free", history)
+        self.assertIn("83.", history)
         self.assertNotIn("\\n", self.page.locator("body").inner_text())
 
     def test_independent_session_summary_exports_descriptive_csv(self):
@@ -177,6 +180,8 @@ class DashboardBrowserTests(unittest.TestCase):
         self.assertIn("batch_memory,1000000,postgresql", content)
         self.assertIn("peak_batch_memory_bytes", content)
         self.assertIn("entire engine benchmark batch", content)
+        self.assertIn("host_disk_headroom,1000000,postgresql", content)
+        self.assertIn("host_disk_minimum_free_gib", content)
         self.assertIn("workflow_run_id", content)
 
     def test_empty_recorded_results_stays_explicit(self):
