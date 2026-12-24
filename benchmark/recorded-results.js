@@ -106,7 +106,7 @@ function renderSessionComparison(runs,doc){
  if(cohort.length<2){
    body.innerHTML='<tr class="empty"><td colspan="4">At least two compatible independent sessions are needed for a cross-session comparison.</td></tr>';
    meta.textContent=cohort.length+" COMPATIBLE SESSION"+(cohort.length===1?"":"S")+" · INSUFFICIENT FOR COMPARISON";
-   memory.textContent="No cross-session memory history available.";
+   memory.textContent="No cross-session resource history available.";
    return null;
  }
  const labels={select:"SELECT",join:"JOIN",count:"COUNT",sum:"SUM",insert:"INSERT",update:"UPDATE"};
