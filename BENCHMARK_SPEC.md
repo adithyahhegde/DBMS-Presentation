@@ -1,0 +1,94 @@
+# Focused benchmark specification
+
+## Purpose and claim boundary
+
+This project is a **focused partial replication / validation exercise**, not a complete reproduction of the 2025 paper. It selects a small set of representative operations to make the research question demonstrable in a short classroom presentation.
+
+The dashboard currently runs an illustrative browser model only. No live database is contacted and no empirical result is produced. This specification defines the experiment that a future backend must implement; it is not evidence that the experiment has already run.
+
+Reference: *Performance Comparison of Relational Database Management Systems for Processing Large Amount of Text Data* (2025), [ScienceDirect](https://www.sciencedirect.com/science/article/pii/S1877050925026134), DOI: 10.1016/j.procs.2025.08.268.
+
+## Selected workload scope
+
+Four categories, represented by five concrete tests:
+
+| Category | Test | Purpose |
+|---|---|---|
+| Read | Simple SELECT | Baseline scan/read workload |
+| Relational | SELECT + JOIN | Join processing across related tables |
+| Analytical | COUNT and SUM | Aggregation over a large fact table |
+| Write | INSERT | Insert a prepared batch of rows |
+| Write | UPDATE | Update a deterministic subset of existing rows |
+
+TRUNCATE is excluded from the main demonstration. It measures a table-maintenance operation and is not needed to communicate the core read, join, aggregate and write comparison.
+
+### Logical query intent
+
+The eventual implementation must keep equivalent logical work across engines. Use a normalised grocery-store schema with a large `sales_order` fact table and related `customer` records.
+
+1. **Simple SELECT:** read a fixed, documented set of columns from `sales_order`. Record whether the full result set is transferred to the client; do not compare a server-only execution time in one engine with client-fetch time in another.
+2. **JOIN:** left join `sales_order` to `customer` using the same key and select the same output columns in every engine.
+3. **COUNT:** count rows in `sales_order`.
+4. **SUM:** calculate the sum of `sales_amount` over `sales_order`. COUNT and SUM are two statements within the analytical category and must be reported separately, not silently combined into one timing.
+5. **INSERT:** insert a prepared batch with the same row count and value distribution into a dedicated target table.
+6. **UPDATE:** update the same deterministic fraction of rows using an indexed predicate and identical changed values.
+
+The precise SQL, column types, nullability, constraints, indexes and row-generation rules must be version-controlled before real runs begin. Vendor-specific syntax is acceptable only when its logical semantics and work are equivalent and the variation is documented.
+
+## Scale and repetition
+
+- Proposed scale selector: 1M, 3M and 5M `sales_order` rows.
+- These are target scales, not a claim that all related tables contain the same number of rows.
+- Publish exact row counts for every table in each run's metadata.
+- Perform three measured repetitions per engine, workload and scale where resources permit.
+- Generate and load data outside the timed interval.
+- Randomise or rotate engine order between repetitions when possible to reduce systematic order effects.
+- Report every repetition and the arithmetic mean; also retain median and spread where available. Never hide failed or timed-out runs.
+
+For the five query tests plus separate COUNT and SUM statements, the final measured statement count is six: SELECT, JOIN, COUNT, SUM, INSERT and UPDATE. At 3 scales × 3 repetitions this is 54 timed statements per engine.
+
+## Measurement contract
+
+### Primary metric
+
+**Execution time (milliseconds)**. Define the timing boundary once and apply it consistently. For SELECT and JOIN, choose either server execution only or execution plus complete result fetch; for a classroom comparison of application-facing work, execution plus fetch is preferable, provided all drivers fetch the same result volume and the report states this. For COUNT and SUM, include statement completion and result retrieval. For INSERT and UPDATE, include transaction commit.
+
+Do not compare values measured with different timing boundaries.
+
+### Memory
+
+Memory is not yet approved as a cross-engine ranking metric. Different engines expose different process and buffer-pool measurements, and a single generic number can be misleading. If collected, show the exact source, unit, sampling interval and scope (process RSS, database-reported allocation, or host-level usage). Keep vendor-specific readings separate unless a genuinely comparable host-level method is implemented.
+
+### Controls
+
+- Same host/VM, CPU and memory limits, storage class and OS for all engines in a comparison.
+- Record engine edition and exact version, driver version, OS/kernel, CPU architecture, allocated CPU/RAM, storage, filesystem and configuration.
+- Same schema, data values, constraints and indexes.
+- Same client implementation, connection policy, parameter values and fetch behaviour.
+- Define cold/warm cache policy; do not mix the two. Record warm-up runs separately from measured repetitions.
+- Run sequentially on a constrained host, with a documented cleanup/reset between write tests.
+- Use parameterised, predefined queries only; never accept arbitrary SQL from a public browser client.
+
+## Write-test isolation
+
+Prepare the insert batch before timing. Reset the target table to a known baseline outside the timed interval. Time the INSERT and commit, then verify inserted row count. For UPDATE, restore the same baseline before each repetition, time UPDATE plus commit, and verify the affected row count and resulting values. Cleanup and verification are not part of the timed interval, but their procedures must be documented.
+
+## Result record
+
+Every run should retain:
+
+- run ID, timestamp, source revision and experiment-spec version;
+- engine name, edition, version and driver version;
+- host and resource configuration;
+- scale and exact per-table row counts;
+- workload ID, exact SQL text or canonical query ID, bind parameters and index/schema revision;
+- repetition number, timing boundary, execution duration, status and error;
+- memory observation only when its source and scope are explicit.
+
+Export raw run records as CSV/JSON. The UI must derive charts and summaries from those records, never from hard-coded winner labels.
+
+## Feasibility and honest reporting
+
+A four-engine comparison is valid only if the compared runs use sufficiently equivalent conditions. If SQL Server or another engine must run on a different host/architecture, report it as a separate, non-direct comparison rather than placing its time in the same winner ranking. If an engine cannot run within the free infrastructure limits, mark it unavailable; do not substitute simulated values.
+
+A partial run with fewer engines, smaller scales or fewer repetitions can still be useful if the deviations are explicit. It does not validate the paper's complete set of conclusions.
