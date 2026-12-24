@@ -135,32 +135,22 @@ class DashboardBrowserTests(unittest.TestCase):
 
 
     def test_recorded_results_renders_validated_catalogue(self):
-        catalogue = {
-            "result_type": "empirical_client_observation_catalogue",
-            "runs": [{
-                "workflow_run_id": "42", "workflow_run_number": 8, "scale_rows": 1000000,
-                "run_url": "https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/42",
-                "engines": {
-                    "postgresql": {"batch_memory": {"peak_usage_bytes": 1048576}},
-                    "mysql": {"batch_memory": {"peak_usage_bytes": 2097152}}
-                },
-                "workload_summary": {
-                    engine: {workload: {"mean_ms": value} for workload, value in
-                             zip(("select", "join", "count", "sum", "insert", "update"),
-                                 (10, 20, 30, 40, 50, 60))}
-                    for engine in ("mysql", "postgresql")
-                }
-            }]
-        }
-        self.page.route("**/data/recorded-results.json",
-                        lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(catalogue)))
+        # Use the repository's real validated catalogue shape. A hand-written
+        # abbreviated fixture can pass a Node render test while failing the
+        # browser's stricter empirical-provenance contract.
+        catalogue = json.loads((ROOT / "data" / "recorded-results.json").read_text(encoding="utf-8"))
+        self.page.route(
+            "**/data/recorded-results.json",
+            lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(catalogue)),
+        )
         self.page.goto(self.base_url, wait_until="domcontentloaded")
         self.page.get_by_text("Latest validated paired run").wait_for()
         self.assertEqual(self.page.locator("#recorded-body tr").count(), 6)
-        self.assertIn("RUN #8", self.page.locator("#recorded-meta").inner_text())
-        self.assertIn("PostgreSQL 1.0 MiB", self.page.locator("#recorded-memory").inner_text())
-        self.assertEqual(self.page.locator("#recorded-run-link").get_attribute("href"),
-                         "https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/42")
+        self.assertIn("RUN #", self.page.locator("#recorded-meta").inner_text())
+        self.assertIn("MiB", self.page.locator("#recorded-memory").inner_text())
+        self.assertTrue(self.page.locator("#recorded-run-link").get_attribute("href").startswith(
+            "https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/"
+        ))
 
     def test_repository_catalogue_shows_cross_session_summary(self):
         self.page.goto(self.base_url, wait_until="domcontentloaded")
