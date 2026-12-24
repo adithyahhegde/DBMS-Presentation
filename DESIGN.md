@@ -1,0 +1,60 @@
+# Design direction — DB Performance Lab
+
+## Product and audience
+
+This is a classroom research companion for an MBA DBMS presentation. The primary user is a student or faculty member trying to understand a controlled RDBMS comparison quickly. The interface should answer four questions in order:
+
+1. What is being compared?
+2. What conditions can I change?
+3. What did this particular simulation produce?
+4. What can and cannot be concluded from it?
+
+This is a working instrument, not a marketing landing page.
+
+## Visual concept: editorial lab notebook
+
+The interface uses a warm paper canvas, dark ink, a restrained database-green accent and a small rust warning colour. A serif display face gives the research title an editorial quality; a neutral sans-serif handles controls and explanatory text; a mono face is reserved for labels and measurements.
+
+The layout is intentionally asymmetric: a narrow experiment-control rail sits beside the results workspace. Horizontal rules and whitespace create hierarchy. Panels are reserved for independent analytical units rather than wrapping every paragraph in a card.
+
+## Design decisions
+
+- No generic purple/blue gradient hero, glow, glass panels, emoji-led navigation or decorative motion.
+- Avoid card soup, nested containers, thick borders on rounded surfaces and ornamental shadows.
+- Use one clear primary action: Run simulation.
+- Put the simulation disclaimer before the results, not in a footnote.
+- Use horizontal bars because database systems are categorical and execution time is a magnitude comparison; do not connect unrelated categories with a line.
+- Use explicit database names and operation labels rather than placeholder content.
+- Keep controls next to the results they affect.
+- Use semantic labels, table headers, visible focus styles and a reduced-motion fallback.
+- Mobile layout reflows the controls above the result area and keeps the table horizontally scrollable rather than clipping its columns.
+- Keep the page lightweight: static HTML, CSS and browser JavaScript; no charting framework for a single compact chart.
+
+## Truth and evidence rules
+
+- All simulator outputs are synthetic and must be labelled illustrative.
+- Never copy simulator values into a paper-results slide as if measured by the authors.
+- Do not claim that one RDBMS is universally fastest.
+- The published paper is the source for its own setup and findings. The website is an independent teaching illustration, not a replication.
+- Any future real experiment must document database versions, hardware, schema, dataset, query definitions, indexes, repetitions, cache/warm-up controls and measurement method.
+
+## Anti-AI-slop research
+
+This project applies practical guidance from these public GitHub projects:
+
+- [wpgaurav/design-slop](https://github.com/wpgaurav/design-slop) — use its symptom catalog and before/after examples to check hierarchy, card overuse, unsupported proof, accessibility, responsive behavior and maintainability.
+- [agshinrajabov/no-slop-design](https://github.com/agshinrajabov/no-slop-design) — research the audience and task before styling; make explicit visual decisions instead of falling back to a generic template.
+- [samber/cc-skills — frontend-design-deslop](https://github.com/samber/cc-skills) — use a product-specific visual direction, consistent design tokens, accessible interactions and restrained motion.
+
+## Review checklist for each iteration
+
+- [ ] Does the first screen explain the research task without generic marketing copy?
+- [ ] Are all values clearly identified as simulated or empirical?
+- [ ] Does each chart encode a real comparison and have a readable textual equivalent?
+- [ ] Does every control change the results it claims to change?
+- [ ] Are loading, empty, invalid-selection and completed states clear?
+- [ ] Can the main workflow be completed by keyboard?
+- [ ] Is the page usable at narrow mobile widths and browser zoom?
+- [ ] Does reduced-motion preference remove nonessential movement?
+- [ ] Have decorative containers, fake proof, redundant labels and unnecessary dependencies been removed?
+- [ ] Are all claims and paper links traceable to the source?
