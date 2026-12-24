@@ -23,3 +23,11 @@
 - Validate JavaScript syntax and browser behavior; add a small smoke-test workflow.
 - Check keyboard navigation, mobile widths, zoom, contrast and chart/table agreement.
 - Verify the published paper's exact experimental setup and results before adding any paper-specific comparison or result annotation.
+
+
+### Validation performed in this turn
+- Re-fetched the committed `index.html` from GitHub.
+- Parsed the inline JavaScript with the JavaScript engine: passed.
+- Checked required control/result element IDs: all present.
+- Checked duplicate HTML IDs: none found.
+- GitHub Actions smoke-check workflow was added; no workflow run was returned yet, so CI is not claimed as passing.
