@@ -1,10 +1,10 @@
 import unittest
 from types import SimpleNamespace
-from benchmark.runner import run, collect_measurements
+from benchmark.runner import run, collect_measurements, prepare
 from benchmark.runner import SCALES, WORKLOADS, SPEC_VERSION, measure_one, validate_scale
 
 class Cursor:
-    def __init__(self, verified=3): self.affected=3; self.verified=verified
+    def __init__(self, verified=3): self.affected=3; self.verified=verified; self.batches=[]
     def __enter__(self): return self
     def __exit__(self,*args): return False
     def execute(self,sql,params=()): self.sql=sql
@@ -25,6 +25,11 @@ class RunnerTests(unittest.TestCase):
         args = SimpleNamespace(prepare=True, allow_destructive_prepare=False, engine='postgresql')
         with self.assertRaisesRegex(SystemExit, 'dedicated disposable database'):
             run(args)
+
+    def test_prepare_write_probe_matches_configured_batch_size(self):
+        c=Connection()
+        prepare(c,"postgresql",10,batch_size=5,write_rows=3)
+        self.assertEqual([row[0] for row in c.c.batches[-1]],[1,2,3])
 
     def test_focused_scope(self):
         self.assertEqual(SCALES,(1000000,3000000,5000000))

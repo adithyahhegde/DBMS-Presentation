@@ -18,7 +18,7 @@ def connection_for(engine):
         return mysql.connector.connect(host=os.getenv("DB_HOST","127.0.0.1"),port=int(os.getenv("DB_PORT","3306")),database=os.environ["DB_NAME"],user=os.environ["DB_USER"],password=os.environ["DB_PASSWORD"],connection_timeout=10,autocommit=False)
     raise ValueError("Unsupported engine: "+engine)
 
-def prepare(conn,engine,rows,batch_size=5000):
+def prepare(conn,engine,rows,batch_size=5000,write_rows=10000):
     identity="BIGSERIAL PRIMARY KEY" if engine=="postgresql" else "BIGINT AUTO_INCREMENT PRIMARY KEY"
     with conn.cursor() as cur:
         for table in ("write_probe","sales_order","customer"):
@@ -36,7 +36,13 @@ def prepare(conn,engine,rows,batch_size=5000):
             for _ in range(min(batch_size,rows-start)):
                 batch.append((rng.randint(1,5000),rng.randint(100,250000)/100,("paid","pending","refunded")[rng.randrange(3)],base))
             cur.executemany(sql,batch); conn.commit()
-        cur.executemany("INSERT INTO write_probe (probe_id,amount,marker) VALUES (%s,%s,%s)",[(i,10.0,0) for i in range(1,min(rows,100000)+1)])
+        cur.executemany("INSERT INTO write_probe (probe_id,amount,marker) VALUES (%s,%s,%s)",[(i,10.0,0) for i in range(1,write_rows+1)])
+        conn.commit()
+        if engine=="postgresql":
+            cur.execute("ANALYZE customer")
+            cur.execute("ANALYZE sales_order")
+        else:
+            cur.execute("ANALYZE TABLE customer, sales_order")
         conn.commit()
 
 def validate_scale(conn,expected_rows):
@@ -104,11 +110,11 @@ def run(args):
         raise SystemExit("--prepare drops and recreates benchmark tables. Re-run with --allow-destructive-prepare only in a dedicated disposable database.")
     conn=connection_for(args.engine)
     try:
-        if args.prepare: prepare(conn,args.engine,args.scale)
+        if args.prepare: prepare(conn,args.engine,args.scale,write_rows=args.write_rows)
         validate_scale(conn,args.scale)
         with conn.cursor() as cur: cur.execute("SELECT 1"); cur.fetchone()
         run_id=str(uuid.uuid4())
-        metadata={"record_type":"run_metadata","result_type":"empirical_client_observation","run_id":run_id,"created_at":datetime.now(timezone.utc).isoformat(),"spec_version":SPEC_VERSION,"engine":args.engine,"engine_version":server_metadata(conn,args.engine),"driver_version":driver_version(args.engine),"scale_rows":args.scale,"table_row_counts":{"customer":5000,"sales_order":args.scale,"write_probe_baseline":args.write_rows},"workloads":args.workloads,"repetitions":args.repetitions,"write_rows":args.write_rows,"host_platform":platform.platform(),"architecture":platform.machine(),"python_version":platform.python_version(),"cpu_count_logical":os.cpu_count(),"timing_boundary":"client-observed; SELECT/JOIN include complete fetch; COUNT/SUM include scalar result fetch; INSERT/UPDATE include commit","cache_policy":"unspecified; connection preflight only; no controlled cold-cache procedure","warmup_policy":"no timed warm-up; one SELECT 1 preflight","memory_metric":None,"limitations":"Single client; one engine per host; no controlled cache state; not directly comparable across different hosts/configurations. SELECT/JOIN include ORDER BY order_id, which is part of this implementation's workload."}
+        metadata={"record_type":"run_metadata","result_type":"empirical_client_observation","run_id":run_id,"created_at":datetime.now(timezone.utc).isoformat(),"spec_version":SPEC_VERSION,"engine":args.engine,"engine_version":server_metadata(conn,args.engine),"driver_version":driver_version(args.engine),"scale_rows":args.scale,"table_row_counts":{"customer":5000,"sales_order":args.scale,"write_probe_baseline":args.write_rows},"workloads":args.workloads,"repetitions":args.repetitions,"write_rows":args.write_rows,"host_platform":platform.platform(),"architecture":platform.machine(),"python_version":platform.python_version(),"cpu_count_logical":os.cpu_count(),"timing_boundary":"client-observed; SELECT/JOIN include complete fetch; COUNT/SUM include scalar result fetch; INSERT/UPDATE include commit","cache_policy":"not controlled; database buffers and OS page cache persist; warm-ups are intended to reduce first-run effects","warmup_policy":(str(args.warmups)+" untimed execution(s) per selected workload; no cold-cache guarantee"),"warmup_repetitions":args.warmups,"statistics_refresh":"ANALYZE customer and sales_order after data loading; outside measured query timings","memory_metric":None,"limitations":"Single client; one engine per host; no controlled cache state; not directly comparable across different hosts/configurations. SELECT/JOIN include ORDER BY order_id, which is part of this implementation's workload."}
         records=collect_measurements(conn,args.workloads,args.repetitions,args.write_rows,args.warmups)
         for record in records:
             record.update({"record_type":"measurement","result_type":"empirical_client_observation","run_id":run_id,
