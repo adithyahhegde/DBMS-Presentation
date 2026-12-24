@@ -48,7 +48,7 @@ See [BENCHMARK_SPEC.md](BENCHMARK_SPEC.md) for selected workloads and experiment
 
 ## Development and tests
 
-The dashboard browser suite uses Playwright with Chromium to exercise simulation, CSV download, live API response handling, mode switching and a 375 px viewport. Install it with pip install playwright==1.57.0 and python -m playwright install chromium, then run python -m unittest tests.test_dashboard_browser -v. CI installs the browser and runs this suite automatically.
+The dashboard browser suite uses Playwright with Chromium to exercise simulation, CSV download, live API response handling, mode switching and a 375 px viewport. Install it with pip install playwright==1.66.1 and python -m playwright install chromium, then run python -m unittest tests.test_dashboard_browser -v. CI installs the browser and runs this suite automatically.
 
 Run the runner contract tests:
 
