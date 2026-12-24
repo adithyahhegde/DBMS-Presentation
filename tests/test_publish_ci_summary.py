@@ -43,6 +43,13 @@ class PublishSummaryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "conflicting data"):
             publish(self.summary, self.manifest, "https://example.test/run", "https://example.test/artifact")
 
+    def test_publication_script_refreshes_catalogue_before_merging(self):
+        script = (Path(__file__).resolve().parents[1] / "scripts" / "publish_ci_summary.sh").read_text()
+        self.assertLess(script.index('git fetch origin "$branch"'), script.index('git reset --hard "origin/$branch"'))
+        self.assertLess(script.index('git reset --hard "origin/$branch"'), script.index("python scripts/publish_ci_summary.py"))
+        self.assertIn("for attempt in 1 2 3", script)
+        self.assertIn('git push origin "HEAD:$branch"', script)
+
     def test_rejects_incomplete_or_non_empirical_summary(self):
         self.data["result_type"] = "illustrative_simulation"
         self.summary.write_text(json.dumps(self.data))
