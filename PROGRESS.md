@@ -482,3 +482,27 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - Static Chromium workflows [51607385414](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51607385414) and [51607400438](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51607400438) were still in progress when this entry was written; browser-level success for this change is not claimed.
 - Controlled real-engine workflow [51607385455](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51607385455), run #12, was still executing the paired engine job. Its benchmark and publication outcome is pending and must not be counted as a new completed session yet.
 - The publisher script has not yet been exercised to a successful push by the new real-engine workflow. The unit tests verify ordering and idempotency, but only the workflow can validate the full Git fetch/reset/commit/push path.
+
+
+## 2026-12-24 — Independent-session evidence in the dashboard
+
+### Repository and run inspection
+- Inspected the current main head (568bc585) and confirmed the previous publication repair had completed in a real workflow: run #12 (51607385455) finished its PostgreSQL/MySQL benchmark, validation, artifact upload and catalogue publication steps successfully.
+- Confirmed the catalogue currently contains two published 1M sessions: run #8 (51597534115) and run #12 (51607385455). Older run numbers mentioned in earlier progress notes are not present in the current catalogue and are not included in this dashboard comparison.
+
+### Completed
+- Added a cross-session comparison below the latest-run table. It aggregates each workflow's per-workload mean as one independent session observation, then displays the mean of session means and between-session sample standard deviation for each engine/workload.
+- Added paired direction counts across sessions and kept batch-memory peaks listed per run, not averaged or misrepresented as per-query memory.
+- The dashboard forms a cohort only from sessions matching the latest run's row count, schema and timing boundary. It shows an insufficiency message when fewer than two compatible sessions exist.
+- Added Node unit tests for two-session aggregation and incompatible-scale rejection, plus a Chromium test against the repository's real two-session catalogue.
+- Corrected README and benchmark specification to state the actual catalogue count and the statistical unit.
+
+### Research and design review
+- Rechecked the 2025 paper record (DOI 10.1016/j.procs.2025.08.268) and current GitHub Pages / Actions documentation. The work remains a focused partial replication, not a full validation.
+- Reconsulted wpgaurav/design-slop's SKILL.md and symptom catalogue/before-after guidance, agshinrajabov/no-slop-design, and samber/cc-skills frontend-design-deslop. The additions use one flat table and an explicit small-sample caveat; no new cards, decorative charts or competing actions were added.
+- DBMSBenchmarker documentation's emphasis on preserving result-level evidence and distinguishing transfer timing informed the explicit session-mean and timing-boundary labels.
+
+### Verification boundary
+- Run #12's actual database, validation, artifact and catalogue publication steps are confirmed successful.
+- The new code and browser checks are committed; CI for the new dashboard aggregation change has not yet been checked in this entry.
+- No 3M/5M experiment, per-query memory measurement, public API deployment or GitHub Pages deployment is claimed.
