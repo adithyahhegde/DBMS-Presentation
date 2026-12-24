@@ -622,3 +622,30 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - Updated the browser regression test and README to expect three independent sessions. The browser fixture now uses the repository's real validated catalogue rather than an abbreviated object that correctly failed production provenance checks.
 - The corrected browser fixture workflow 51655687139 passed all nine Chromium tests. The data-backfill commit's browser run 51655845741 and the three-session regression run 51655894189 were still running at the time of this entry.
 - Backfill commit: 4e9d06c05c76b838f7869326fef2adf7a200331c. Three-session test commit: 4566f5ac7fa6bbeaac2616a702aa88db34e27052. README update: 1eef5226ee0f6e92d73d066c6616577562c1ab2b.
+
+
+## 2026-12-25 — Host disk-headroom evidence for scale planning
+
+### Completed
+- Re-inspected the latest default-branch commits, benchmark wrapper, multi-session validation, workflow, and current experiment specification before changing the runner.
+- Extended `scripts/run_ci_benchmark.py` to sample free space on the runner root filesystem at the existing resource-sampling interval, before, during, and after each engine batch.
+- Added an explicit `host_disk_observation` metadata object containing total capacity at start, free bytes at start, minimum free bytes observed, free bytes at end, interval, sample count, metric and scope.
+- Kept this separate from Docker container memory and explicitly state that host root filesystem headroom is not attributable to a particular database container or writable layer.
+- Added a unit test for the disk-capacity snapshot helper and documented how the observation should and should not be used.
+
+### Why this is the next safe milestone
+- The current controlled Actions path is restricted to 1M rows. The runner's published 14 GB SSD capacity is not proof that larger database volumes fit.
+- Capturing host free-space headroom during each real engine batch provides evidence for a later capacity decision without prematurely enabling 3M or 5M.
+- This does not measure exact per-database disk consumption. A future scale trial still needs database-specific volume accounting and an explicit safety margin.
+
+### Verification boundary
+- Script commit: 4772aa9fef678f9ba8082b7d30f02a680d5ecd34.
+- Unit-test commit: aa39240af192c2cf35cc15ebf5e35e4daa05d55a.
+- Documentation commit: 0261c38c05fb3a786b57e35705c4e231a9becc1e.
+- The Actions workflows triggered by these pushes must be inspected before claiming CI success. No new benchmark measurements are claimed in this progress entry.
+- No Pages/API deployment was performed.
+
+### Current external references checked
+- GitHub's current public-runner documentation lists ubuntu-latest as 4 vCPU, 16 GB RAM and 14 GB SSD; standard runner usage is free and unlimited for public repositories. This does not guarantee usable disk space after image and service overhead.
+- DBMSBenchmarker documentation supports keeping runs, warm-ups, timers and result-set comparison explicit rather than collapsing unlike timing boundaries.
+- Revisited wpgaurav/design-slop SKILL.md, symptom catalogue and before/after examples; agshinrajabov/no-slop-design SKILL.md; and samber/cc-skills frontend-design-deslop SKILL.md. No UI changes were warranted for a measurement-provenance improvement.
