@@ -448,3 +448,10 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - A browser-test assumption was corrected after publication: the empty-catalogue test now supplies its own empty fixture rather than assuming the production catalogue will stay empty. An additional browser test loads the repository's actual catalogue.
 - The first Pages deployment attempt failed because the repository Pages site is not enabled (configure-pages returned HTTP 404). This is a settings blocker, not a site build error. Future benchmark runs check the Pages endpoint and skip dispatch when unavailable. A Pages workflow exists, but no deployment is claimed.
 - The workflow's follow-up catalogue-preservation fix is included in queued run 11; run 8's publisher itself succeeded and committed the data. Run 11 is still in progress; its result is not included in this entry.
+
+
+### Verification after publishing the first recorded session
+- Static-site/browser workflow [51598292601](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51598292601) passed all seven Chromium tests, including the real repository catalogue, a mocked populated catalogue, a deliberately empty catalogue, simulation CSV, mocked API execution, mode switching and mobile overflow.
+- Runner/API/live-client workflow [51598292694](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51598292694) completed successfully: 46 Python tests discovered (3 Playwright-only tests skipped in this non-browser job), 9 Node tests passed.
+- Separate API workflow [51598292607](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51598292607) passed all 11 API tests.
+- The next controlled real-engine run [51598087217](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51598087217) is running its paired PostgreSQL/MySQL benchmark. It has not yet reached validation, artifact upload or catalogue publication; do not treat it as completed evidence.
