@@ -238,3 +238,23 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - Static dashboard workflow passed: [run 51562015467](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51562015467). Static/live client validation and live-client contract tests passed.
 - Corrected the README project-file description so it accurately says the browser has an optional live API client; the API still needs separate deployment.
 - Official FastAPI documentation was reviewed. It distinguishes small in-process background tasks from heavier work that benefits from a separate task queue; this service remains explicitly a single-process prototype, not a durable queue: https://fastapi.tiangolo.com/tutorial/background-tasks/.
+
+
+## 2026-12-24 — Browser-level dashboard verification and mode-state integrity
+
+### Completed
+- Inspected the current main head, dashboard, live client, existing smoke checks, CI workflow, runner/API contracts and current research scope before changing code.
+- Fixed a trust-critical state issue: switching between illustrative and live modes now clears prior results, chart, metrics and export availability. A simulation can no longer remain visible under live-mode labels, or vice versa.
+- Locked the execution mode and workload controls while a live job is in progress. This prevents a user from changing the selected mode while an asynchronous job is still returning results.
+- Added a Chromium browser suite covering simulation rendering, CSV download and provenance, mode-switch clearing, mocked live API submission/poll/result rendering and raw CSV export, plus a 375 px page-overflow check.
+- Extended the static-site workflow to install Playwright/Chromium and execute the browser suite on pushes and pull requests.
+
+### Research and feasibility re-check
+- Re-read the published paper's methodology and workload sections. It uses isolated VirtualBox VMs with 2 vCPU, 8 GB RAM and 60 GB storage, host-only networking, separate Linux VMs for Oracle/MySQL/PostgreSQL and a Windows VM for SQL Server; the paper describes 1M–5M in 1M increments and three runs, including two-LEFT-JOIN and stored-procedure write workloads. Our implementation remains a materially narrower partial replication.
+- Rechecked current Neon Free limits: 1 GB Postgres storage per project, 100 CU-hours/month and 5 GB egress/project. This is not enough evidence to claim the existing 1M–5M full-fetch experiment is safely supported on a free remote database. No free hosted benchmark stack was provisioned.
+- Rechecked memory documentation: MySQL Performance Schema exposes instrumented allocation summaries; PostgreSQL EXPLAIN supports a MEMORY option in current docs. These are engine-specific scopes and do not establish a single comparable cross-engine memory metric. Memory therefore remains unmeasured and is not fabricated.
+
+### Validation boundary
+- The new browser suite has been added but its GitHub Actions run is pending; no browser test is claimed as passing until the run completes.
+- The mocked live flow verifies UI/API contract handling only. It does not connect to a real database.
+- No live benchmark, database host, API deployment or empirical result was created in this batch.
