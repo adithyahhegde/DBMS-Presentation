@@ -1,9 +1,9 @@
 name: Benchmark runner, API and live-client tests
 on:
   push:
-    paths: ["benchmark/**","tests/**",".github/workflows/benchmark-tests.yml",".github/workflows/benchmark-api-tests.yml"]
+    paths: ["benchmark/**","tests/**","scripts/**",".github/workflows/benchmark-tests.yml",".github/workflows/benchmark-api-tests.yml"]
   pull_request:
-    paths: ["benchmark/**","tests/**",".github/workflows/benchmark-tests.yml",".github/workflows/benchmark-api-tests.yml"]
+    paths: ["benchmark/**","tests/**","scripts/**",".github/workflows/benchmark-tests.yml",".github/workflows/benchmark-api-tests.yml"]
 permissions:
   contents: read
 jobs:
@@ -28,4 +28,4 @@ jobs:
       - uses: actions/setup-node@v4
         with: {node-version: "22"}
       - name: Test live request mapping, ranking and CSV export
-        run: node --test tests/test_live_client.cjs
+        run: node --test tests/test_live_client.cjs tests/test_recorded_results.cjs
