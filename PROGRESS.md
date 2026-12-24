@@ -231,3 +231,10 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 ### Verification boundary
 - CI contract tests use mocked runner execution; they do not prove real PostgreSQL/MySQL connectivity or empirical timing.
 - Browser visual testing, hosted API and live database execution remain outstanding.
+
+
+### CI evidence for this batch
+- Main benchmark/API workflow passed: [run 51562015406](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51562015406). Python test output: **17 tests passed**; CLI help and OpenAPI generation passed.
+- Static dashboard workflow passed: [run 51562015467](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51562015467). Static/live client validation and live-client contract tests passed.
+- Corrected the README project-file description so it accurately says the browser has an optional live API client; the API still needs separate deployment.
+- Official FastAPI documentation was reviewed. It distinguishes small in-process background tasks from heavier work that benefits from a separate task queue; this service remains explicitly a single-process prototype, not a durable queue: https://fastapi.tiangolo.com/tutorial/background-tasks/.
