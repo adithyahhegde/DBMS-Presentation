@@ -31,3 +31,18 @@
 - Checked required control/result element IDs: all present.
 - Checked duplicate HTML IDs: none found.
 - GitHub Actions smoke-check workflow was added; no workflow run was returned yet, so CI is not claimed as passing.
+
+
+## 2026-12-24 — Deterministic simulation and model transparency
+
+### Completed
+- Inspected the current `main` branch, including the simulator, documentation and existing CI workflow, before editing.
+- Removed random jitter from the illustrative calculation. Identical settings now produce identical values, so a re-run cannot imply measured run-to-run variability.
+- Added a keyboard-operable native disclosure explaining the baseline values, operation/database multipliers, dataset scaling exponents and important omitted real-world factors.
+- Updated the on-page version marker and README/DESIGN notes to make reproducibility and the limits of the model explicit.
+
+### Validation and design review
+- Existing GitHub Actions smoke-check workflow had two successful runs before this change; this is historical evidence, not a result for the new commit.
+- The current design keeps the editorial lab-notebook structure, uses a horizontal bar chart for categorical comparison, and preserves the table as a text alternative. The new methodology content is progressively disclosed rather than placed in another card.
+- This turn did not include a real browser session, screen-reader test, visual viewport capture, or measured performance profile. Those remain unverified.
+- No live database execution or empirical benchmark was added.
