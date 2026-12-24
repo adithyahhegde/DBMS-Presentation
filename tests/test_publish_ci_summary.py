@@ -1,0 +1,58 @@
+import json, tempfile, unittest
+from pathlib import Path
+from scripts.publish_ci_summary import publish
+
+
+class PublishSummaryTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.summary = self.root / "paired-summary.json"
+        self.manifest = self.root / "data" / "recorded-results.json"
+        engines = {}
+        workload_summary = {}
+        for engine in ("mysql", "postgresql"):
+            engines[engine] = {"batch_memory": {"metric": "peak_database_container_memory_bytes", "peak_usage_bytes": 4096, "sample_count": 10, "scope": "entire engine batch"}}
+            workload_summary[engine] = {w: {"mean_ms": 10.0} for w in ("select", "join", "count", "sum", "insert", "update")}
+        self.data = {"record_type": "paired_run_summary", "result_type": "empirical_client_observation_summary",
+            "workflow_run_id": "123", "workflow_run_number": 7, "source_revision": "abc123",
+            "scale_rows": 1_000_000, "claim_boundary": "descriptive", "method": {"repetitions": 3},
+            "engines": engines, "workload_summary": workload_summary, "paired_descriptive_comparison": []}
+        self.summary.write_text(json.dumps(self.data))
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_publishes_validated_empirical_record(self):
+        result = publish(self.summary, self.manifest, "https://github.com/a/b/actions/runs/123", "https://github.com/a/b/actions/runs/123")
+        self.assertEqual(len(result["runs"]), 1)
+        self.assertEqual(result["runs"][0]["workflow_run_id"], "123")
+        self.assertEqual(json.loads(self.manifest.read_text())["result_type"], "empirical_client_observation_catalogue")
+
+    def test_rejects_duplicate_run(self):
+        publish(self.summary, self.manifest, "https://example.test/run", "https://example.test/artifact")
+        with self.assertRaisesRegex(ValueError, "already published"):
+            publish(self.summary, self.manifest, "https://example.test/run", "https://example.test/artifact")
+
+    def test_rejects_incomplete_or_non_empirical_summary(self):
+        self.data["result_type"] = "illustrative_simulation"
+        self.summary.write_text(json.dumps(self.data))
+        with self.assertRaisesRegex(ValueError, "Only validated empirical"):
+            publish(self.summary, self.manifest, "https://example.test/run", "https://example.test/artifact")
+
+    def test_rejects_missing_workload_and_memory(self):
+        del self.data["workload_summary"]["mysql"]["sum"]
+        self.summary.write_text(json.dumps(self.data))
+        with self.assertRaisesRegex(ValueError, "Incomplete workload"):
+            publish(self.summary, self.manifest, "https://example.test/run", "https://example.test/artifact")
+
+    def test_keeps_only_twenty_newest_records(self):
+        self.manifest.parent.mkdir(parents=True, exist_ok=True)
+        self.manifest.write_text(json.dumps({"schema_version": 1, "runs": [{"workflow_run_id": str(i)} for i in range(30)]}))
+        result = publish(self.summary, self.manifest, "https://example.test/run", "https://example.test/artifact")
+        self.assertEqual(len(result["runs"]), 20)
+        self.assertEqual(result["runs"][0]["workflow_run_id"], "123")
+
+
+if __name__ == "__main__":
+    unittest.main()
