@@ -25,6 +25,7 @@ The default screen requires at least three independent 1M paired workflow sessio
 - The explicit two-boundary-snapshot method, measurement boundary and source description.
 - Host root-filesystem total, start free, minimum observed free and end free bytes, with a valid sample count and interval.
 - The same root-filesystem total in both engine batches from a paired session.
+- A normalized runner profile (OS/kernel, architecture, logical CPUs, host RAM rounded to MiB, runner image OS/version, workspace filesystem capacity and database-container CPU/RAM limits). Profiles must match exactly across counted sessions.
 
 A repeated workflow ID invalidates every occurrence of that ID, even if only one duplicate has otherwise complete metadata. Repeated SQL measurements inside one workflow do not count as independent storage sessions. A run missing either engine's storage or host-disk observation is not counted.
 
@@ -40,20 +41,35 @@ A result of `eligible_for_manual_trial_review` means only that the basic evidenc
 
 ## Current evidence (25 December 2026)
 
-Workflow [#16](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51711508757) is the first published run with database-specific storage observations. It completed real PostgreSQL 17.12 and MySQL 8.4.13 1M runs with three measured repetitions and one warm-up.
+The published catalogue contains eight paired 1M timing sessions. Workflows [#16](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51711508757) and [#17](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51742578847) are the first two with complete database-specific storage observations for both engines. Both used PostgreSQL 17.12 and MySQL 8.4.13, three measured repetitions and one untimed warm-up.
 
-| Engine | Data-volume start | Data-volume end | Observed growth |
-|---|---:|---:|---:|
-| PostgreSQL | 47,999,517 B | 460,753,437 B | 412,753,920 B |
-| MySQL | 218,306,782 B | 394,888,616 B | 176,581,834 B |
+| Run | Engine | Data-volume start | Data-volume end | Observed growth |
+|---|---|---:|---:|---:|
+| #16 | PostgreSQL | 47,999,517 B | 460,753,437 B | 412,753,920 B |
+| #16 | MySQL | 218,306,782 B | 394,888,616 B | 176,581,834 B |
+| #17 | PostgreSQL | 48,242,369 B | 460,885,645 B | 412,643,276 B |
+| #17 | MySQL | 218,306,919 B | 378,111,537 B | 159,804,618 B |
 
-The host root filesystem total recorded in both engine batches was 154,993,672,192 B. Minimum free space was 89,624,342,528 B during the PostgreSQL batch and 89,447,645,184 B during the MySQL batch.
+These are database data-volume boundary observations from the exact Docker data mounts. They are not peak disk measurements. Writable-layer growth was zero in both engines for both runs and remains reported separately.
 
-These are real boundary observations from one paired session. They are not peak disk measurements. The current catalogue has seven empirical 1M timing sessions, but only one session with database-specific storage observations. The default three-session evidence requirement is therefore not met.
+### Runner environment comparability
 
-Workflow #16 reports a root filesystem total of 154,993,672,192 bytes and minimum free space of 89,447,645,184 bytes. This is not directly comparable to the 14 GB guaranteed-free-space figure: the root total is the mounted filesystem size, while 14 GB is the conservative free-space guarantee. New benchmark artifacts include a separate runner filesystem diagnostic (findmnt, df and lsblk) so backing mount and block-device topology can be inspected. The diagnostic is not yet part of the published catalogue or preflight evidence count.
+The raw artifacts for both #16 and #17 were inspected. Their stable runner profiles match: Linux 7.0.0-1024-azure x86_64, four logical CPUs, Ubuntu 26 image 20261214.36.1, 15,983 MiB host RAM (normalized to the nearest MiB), 154,993,672,192-byte workspace filesystem and identical per-container limits of 2 vCPU / 8 GiB. The 8 KiB difference in raw host-memory byte observations between runs is below the 1 MiB profile resolution; no other profile field differs. The two catalogue records were backfilled from the corresponding raw metadata files, not inferred from the dashboard.
 
-**Current decision: 3M and 5M remain blocked.** The preliminary linear projections from this single observation are not sufficient evidence and must not be presented as measured larger-scale requirements.
+Run #17's new runner diagnostic artifact further identifies the root and workspace as the same ext4 mount, source /dev/sda1, with a 154,993,672,192-byte filesystem. lsblk reports a 161,061,273,600-byte virtual disk named /dev/sda (model "Virtual Disk"). At diagnostic capture, root free space was 90,035,752,960 bytes. The diagnostic was captured before data preparation and is infrastructure context, not database-attributed storage or a performance metric.
+
+GitHub's standard public runner reference lists 14 GB SSD, and a runner-images maintainer states that at least 14 GB free is guaranteed; actual VM disk allocation/free space may be larger and can vary. The observed ~155 GB filesystem total is therefore not compared directly with the 14 GB free-space guarantee. The preflight caps the observed minimum free space at 14 GB and retains a 30% reserve, leaving a conservative screening headroom of 9.8 GB.
+
+### Screening projection from the two storage-observed sessions
+
+The largest observed per-engine 1M data-volume growth is 412,753,920 B for PostgreSQL and 176,581,834 B for MySQL. Their combined worst observed growth is 589,335,754 B per 1M rows.
+
+| Target | Linear projected additional combined volume | Conservative usable headroom |
+|---|---:|---:|
+| 3M | 1,178,671,508 B | 9,800,000,000 B |
+| 5M | 2,357,343,016 B | 9,800,000,000 B |
+
+The projections are below the screening headroom, but they are not measured footprints and ignore nonlinear index, WAL/binlog, checkpoint, temporary-file and query-plan effects. The evidence gate still requires three independent storage-observed sessions with matching runner profiles. Only two currently qualify, so both targets remain blocked pending a third comparable 1M run.
 
 ## Measurement limitations
 
