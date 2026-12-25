@@ -6,8 +6,9 @@ function buildRequest(c){
  const engines=(c.engines||[]).map(x=>IDS[x]||x).filter(x=>x==="postgresql"||x==="mysql");
  if(engines.length!==2||new Set(engines).size!==2)throw new Error("Live runs require PostgreSQL and MySQL.");
  if(![1000000,3000000,5000000].includes(Number(c.scale_rows)))throw new Error("Choose 1M, 3M or 5M rows.");
- if(!WORKLOADS[c.operation])throw new Error("Unsupported workload category.");
- return {mode:"live",engines,scale_rows:Number(c.scale_rows),workloads:WORKLOADS[c.operation],repetitions:3,write_rows:10000};
+ const operation=c.operation==="write"?c.write_operation:c.operation;
+ if(!WORKLOADS[operation])throw new Error("Unsupported workload category or write operation.");
+ return {mode:"live",engines,scale_rows:Number(c.scale_rows),workloads:WORKLOADS[operation],repetitions:3,write_rows:10000};
 }
 function aggregateMeasurements(items){
  const m=new Map();
@@ -54,7 +55,7 @@ function render(result,op,scale){
 async function api(url,opts){const r=await fetch(url,opts);let d={};try{d=await r.json();}catch(e){}if(!r.ok){const x=d.detail;throw new Error(typeof x==="string"?x:x?.message||"API request failed ("+r.status+").");}return d;}
 async function runLiveBenchmark(c){
  const b=c.button;b.disabled=true;$("export-csv").hidden=true;resultCache=null;
- const locked=[$("execution-mode"),$("dataset"),$("operation"),$("reset"),...document.querySelectorAll(".engine input")];
+ const locked=[$("execution-mode"),$("dataset"),$("operation"),$("write-operation"),$("reset"),...document.querySelectorAll(".engine input")];
  const previousDisabled=locked.map(x=>x.disabled);locked.forEach(x=>x.disabled=true);
  try{
   const base=$("api-url").value.trim().replace(/\/+$/,""),token=$("api-token").value.trim();if(!base||!token)throw new Error("Enter the benchmark API URL and bearer token.");
@@ -74,7 +75,7 @@ async function runLiveBenchmark(c){
    if(["completed","partial","failed"].includes(state.status))break;
   }
   if(!state||!["completed","partial","failed"].includes(state.status))throw new Error("Client wait limit reached. Check the API job status before submitting again.");
-  const data=await api(base+"/api/v1/benchmark-jobs/"+encodeURIComponent(job.job_id)+"/results",{headers});data.status=state.status;render(data,c.operation,c.scale_rows);
+  const data=await api(base+"/api/v1/benchmark-jobs/"+encodeURIComponent(job.job_id)+"/results",{headers});data.status=state.status;render(data,c.operation==="write"?c.write_operation:c.operation,c.scale_rows);
   if(state.error)$("insight-text").textContent+=" Worker details: "+state.error;
  }catch(e){fail(e instanceof Error?e.message:"Unexpected live benchmark error.");}
  finally{locked.forEach((x,i)=>x.disabled=previousDisabled[i]);b.disabled=false;b.firstElementChild.textContent=$("execution-mode").value==="live"?"Run live benchmark":"Run simulation";}

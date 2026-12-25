@@ -1,5 +1,5 @@
 const test=require("node:test");const assert=require("node:assert/strict");const {renderCatalogue,renderSessionComparison}=require("../benchmark/recorded-results.js");
-function fakeDocument(){const ids=["recorded-status","recorded-body","recorded-meta","recorded-memory","recorded-run-link","recorded-session-body","recorded-session-meta","recorded-memory-history"];const values=Object.fromEntries(ids.map(id=>[id,{textContent:"",innerHTML:"",hidden:false,href:"",title:""}]));return {getElementById:id=>values[id],values};}
+function fakeDocument(){const ids=["recorded-status","recorded-body","recorded-meta","recorded-memory","recorded-run-link","recorded-session-body","recorded-session-meta","recorded-memory-history","recorded-raw-export"];const values=Object.fromEntries(ids.map(id=>[id,{textContent:"",innerHTML:"",hidden:false,href:"",title:"",disabled:false,onclick:null}]));return {getElementById:id=>values[id],values};}
 function sample(){
  const workloads={};
  for(const w of ["select","join","count","sum","insert","update"]){
@@ -77,6 +77,28 @@ test("rejects invalid host disk data while allowing legacy sessions without it",
 test("rejects duplicate workflow IDs in a cohort",()=>{
  const data=sample(),copy=JSON.parse(JSON.stringify(data.runs[0]));
  assert.equal(renderSessionComparison([data.runs[0],copy],fakeDocument()),null);
+});
+test("exports every validated per-repetition observation with provenance and separate resource records",()=>{
+ const {buildRawObservationCsv}=require("../benchmark/recorded-results.js");
+ const csv=buildRawObservationCsv([sample().runs[0]]);
+ const lines=csv.trim().split("\r\n");
+ assert.equal(lines.length,41);
+ assert.match(lines[0],/record_type,result_type,workflow_run_id/);
+ assert.match(csv,/measurement,empirical_client_observation,42,8/);
+ assert.match(csv,/select,1,9,completed/);
+ assert.match(csv,/batch_memory,empirical_resource_observation/);
+ assert.match(csv,/host_disk_headroom,empirical_resource_observation/);
+ assert.match(csv,/entire engine benchmark batch/);
+});
+test("raw export refuses malformed or duplicate sessions rather than silently dropping evidence",()=>{
+ const {buildRawObservationCsv}=require("../benchmark/recorded-results.js");
+ const bad=secondSession();bad.workload_summary.mysql.select.repetitions_ms=[1];
+ assert.throws(()=>buildRawObservationCsv([sample().runs[0],bad]),/validated empirical sessions/);
+ assert.throws(()=>buildRawObservationCsv([sample().runs[0],sample().runs[0]]),/duplicate workflow run IDs/);
+});
+test("recorded catalogue exposes raw export only when every session validates",()=>{
+ const d=fakeDocument(),data=sample();renderCatalogue(data,d);
+ assert.equal(d.values["recorded-raw-export"].hidden,false);
 });
 test("rejects a malformed latest catalogue entry instead of rendering its means",()=>{
  const data=sample();delete data.runs[0].method;

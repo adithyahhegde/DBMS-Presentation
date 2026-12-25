@@ -186,6 +186,35 @@ class DashboardBrowserTests(unittest.TestCase):
         self.assertIn("host_disk_minimum_free_gib", content)
         self.assertIn("workflow_run_id", content)
 
+    def test_recorded_raw_export_downloads_per_repetition_and_resource_records(self):
+        self.page.goto(self.base_url, wait_until="domcontentloaded")
+        button = self.page.locator("#recorded-raw-export")
+        button.wait_for()
+        self.assertFalse(button.is_hidden())
+        with self.page.expect_download() as download_info:
+            button.click()
+        download = download_info.value
+        self.assertEqual(download.suggested_filename, "db-performance-raw-recorded-observations.csv")
+        content = Path(download.path()).read_text(encoding="utf-8-sig")
+        self.assertIn("record_type,result_type,workflow_run_id", content)
+        self.assertIn("measurement,empirical_client_observation", content)
+        self.assertIn("repetition", content)
+        self.assertIn("duration_ms", content)
+        self.assertIn("batch_memory,empirical_resource_observation", content)
+        self.assertIn("host_disk_headroom,empirical_resource_observation", content)
+
+    def test_dashboard_exposes_four_categories_and_separate_write_statement(self):
+        self.page.goto(self.base_url, wait_until="domcontentloaded")
+        options = self.page.locator("#operation option").all_text_contents()
+        self.assertEqual(len(options), 4)
+        self.assertIn("Write operations", options[-1])
+        self.assertTrue(self.page.locator("#write-config").is_hidden())
+        self.page.locator("#operation").select_option("write")
+        self.assertFalse(self.page.locator("#write-config").is_hidden())
+        self.page.locator("#write-operation").select_option("update")
+        self.page.locator("#run").click()
+        self.assertIn("UPDATE / 1M rows", self.page.locator("#result-title").inner_text())
+
     def test_empty_recorded_results_stays_explicit(self):
         self.page.route("**/data/recorded-results.json",
                         lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps({

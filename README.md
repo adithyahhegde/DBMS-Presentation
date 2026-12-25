@@ -10,7 +10,7 @@ There are three distinct components:
 2. **Experimental CLI runner:** executes six predefined SQL operations against a real PostgreSQL or MySQL database supplied by the operator.
 3. **Experimental asynchronous API:** authenticated job submission, sequential engine execution, SQLite job persistence, status polling and result retrieval. The dashboard now includes a live mode that can call this API when an operator supplies its URL and bearer token. The API is not deployed.
 
-The recorded-results catalogue is updated after each validated 1M paired PostgreSQL/MySQL workflow. As of run #28, thirteen timing sessions are published; runs #16, #17, #18, #25, #26, #27 and #28 include database-specific storage boundary observations. The 3M preflight is eligible for manual trial review only; it does not authorize or start a larger run. The dashboard shows the latest run separately from a cross-session descriptive comparison. Each workflow's three repetitions are first reduced to one session mean; the cross-session table then reports the mean and between-session sample standard deviation across compatible workflow sessions with matching engine versions and repetition/warm-up counts. The cohort remains small and descriptive, not enough for a robust general conclusion. Complete raw results remain available in each run's 90-day GitHub Actions artifact. Do not treat these observations as a stable ranking.
+The recorded-results catalogue is updated after each validated 1M paired PostgreSQL/MySQL workflow. The dashboard defaults to the measured 1M scale; larger scales remain explicit choices subject to the manual 3M guard and disabled 5M path. As of run #28, thirteen timing sessions are published; runs #16, #17, #18, #25, #26, #27 and #28 include database-specific storage boundary observations. The 3M preflight is eligible for manual trial review only; it does not authorize or start a larger run. The dashboard shows the latest run separately from a cross-session descriptive comparison. Each workflow's three repetitions are first reduced to one session mean; the cross-session table then reports the mean and between-session sample standard deviation across compatible workflow sessions with matching engine versions and repetition/warm-up counts. The cohort remains small and descriptive, not enough for a robust general conclusion. Complete raw results remain available in each run's 90-day GitHub Actions artifact. Do not treat these observations as a stable ranking.
 
 ## Research source and claim boundary
 
@@ -21,9 +21,9 @@ The recorded-results catalogue is updated after each validated 1M paired Postgre
 
 - Compare illustrative scenarios for four database products.
 - Select 1M, 3M or 5M target fact-table rows.
-- Select four categories: simple SELECT, SELECT + JOIN, COUNT/SUM, and INSERT/UPDATE (six separately measured statements).
+- Select four categories: simple SELECT, SELECT + JOIN, COUNT/SUM, and Write operations. The Write category exposes INSERT and UPDATE as separate measured statements.
 - In illustrative mode, inspect teaching estimates. In live mode, inspect mean client-observed timings and export raw measurements; memory is explicitly shown as not measured.
-- Export the current simulation as CSV; every row is marked illustrative.
+- Export the current simulation as CSV; every row is marked illustrative. The recorded-results section also exports all published per-repetition timings and separately typed batch-memory, host-disk and database-storage observations with run provenance. It refuses to export a malformed or duplicate catalogue rather than silently omitting evidence.
 
 Open index.html in a modern browser or serve the repository folder with Python's static server.
 

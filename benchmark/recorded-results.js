@@ -84,6 +84,39 @@ function buildSessionCsv(runs){
  }
  return lines.join("\r\n")+"\r\n";
 }
+function buildRawObservationCsv(runs){
+ if(!Array.isArray(runs)||runs.length===0||!runs.every(validSession))
+  throw new Error("Raw export requires a non-empty catalogue of validated empirical sessions.");
+ const ids=runs.map(run=>run.workflow_run_id);
+ if(new Set(ids).size!==ids.length)throw new Error("Raw export refuses duplicate workflow run IDs.");
+ const columns=["record_type","result_type","workflow_run_id","workflow_run_number","run_url","source_revision","scale_rows","engine","engine_version","driver_version","workload","repetition","duration_ms","status","schema","warmups","repetitions","timing_boundary","metric","value_bytes","measurement_boundary","sampling_method","scope","data_directory","mount_type"];
+ const lines=[columns.map(csvCell).join(",")];
+ const emit=record=>lines.push(columns.map(key=>csvCell(record[key])).join(","));
+ for(const run of runs)for(const engine of ENGINES){
+  const details=run.engines[engine],base={workflow_run_id:run.workflow_run_id,workflow_run_number:run.workflow_run_number,run_url:run.run_url,source_revision:run.source_revision,scale_rows:run.scale_rows,engine,engine_version:details.version,driver_version:details.driver_version,schema:run.method.schema,warmups:run.method.warmups,repetitions:run.method.repetitions,timing_boundary:run.method.timing_boundary};
+  for(const workload of WORKLOADS)run.workload_summary[engine][workload].repetitions_ms.forEach((duration,index)=>emit({...base,record_type:"measurement",result_type:"empirical_client_observation",workload,repetition:index+1,duration_ms:duration,status:"completed"}));
+  const memory=details.batch_memory;
+  emit({...base,record_type:"batch_memory",result_type:"empirical_resource_observation",metric:memory.metric,value_bytes:memory.peak_usage_bytes,scope:memory.scope});
+  const disk=details.host_disk_observation;
+  if(disk)emit({...base,record_type:"host_disk_headroom",result_type:"empirical_resource_observation",metric:disk.metric,value_bytes:disk.minimum_free_bytes_observed,scope:disk.scope});
+  const storage=details.database_storage_observation;
+  if(storage)emit({...base,record_type:"database_storage_boundary",result_type:"empirical_resource_observation",metric:storage.metric,value_bytes:storage.volume_growth_bytes,measurement_boundary:storage.measurement_boundary,sampling_method:storage.sampling_method,scope:storage.scope,data_directory:storage.data_directory,mount_type:storage.mount_type});
+ }
+ return lines.join("\r\n")+"\r\n";
+}
+function bindRawExport(runs,doc){
+ const button=doc.getElementById("recorded-raw-export");
+ if(!button)return;
+ const valid=Array.isArray(runs)&&runs.length>0&&runs.every(validSession)&&new Set(runs.map(run=>run.workflow_run_id)).size===runs.length;
+ button.hidden=!valid;button.disabled=!valid;
+ button.onclick=()=>{
+  const csv=buildRawObservationCsv(runs);
+  const blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"});
+  const url=URL.createObjectURL(blob),anchor=doc.createElement("a");anchor.href=url;
+  anchor.download="db-performance-raw-recorded-observations.csv";
+  doc.body.appendChild(anchor);anchor.click();anchor.remove();URL.revokeObjectURL(url);
+ };
+}
 function bindSessionExport(runs,doc){
  const button=doc.getElementById("recorded-session-export");
  if(!button)return;
@@ -142,7 +175,8 @@ function renderSessionComparison(runs,doc){
 function renderCatalogue(data,doc){
  const status=doc.getElementById("recorded-status"),body=doc.getElementById("recorded-body"),meta=doc.getElementById("recorded-meta"),memory=doc.getElementById("recorded-memory"),link=doc.getElementById("recorded-run-link");
  if(!data||data.result_type!=="empirical_client_observation_catalogue"||!Array.isArray(data.runs))throw new Error("The recorded-results catalogue has an unsupported format.");
- if(!data.runs.length){status.textContent="No validated runs have been published yet. Complete a controlled benchmark workflow to populate this section.";body.innerHTML='<tr class="empty"><td colspan="4">No recorded benchmark sessions yet.</td></tr>';meta.textContent="NO RECORDED SESSIONS";memory.textContent="Not available";link.hidden=true;renderSessionComparison([],doc);return;}
+ if(!data.runs.length){status.textContent="No validated runs have been published yet. Complete a controlled benchmark workflow to populate this section.";body.innerHTML='<tr class="empty"><td colspan="4">No recorded benchmark sessions yet.</td></tr>';meta.textContent="NO RECORDED SESSIONS";memory.textContent="Not available";link.hidden=true;bindRawExport([],doc);renderSessionComparison([],doc);return;}
+ bindRawExport(data.runs,doc);
  renderSessionComparison(data.runs,doc);
  const run=data.runs[0],summary=run.workload_summary||{},labels={select:"SELECT",join:"JOIN",count:"COUNT",sum:"SUM",insert:"INSERT",update:"UPDATE"};
  const order=["select","join","count","sum","insert","update"];
@@ -163,6 +197,6 @@ async function load(url,doc,fetcher){
  try{const response=await fetcher(url,{cache:"no-store"});if(!response.ok)throw new Error("Catalogue request failed ("+response.status+").");const data=await response.json();return renderCatalogue(data,doc);}
  catch(error){status.textContent="Recorded results could not be loaded: "+(error.message||"network error")+". The original Actions artifacts remain available from the repository.";throw error;}
 }
-if(typeof module!=="undefined"&&module.exports)module.exports={renderCatalogue,renderSessionComparison,compatibleSessionCohort,buildSessionCsv,validSession,load};
+if(typeof module!=="undefined"&&module.exports)module.exports={renderCatalogue,renderSessionComparison,compatibleSessionCohort,buildSessionCsv,buildRawObservationCsv,validSession,load};
 if(typeof document!=="undefined"){const node=document.getElementById("recorded-results");if(node){const url=node.dataset.catalogue||"data/recorded-results.json";load(url,document,window.fetch.bind(window)).catch(()=>{});}}
 })(typeof window!=="undefined"?window:globalThis);
