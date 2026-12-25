@@ -787,3 +787,14 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - Re-ran the PR workflows on the corrected branch head. Results must be inspected before merge.
 
 - Tightened the preflight after reviewing the comparison contract: storage-observed sessions must now share the same schema, timing boundary, three-repetition policy and one-warm-up policy before their storage growth can be pooled.
+
+
+### 2026-12-25 — Scale preflight provenance hardening
+- Merged PR #5 after inspecting all three PR-head workflows: runner/API/live-client, API contract, and Chromium/static browser checks all completed with success on commit `d6406b92387e28ac7ecbb998c365aa414c993b94`.
+- Started a follow-up branch to close validation gaps found in the preflight code review. The previous validator checked volume arithmetic and broad host-disk scope but did not require the exact database mount path, mount type, source, measurement boundary, or writable-layer arithmetic.
+- The hardened validator now requires the expected MySQL/PostgreSQL data directory, a recognized mount type, the documented two-snapshot boundary, source evidence for `du -sb` and Docker `SizeRw`, non-negative integer start/end values, and internally consistent volume and writable-layer deltas.
+- It validates paired engine batches use the same root-filesystem total, requires a 40-character source revision, and excludes every occurrence of a duplicated workflow ID rather than allowing catalogue order to choose one.
+- Expanded tests cover invalid storage source, writable-layer arithmetic, engine data-directory mismatch, paired host-total mismatch, duplicate-ID poisoning, and invalid boolean minimum-session input.
+- Updated `SCALE_FEASIBILITY.md` with the stronger evidence contract and explicit separation of writable-layer growth from database-volume growth.
+- The actual catalogue still contains one complete storage-observed paired session (#16); the preflight must remain blocked. No 3M/5M run was started and no empirical records were altered.
+- Follow-up branch: `feature/harden-scale-evidence-validation`. CI for this follow-up head has not yet completed at the time of this note.
