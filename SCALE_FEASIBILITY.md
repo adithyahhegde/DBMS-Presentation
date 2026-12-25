@@ -79,6 +79,14 @@ The projections are below the screening headroom, but they are not measured foot
 - Linear extrapolation ignores possible nonlinear index, WAL/binlog, checkpoint, temporary-file and optimizer effects.
 - A successful preflight is a review signal, not a capacity guarantee or an empirical benchmark result.
 
+## Latest catalogue state — run #25 (25 December 2026)
+
+The latest successful main-branch 1M workflow is [run #25](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51758249876). Its raw artifact (ID `17838047228`) was downloaded and inspected. The catalogue now contains ten paired 1M timing sessions. Four independent sessions (#16, #17, #18 and #25) have complete database-specific storage observations and matching normalized runner profiles.
+
+Run #25 observed database data-volume growth of 412,832,932 B for PostgreSQL 17.12 and 176,581,834 B for MySQL 8.4.13. The worst observed per-1M growth remains 412,923,044 B for PostgreSQL and 176,581,834 B for MySQL. The generated 3M preflight reports four qualifying sessions, zero blockers and a linear additional-volume screen of 1,179,009,756 B. The 5M report is also evidence-screen eligible, but 5M remains unavailable for execution.
+
+The preflight JSON was inspected directly in the run #25 artifact. Eligibility remains only permission for a separately reviewed, guarded trial; it is not a capacity guarantee. The main-branch workflow still requires live free-space checks immediately before each engine's destructive preparation. Both decisions must be retained in the 3M artifact.
+
 ## Claim boundary
 
-This tool supports cautious planning only. It does not add 3M or 5M results, alter the empirical catalogue, rank engines, or change the 1M-only hosted workflow. The project remains a focused partial replication of the 2025 paper.
+This tool supports cautious planning only. It does not add 3M or 5M results or rank engines. The manual 3M path is separate from the 1M catalogue and must pass a fresh evidence preflight plus live disk checks before each engine. 5M remains unavailable for execution. The project remains a focused partial replication of the 2025 paper.
