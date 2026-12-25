@@ -735,7 +735,7 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 ### Verification boundary
 - Branch: `feature/database-volume-accounting`.
 - Latest branch head at PR creation: `aedac2c2f8e14c4c993d02dcc003fb081643e533`.
-- Corrected-head PR workflow run 51711373377 passed the Python suite (74 tests, 9 browser-only skips), runner CLI check, API import/OpenAPI check, and Node live-client job. Separate API run 51711373416 passed 11/11 tests. The Chromium workflow 51711373351 passed static dashboard validation and mocked live-client handling; Chromium installation was still running and the actual browser step had not started at the last inspection.
+- Corrected-head PR workflow run 51711373377 passed the Python suite (74 tests, 9 browser-only skips), runner CLI check, API import/OpenAPI check, and Node live-client job. Separate API run 51711373416 passed 11/11 tests. The Chromium workflow 51711373351 completed successfully: static dashboard validation passed and the real Chromium browser suite passed 9/9, including catalogue rendering, independent-session CSV export and the 375 px overflow check.
 - No database benchmark was triggered and no empirical catalogue values were changed. Existing historical sessions do not contain database-volume measurements and are not backfilled.
 - No 3M/5M capacity claim is made. Boundary growth from repeated 1M runs and an explicit safety margin are still required before a larger trial.
 - No Pages/API deployment was performed.
