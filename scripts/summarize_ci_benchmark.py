@@ -19,6 +19,32 @@ def read_json(path: Path) -> dict:
     return value
 
 
+def normalize_runner_profile(hosted_runner: object) -> dict:
+    """Normalize stable runner identity; exclude changing free-space samples."""
+    if not isinstance(hosted_runner, dict):
+        raise ValueError("Runner environment metadata is required")
+    strings = ("provider", "os", "architecture", "runner_image_os", "runner_image_version")
+    if any(not isinstance(hosted_runner.get(key), str) or not hosted_runner[key].strip() for key in strings):
+        raise ValueError("Runner environment identity is incomplete")
+    integers = ("logical_cpu_count", "host_memory_total_bytes", "workspace_filesystem_total_bytes")
+    if any(not isinstance(hosted_runner.get(key), int) or isinstance(hosted_runner.get(key), bool) or hosted_runner[key] <= 0 for key in integers):
+        raise ValueError("Runner environment resource metadata is invalid")
+    limits = hosted_runner.get("container_limits")
+    if not isinstance(limits, dict) or not isinstance(limits.get("cpu_limit_cores"), (int, float)) or limits["cpu_limit_cores"] <= 0 or not isinstance(limits.get("memory_limit_bytes"), int) or limits["memory_limit_bytes"] <= 0:
+        raise ValueError("Runner database-container limits are invalid")
+    return {
+        "provider": hosted_runner["provider"],
+        "os": hosted_runner["os"],
+        "architecture": hosted_runner["architecture"],
+        "logical_cpu_count": hosted_runner["logical_cpu_count"],
+        "host_memory_mib": round(hosted_runner["host_memory_total_bytes"] / (1024 * 1024)),
+        "runner_image_os": hosted_runner["runner_image_os"],
+        "runner_image_version": hosted_runner["runner_image_version"],
+        "workspace_filesystem_total_bytes": hosted_runner["workspace_filesystem_total_bytes"],
+        "container_limits": limits,
+    }
+
+
 def validate_engine(directory: Path, engine: str, scale: int) -> tuple[dict, list[dict], dict]:
     stem = f"{engine}-{scale // 1_000_000}m"
     metadata = read_json(directory / f"{stem}.metadata.json")
@@ -44,6 +70,7 @@ def validate_engine(directory: Path, engine: str, scale: int) -> tuple[dict, lis
         raise ValueError(f"{engine}: write-probe baseline does not match metadata")
     if not metadata.get("source_revision") or not metadata.get("workflow_run_id"):
         raise ValueError(f"{engine}: source revision and workflow run ID are required")
+    normalize_runner_profile(metadata.get("hosted_runner"))
 
     required = {"workload", "repetition", "duration_ms", "record_type", "result_type", "run_id", "engine", "scale_rows", "status", "timing_boundary"}
     if not rows or not required.issubset(rows[0]):
@@ -148,6 +175,10 @@ def summarize(directory: Path, scale: int) -> tuple[dict, list[dict]]:
         raise ValueError("Paired runs do not declare the six agreed workload statements")
     if mysql_meta.get("engine_order") != pg_meta.get("engine_order"):
         raise ValueError("Paired runs disagree on engine order")
+    mysql_runner_profile = normalize_runner_profile(mysql_meta.get("hosted_runner"))
+    pg_runner_profile = normalize_runner_profile(pg_meta.get("hosted_runner"))
+    if mysql_runner_profile != pg_runner_profile:
+        raise ValueError("Paired runs disagree on stable runner environment profile")
     if mysql_meta.get("run_id") == pg_meta.get("run_id"):
         raise ValueError("Each engine must have a distinct run ID")
 
@@ -182,6 +213,7 @@ def summarize(directory: Path, scale: int) -> tuple[dict, list[dict]]:
         "workflow_run_id": mysql_meta["workflow_run_id"],
         "workflow_run_number": mysql_meta["workflow_run_number"],
         "source_revision": mysql_meta["source_revision"],
+        "runner_profile": mysql_runner_profile,
         "scale_rows": scale,
         "engines": {engine: {"version": runs[engine][0]["engine_version"], "driver_version": runs[engine][0]["driver_version"], "run_id": runs[engine][0]["run_id"], "engine_order": runs[engine][0]["engine_order"], "batch_memory": runs[engine][2], "host_disk_observation": runs[engine][0]["host_disk_observation"], "database_storage_observation": runs[engine][0]["database_storage_observation"]} for engine in EXPECTED_ENGINES},
         "method": {"repetitions": EXPECTED_REPETITIONS, "warmups": 1, "timing_boundary": mysql_meta["timing_boundary"], "cache_policy": mysql_meta["cache_policy"], "schema": "simplified customer/sales_order/write_probe", "memory_scope": "Peak database-container memory across the entire engine batch; not attributable to individual workloads."},
