@@ -7,12 +7,19 @@ from scripts.inspect_runner_filesystems import capture_command, collect, filesys
 
 class RunnerFilesystemDiagnosticTests(unittest.TestCase):
     @patch("scripts.inspect_runner_filesystems.subprocess.run")
-    def test_capture_command_preserves_unavailable_state(self, run):
+    def test_capture_command_preserves_nonzero_exit(self, run):
         run.return_value = type("Result", (), {"returncode": 127, "stdout": "", "stderr": "missing"})()
         result = capture_command(["lsblk"])
         self.assertFalse(result["available"])
         self.assertEqual(result["returncode"], 127)
         self.assertEqual(result["argv"], ["lsblk"])
+
+    @patch("scripts.inspect_runner_filesystems.subprocess.run", side_effect=FileNotFoundError("findmnt missing"))
+    def test_capture_command_records_missing_utility_without_aborting(self, run):
+        result = capture_command(["findmnt"])
+        self.assertFalse(result["available"])
+        self.assertIsNone(result["returncode"])
+        self.assertIn("missing", result["error"])
 
     @patch("scripts.inspect_runner_filesystems.shutil.disk_usage")
     @patch("scripts.inspect_runner_filesystems.subprocess.run")
