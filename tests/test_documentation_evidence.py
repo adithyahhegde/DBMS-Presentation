@@ -38,6 +38,23 @@ class DocumentationEvidenceTests(unittest.TestCase):
             self.assertNotIn("As of run #25, four independent sessions", content)
             self.assertNotIn("As of main-branch run #25", content)
 
+    def test_scale_report_uses_current_catalogue_and_projection(self):
+        report = (ROOT / "SCALE_FEASIBILITY.md").read_text()
+        self.assertIn(self.snapshot, report)
+        self.assertIn("1,179,009,756 B", report)
+        self.assertIn("2,358,019,512 B", report)
+        self.assertIn("15,982–15,983 MiB", report)
+        self.assertNotIn("The published catalogue contains eight paired 1M timing sessions", report)
+        self.assertNotIn("latest catalogue state — run #26", report.lower())
+        self.assertNotIn("latest inspected main-branch evidence — run #27", report.lower())
+
+    def test_spec_counts_six_statements_in_four_categories(self):
+        spec = (ROOT / "BENCHMARK_SPEC.md").read_text()
+        self.assertIn("Four categories, represented by six separately timed statements:", spec)
+        self.assertIn("four dashboard categories expand to six separately timed statements", spec.lower())
+        self.assertNotIn("five concrete tests", spec)
+        self.assertNotIn("eventual implementation must keep equivalent logical work", spec)
+
     def test_original_article_methodology_is_not_asserted_without_full_text(self):
         spec = (ROOT / "BENCHMARK_SPEC.md").read_text()
         self.assertIn("publisher's full text was not accessible", spec)
