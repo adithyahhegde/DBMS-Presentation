@@ -1034,3 +1034,12 @@ A fresh review of the current official GitHub-hosted runner documentation found 
 The scale assessor now uses the lowest observed root-filesystem free-space value from qualifying historical sessions as its screening basis and applies a fixed 4,200,000,000-byte operational reserve. The reserve is an explicit policy value, not 30% of a promised free-space guarantee. The live guard remains mandatory immediately before each destructive engine preparation. The run #28 preflight was produced under the superseded assumption and must not be used to authorize a 3M trial; regenerate it using the corrected assessor. No 3M run was started by this change. 5M remains disabled.
 
 Official source checked 2026-12-26: https://docs.github.com/en/actions/how-tos/write-workflows/choose-where-workflows-run/choose-the-runner-for-a-job
+
+
+## 2026-12-26 — Publisher full text verified
+
+The ScienceDirect page for DOI 10.1016/j.procs.2025.08.268 exposed the article text during this review. The previous project note that the publisher full text was unavailable is superseded. `PAPER_SOURCE_NOTES.md` and `BENCHMARK_SPEC.md` now record the article's four engine versions, host/VM specifications, eight-table 3NF grocery dataset, table row counts, 1M–5M scale points, eight operations, three repetitions, Python-process restart description and stated client response-time boundary.
+
+The article does not precisely specify the memory API, units or per-query attribution. A Python process restart is not proof that database and OS caches were flushed. The lab remains a focused partial replication: two engines, simplified schema, one JOIN, different SUM/write workload, one warm-up, whole-batch Docker memory and only 1M automatically enabled. Article results are not imported into the lab catalogue.
+
+Source reviewed 2026-12-26: https://www.sciencedirect.com/science/article/pii/S1877050925026134
