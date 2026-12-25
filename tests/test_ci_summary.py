@@ -150,3 +150,11 @@ class PairedSummaryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_rejects_runner_image_mismatch_between_engine_batches(self):
+        path = self.directory / "postgresql-1m.metadata.json"
+        data = json.loads(path.read_text())
+        data["hosted_runner"]["runner_image_version"] = "different-image"
+        path.write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError, "runner environment profile"):
+            summarize(self.directory, 1_000_000)
