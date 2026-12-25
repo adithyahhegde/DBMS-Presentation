@@ -59,7 +59,7 @@ def collect(workspace: str | None = None) -> dict:
         "interpretation": (
             "Diagnostic inventory only. Root/workspace capacity and block-device inventory are not a claim "
             "about guaranteed free benchmark storage. This record is not query time, database memory, "
-            "or database-volume size."
+            "or database-volume size. This diagnostic is not a performance metric."
         ),
     }
 
