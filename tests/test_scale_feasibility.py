@@ -23,6 +23,9 @@ def make_run(run_id, growth_pg=400_000_000, growth_mysql=180_000_000, total=14_0
             },
             "host_disk_observation": {
                 "metric": "host_root_filesystem_free_bytes",
+                "scope": "runner root filesystem; shared host capacity",
+                "sample_count": 10,
+                "sample_interval_seconds": 1.0,
                 "total_bytes_at_start": total,
                 "free_bytes_at_start": free,
                 "minimum_free_bytes_observed": free - 100_000_000,
