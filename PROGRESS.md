@@ -750,3 +750,32 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 ### CI failure inspected and corrected
 - First PR validation run: Python test job failed during import of `tests/test_ci_summary.py`; the log identified an unmatched closing brace in the new metadata fixture. The seven new runner-level storage tests had already passed before test discovery reached that syntax error.
 - Corrected the fixture's closing braces in commit `27ce3b9964a75a25aab6ff02d23bc884c3be55d4`. The API workflow passed 11/11, and the live-client Node workflow passed. The Python and Chromium jobs from the first attempt were not successful evidence for the final branch head; rerun CI on the corrected head before merge.
+
+
+## 2026-12-25 — Larger-scale storage feasibility preflight
+
+### Repository evidence inspected
+- Latest main commit before this batch: `cfe255f08e872a19b08c4dcb298c63a46a82b97a`, an automatic catalogue publication following benchmark workflow #16.
+- Workflow #16 completed successfully: [Actions run 51711508757](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51711508757). Its single job completed container initialization, both real engine batches, paired validation, artifact upload and catalogue publication.
+- The catalogue contains seven independent 1M timing sessions. Workflow #16 is the only session currently carrying database data-volume boundary observations for both engines.
+- Run #16 recorded PostgreSQL data-volume growth of 412,753,920 bytes and MySQL growth of 176,581,834 bytes. These are start/end `du -sb` differences, not peak storage.
+- The same run reported root-filesystem total 154,993,672,192 bytes, while current GitHub public Linux runner documentation lists 14 GB SSD. The capacity basis is unresolved; root free-space readings cannot be used to authorize a larger trial until reconciled.
+
+### Completed in this batch
+- Added `scripts/assess_scale_feasibility.py`, a read-only preflight for 3M/5M using the empirical catalogue.
+- It requires at least three independent complete storage-observed 1M sessions, validates both engines' data-volume and host-disk metadata, checks engine-version consistency, and flags the runner-capacity discrepancy.
+- It calculates a worst-observed-growth linear screening projection with a 30% documented-capacity reserve. The estimate is explicitly not a measured footprint or capacity guarantee.
+- The tool can return only `blocked` or `eligible_for_manual_trial_review`; it never launches an experiment or changes the hosted workflow scale.
+- Added seven unit tests for current insufficiency, manual-review eligibility with consistent fixtures, capacity mismatch, incomplete observations, duplicate sessions, 3M/5M projection ordering and invalid options.
+- Added `SCALE_FEASIBILITY.md` and updated runner/README documentation. Corrected the runner guide's stale statement that successful workflow summaries do not publish to the dashboard.
+
+### Verification boundary
+- New script and tests are committed to branch `feature/scale-feasibility-preflight`; CI has not yet run on this branch.
+- No 3M/5M benchmark was started. The workflow remains 1M-only.
+- No dashboard UI changes were needed; the preflight is a research/operations tool and does not add controls or simulated measurements.
+- No Pages or API deployment was performed.
+
+### Current research checks
+- GitHub's current official runner reference lists standard public Linux runners as 4 vCPU, 16 GB RAM and 14 GB SSD, and says standard runner usage is free and unlimited for public repositories.
+- Current DBMSBenchmarker documentation describes timing execution and result transfer, repeated query runs and cross-DBMS comparisons; this supports retaining the existing client-fetch timing boundary and independent-session separation.
+- Re-read wpgaurav/design-slop `SKILL.md`, symptom catalogue and before/after examples; agshinrajabov/no-slop-design `SKILL.md`; and samber/cc-skills frontend-design-deslop `SKILL.md`. The existing `DESIGN.md` and static dashboard already meet the current product needs; no visual redesign was warranted.
