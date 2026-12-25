@@ -205,10 +205,13 @@ def assess_catalogue(
     }
     if len(method_signatures) > 1:
         blockers.append("Storage-observed sessions use different schema, timing-boundary or repetition/warm-up methods.")
-    runner_profile_signatures = {
-        json.dumps(item["runner_profile"], sort_keys=True, separators=(",", ":"))
-        for item in candidates
-    }
+    runner_profile_signatures = set()
+    for item in candidates:
+        normalized_profile = dict(item["runner_profile"])
+        normalized_limits = dict(normalized_profile["container_limits"])
+        normalized_limits["cpu_limit_cores"] = float(normalized_limits["cpu_limit_cores"])
+        normalized_profile["container_limits"] = normalized_limits
+        runner_profile_signatures.add(json.dumps(normalized_profile, sort_keys=True, separators=(",", ":")))
     if len(runner_profile_signatures) > 1:
         blockers.append("Storage-observed sessions use different runner image, OS, architecture, host resources, workspace capacity or database-container limits.")
 
