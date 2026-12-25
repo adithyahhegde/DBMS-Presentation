@@ -12,6 +12,8 @@ BASE_SCALE = 1_000_000
 ENGINES = ("mysql", "postgresql")
 STORAGE_METHOD = "two boundary snapshots only; not a peak or time-series measurement"
 STORAGE_BOUNDARY = "immediately before data preparation and immediately after all benchmark workloads"
+# Preserve raw host-memory readings while tolerating small VM metadata fluctuations.
+HOST_MEMORY_PROFILE_TOLERANCE_MIB = 16
 EXPECTED_DIRECTORIES = {
     "mysql": "/var/lib/mysql",
     "postgresql": "/var/lib/postgresql/data",
@@ -206,14 +208,22 @@ def assess_catalogue(
     if len(method_signatures) > 1:
         blockers.append("Storage-observed sessions use different schema, timing-boundary or repetition/warm-up methods.")
     runner_profile_signatures = set()
+    host_memory_values = []
     for item in candidates:
         normalized_profile = dict(item["runner_profile"])
+        normalized_profile.pop("host_memory_mib", None)
         normalized_limits = dict(normalized_profile["container_limits"])
         normalized_limits["cpu_limit_cores"] = float(normalized_limits["cpu_limit_cores"])
         normalized_profile["container_limits"] = normalized_limits
         runner_profile_signatures.add(json.dumps(normalized_profile, sort_keys=True, separators=(",", ":")))
+        host_memory_values.append(item["runner_profile"]["host_memory_mib"])
+    host_memory_range = [min(host_memory_values), max(host_memory_values)] if host_memory_values else None
     if len(runner_profile_signatures) > 1:
-        blockers.append("Storage-observed sessions use different runner image, OS, architecture, host resources, workspace capacity or database-container limits.")
+        blockers.append("Storage-observed sessions use different runner image, OS, architecture, logical CPUs, workspace capacity or database-container limits.")
+    if host_memory_values and max(host_memory_values) - min(host_memory_values) > HOST_MEMORY_PROFILE_TOLERANCE_MIB:
+        blockers.append(
+            f"Storage-observed sessions report host memory values differing by more than the {HOST_MEMORY_PROFILE_TOLERANCE_MIB} MiB profile tolerance."
+        )
 
     versions = {}
     growth = {}
@@ -263,7 +273,9 @@ def assess_catalogue(
         "engine_versions": versions,
         "method_signatures": [list(signature) for signature in sorted(method_signatures)],
         "comparable_runner_profile_count": len(runner_profile_signatures),
-        "runner_profile": candidates[0]["runner_profile"] if candidates and len(runner_profile_signatures) == 1 else None,
+        "host_memory_mib_range": host_memory_range,
+        "host_memory_profile_tolerance_mib": HOST_MEMORY_PROFILE_TOLERANCE_MIB,
+        "runner_profile": candidates[0]["runner_profile"] if candidates and len(runner_profile_signatures) == 1 and (not host_memory_values or max(host_memory_values) - min(host_memory_values) <= HOST_MEMORY_PROFILE_TOLERANCE_MIB) else None,
         "worst_observed_1m_volume_growth_bytes": growth,
         "worst_observed_1m_writable_layer_growth_bytes": writable_growth,
         "screening_projection": {
