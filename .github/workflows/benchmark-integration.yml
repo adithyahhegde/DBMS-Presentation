@@ -33,6 +33,7 @@ permissions:
 concurrency:
   group: db-performance-lab-recorded-results
   cancel-in-progress: false
+  queue: max
 jobs:
   paired-engine-run:
     runs-on: ubuntu-latest
