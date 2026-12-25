@@ -745,3 +745,8 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - The 2025 reference paper describes a four-engine, 1M–5M comparison; this implementation remains a two-engine, simplified-schema partial replication.
 - DBMSBenchmarker separates connection, execution and result-transfer timers and supports repeated runs and aggregation. Our existing client-fetch boundary remains explicitly documented.
 - Re-read wpgaurav/design-slop `SKILL.md`, symptom catalogue and before/after examples; agshinrajabov/no-slop-design `SKILL.md`; and samber/cc-skills frontend-design-deslop `SKILL.md`. The existing `DESIGN.md` already answers audience, hierarchy and product-state needs; no cosmetic UI change was warranted for this instrumentation milestone.
+
+
+### CI failure inspected and corrected
+- First PR validation run: Python test job failed during import of `tests/test_ci_summary.py`; the log identified an unmatched closing brace in the new metadata fixture. The seven new runner-level storage tests had already passed before test discovery reached that syntax error.
+- Corrected the fixture's closing braces in commit `27ce3b9964a75a25aab6ff02d23bc884c3be55d4`. The API workflow passed 11/11, and the live-client Node workflow passed. The Python and Chromium jobs from the first attempt were not successful evidence for the final branch head; rerun CI on the corrected head before merge.
