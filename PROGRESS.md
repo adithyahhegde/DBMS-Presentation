@@ -906,3 +906,11 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - On branch head e67613b87ed7aa9e71d78dea9dc0b2e71731a25d, the API workflow completed successfully (11/11 tests), the runner/API/live-client workflow completed successfully (108 Python tests, 9 browser-only skips; Node live-client job passed), and the static/browser workflow completed successfully (Chromium browser job passed).
 - The subsequent changes restrict 3M dispatch to main, persist the two live guard reports in the artifact, and rename the catalogue eligibility test. Those later commits have not yet received a fresh workflow result at the time of this update.
 - The workflow change itself has not been exercised by a real 3M run. No 3M execution or deployment is claimed.
+
+
+## 2026-12-25 — PR #10 merged: guarded manual 3M path
+- Merged PR #10 as commit 7e25e8ac217929d74dfc280e544cd01d6ef232a1 after all three PR-head workflows passed on final branch head 12f5b776af625cc1d175b4123d8f960407a6543c.
+- Final PR-head evidence: 108 Python tests passed (9 browser-only tests skipped in that job), Node live-client tests 21/21 passed, API tests 11/11 passed, and Chromium browser tests 9/9 passed.
+- The merged workflow keeps automatic runs at 1M and exposes a main-only manual 3M dispatch requiring explicit confirmation, fresh preflight eligibility, and two live disk guards. Both guard reports are retained in the raw artifact. The 3M paired summary is not published to the 1M catalogue; 5M remains disabled.
+- Main push triggered automatic 1M workflow #25 (run 51758249876) to exercise the merged workflow's default path. It was queued at this update; no result is claimed yet.
+- No 3M benchmark was dispatched and no deployment was performed.
