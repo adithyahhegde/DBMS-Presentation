@@ -43,7 +43,12 @@ def assess_catalogue(
             continue
         run_id = str(run.get("workflow_run_id", "")).strip()
         engines = run.get("engines")
-        if not run_id or run_id in seen or not isinstance(engines, dict):
+        method = run.get("method")
+        if not run_id or run_id in seen or not isinstance(engines, dict) or not isinstance(method, dict):
+            continue
+        if method.get("repetitions") != 3 or method.get("warmups") != 1:
+            continue
+        if not all(isinstance(method.get(key), str) and method[key].strip() for key in ("schema", "timing_boundary")):
             continue
         observations = {}
         complete = True
@@ -98,13 +103,25 @@ def assess_catalogue(
             }
         if complete:
             seen.add(run_id)
-            candidates.append({"workflow_run_id": run_id, "engines": observations})
+            candidates.append({
+                "workflow_run_id": run_id,
+                "method": {key: method[key] for key in ("schema", "timing_boundary", "repetitions", "warmups")},
+                "engines": observations,
+            })
 
     blockers = []
     if len(candidates) < minimum_sessions:
         blockers.append(
             f"Only {len(candidates)} independent 1M sessions have complete database-volume and host-disk observations; {minimum_sessions} are required."
         )
+
+    method_signatures = {
+        (item["method"]["schema"], item["method"]["timing_boundary"],
+         item["method"]["repetitions"], item["method"]["warmups"])
+        for item in candidates
+    }
+    if len(method_signatures) > 1:
+        blockers.append("Storage-observed sessions use different schema, timing-boundary or repetition/warm-up methods.")
 
     versions = {}
     growth = {}
@@ -149,6 +166,7 @@ def assess_catalogue(
         "required_independent_storage_sessions": minimum_sessions,
         "workflow_run_ids": [item["workflow_run_id"] for item in candidates],
         "engine_versions": versions,
+        "method_signatures": [list(signature) for signature in sorted(method_signatures)],
         "worst_observed_1m_volume_growth_bytes": growth,
         "screening_projection": {
             "method": "worst observed 1M data-volume growth per engine multiplied by the additional scale factor; screening only, not a measured larger-scale result",
