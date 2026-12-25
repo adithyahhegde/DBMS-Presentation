@@ -59,13 +59,20 @@ class DocumentationEvidenceTests(unittest.TestCase):
         self.assertNotIn("five concrete tests", spec)
         self.assertNotIn("eventual implementation must keep equivalent logical work", spec)
 
-    def test_original_article_methodology_is_not_asserted_without_full_text(self):
+    def test_original_article_methodology_is_grounded_in_accessible_full_text(self):
         spec = (ROOT / "BENCHMARK_SPEC.md").read_text()
-        self.assertIn("publisher's full text was not accessible", spec)
-        self.assertIn("Original article verification status", spec)
-        self.assertNotIn("The ScienceDirect article page was re-opened for this iteration.", spec)
-        self.assertNotIn("three cold-start runs, no warm-up", spec)
-        self.assertNotIn("grocery-store schema normalized to 3NF", spec)
+        notes = (ROOT / "PAPER_SOURCE_NOTES.md").read_text()
+        readme = (ROOT / "README.md").read_text()
+        self.assertIn("reviewed on 26 December 2026", spec)
+        self.assertIn("MySQL 8.0.37", notes)
+        self.assertIn("PostgreSQL 13.0", notes)
+        self.assertIn("SQL Server 2019 Update 30", notes)
+        self.assertIn("Oracle Database 19c", notes)
+        self.assertIn("13,550,551", notes)
+        self.assertIn("Python process restart alone does not establish", notes)
+        self.assertIn("exact memory API, units and attribution method are not specified", notes)
+        self.assertIn("ScienceDirect full text was reviewed on 26 December 2026", readme)
+        self.assertNotIn("publisher's full text was not accessible", spec)
 
     def test_runner_ssd_capacity_is_not_misrepresented_as_free_space(self):
         for filename in ("README.md", "BENCHMARK_RUNNER.md", "SCALE_FEASIBILITY.md"):
