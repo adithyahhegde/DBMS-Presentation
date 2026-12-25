@@ -41,17 +41,17 @@ class RunnerFilesystemDiagnosticTests(unittest.TestCase):
     @patch("scripts.inspect_runner_filesystems.subprocess.run")
     def test_collect_marks_output_as_diagnostic_not_measurement(self, run, disk_usage):
         disk_usage.return_value = type("Usage", (), {"total": 1000, "used": 400, "free": 600})()
-        run.side_effect = [
-            type("Result", (), {"returncode": 0, "stdout": json.dumps({"filesystems": [
-                {"source": "/dev/root", "fstype": "ext4", "target": "/", "options": "rw"}
-            ]})})(),
-            type("Result", (), {"returncode": 0, "stdout": "df output"})(),
-            type("Result", (), {"returncode": 0, "stdout": json.dumps({"filesystems": [
-                {"source": "/dev/root", "fstype": "ext4", "target": "/", "options": "rw"}
-            ]})})(),
-            type("Result", (), {"returncode": 0, "stdout": "df output"})(),
-            type("Result", (), {"returncode": 0, "stdout": '{"blockdevices": []}'})(),
-        ]
+        def fake_run(argv, **kwargs):
+            if argv[0] == "findmnt":
+                stdout = json.dumps({"filesystems": [
+                    {"source": "/dev/root", "fstype": "ext4", "target": "/", "options": "rw"}
+                ]})
+            elif argv[0] == "df":
+                stdout = "df output"
+            else:
+                stdout = '{"blockdevices": []}'
+            return type("Result", (), {"returncode": 0, "stdout": stdout})()
+        run.side_effect = fake_run
         result = collect("/workspace")
         self.assertEqual(result["record_type"], "runner_filesystem_diagnostics")
         self.assertEqual(result["result_type"], "infrastructure_diagnostic_not_performance_measurement")
