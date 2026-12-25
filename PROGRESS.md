@@ -950,3 +950,23 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - Post-merge main workflows were triggered: API run 51772138306, browser run 51772138367, runner/API/live-client run 51772138359, and benchmark run 51772138369. These were queued/in progress at inspection; no post-merge pass is claimed here.
 - Reconciled stale statements in BENCHMARK_SPEC.md and BENCHMARK_RUNNER.md: current catalogue count is ten 1M sessions; four have database-specific storage observations; hosted Actions batch memory is measured but is not per-query memory; automatic runs stay at 1M, guarded manual 3M is available but not yet empirically executed, and 5M remains disabled.
 - No 3M run was dispatched. No public deployment was performed.
+
+
+## 2026-12-25 — Runner-profile comparison tolerance and run #26 review
+
+### Evidence inspected
+- Re-inspected the current main commit, benchmark workflow, open PRs and the actual run #26 artifact (ID 17843985029).
+- Run #26 completed both real 1M engines, paired validation, catalogue publication, 3M/5M preflight generation and raw artifact upload.
+- The run #26 preflight blocked because five storage-observed sessions produced two exact runner-profile signatures: host_memory_mib was 15,982 in run #26 and 15,983 in the other four. Every other profile field matched.
+- The run #26 artifact records MySQL peak batch memory of 601,463,193 bytes and PostgreSQL peak batch memory of 152,253,235 bytes. These are whole-engine-batch container peaks, not per-query memory.
+
+### Implemented on fix/normalize-runner-memory-profile
+- Preserve raw host-memory readings but allow a maximum 16 MiB range for runner-profile comparison. This addresses the observed 1 MiB metadata fluctuation without ignoring OS, architecture, runner image, CPU, filesystem or container-limit differences.
+- Added regression tests for a 1 MiB reporting delta (accepted) and a difference above 16 MiB (blocked).
+- Updated README and SCALE_FEASIBILITY.md with the eleventh timing session, fifth storage-observed session and exact reason run #26 was blocked.
+- Kept the explicit 3M confirmation and both live disk guards unchanged. No 3M run was dispatched.
+
+### Verification boundary
+- Source and test updates are committed on a feature branch; CI has not yet run for this branch.
+- The updated preflight has not yet been executed against the live main catalogue. Its decision must be verified before a 3M dispatch is considered.
+- No public deployment was performed.
