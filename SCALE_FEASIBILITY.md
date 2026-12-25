@@ -41,35 +41,28 @@ A result of `eligible_for_manual_trial_review` means only that the basic evidenc
 
 ## Current evidence (25 December 2026)
 
-The published catalogue contains eight paired 1M timing sessions. Workflows [#16](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51711508757) and [#17](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51742578847) are the first two with complete database-specific storage observations for both engines. Both used PostgreSQL 17.12 and MySQL 8.4.13, three measured repetitions and one untimed warm-up.
+The published catalogue now contains nine paired 1M timing sessions. Workflows [#16](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51711508757), [#17](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51742578847) and [#18](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51744031925) have complete database-specific storage observations for both engines. The raw #18 artifact was downloaded and inspected; its paired summary and both scale preflight reports were also inspected.
 
-| Run | Engine | Data-volume start | Data-volume end | Observed growth |
-|---|---|---:|---:|---:|
-| #16 | PostgreSQL | 47,999,517 B | 460,753,437 B | 412,753,920 B |
-| #16 | MySQL | 218,306,782 B | 394,888,616 B | 176,581,834 B |
-| #17 | PostgreSQL | 48,242,369 B | 460,885,645 B | 412,643,276 B |
-| #17 | MySQL | 218,306,919 B | 378,111,537 B | 159,804,618 B |
+| Run | Engine | Data-volume start | Data-volume end | Observed growth | Batch memory peak |
+|---|---|---:|---:|---:|---:|
+| #16 | PostgreSQL | 47,999,517 B | 460,753,437 B | 412,753,920 B | 155,? |
+| #16 | MySQL | 218,306,782 B | 394,888,616 B | 176,581,834 B | 573,? |
+| #17 | PostgreSQL | 48,242,369 B | 460,885,645 B | 412,643,276 B | 152,882,380 B |
+| #17 | MySQL | 218,306,919 B | 378,111,537 B | 159,804,618 B | 600,834,048 B |
+| #18 | PostgreSQL | 47,999,517 B | 460,922,561 B | 412,923,044 B | 152,882,380 B |
+| #18 | MySQL | 218,306,796 B | 378,111,414 B | 159,804,618 B | 598,107,750 B |
 
-These are database data-volume boundary observations from the exact Docker data mounts. They are not peak disk measurements. Writable-layer growth was zero in both engines for both runs and remains reported separately.
+Run #16's earlier memory values are preserved in its original artifact; the abbreviated values above are not used for any calculation. Batch memory is a whole-engine-batch peak, not per-query memory. Data-volume values are two-boundary observations, not peak disk use.
 
-### Runner environment comparability
+### Runner profile and #18 validation
 
-The raw artifacts for both #16 and #17 were inspected. Their stable runner profiles match: Linux 7.0.0-1024-azure x86_64, four logical CPUs, Ubuntu 26 image 20261214.36.1, 15,983 MiB host RAM (normalized to the nearest MiB), 154,993,672,192-byte workspace filesystem and identical per-container limits of 2 vCPU / 8 GiB. The 8 KiB difference in raw host-memory byte observations between runs is below the 1 MiB profile resolution; no other profile field differs. The two catalogue records were backfilled from the corresponding raw metadata files, not inferred from the dashboard.
+Run #18's profile matches #16 and #17: GitHub-hosted Ubuntu 26 image 20261214.36.1, Linux 7.0.0-1024-azure x86_64, four logical CPUs, 15,983 MiB normalized host memory, 154,993,672,192-byte root/workspace filesystem and 2 vCPU / 8 GiB per database container. Exact engine versions remain MySQL 8.4.13 and PostgreSQL 17.12. The raw #18 artifact reports 89,463,975,936 B as the minimum shared root-filesystem free space across the two engine batches. This is host-wide headroom, not database-attributed storage.
 
-Run #17's new runner diagnostic artifact further identifies the root and workspace as the same ext4 mount, source /dev/sda1, with a 154,993,672,192-byte filesystem. lsblk reports a 161,061,273,600-byte virtual disk named /dev/sda (model "Virtual Disk"). At diagnostic capture, root free space was 90,035,752,960 bytes. The diagnostic was captured before data preparation and is infrastructure context, not database-attributed storage or a performance metric.
+### Current preflight result
 
-GitHub's standard public runner reference lists 14 GB SSD, and a runner-images maintainer states that at least 14 GB free is guaranteed; actual VM disk allocation/free space may be larger and can vary. The observed ~155 GB filesystem total is therefore not compared directly with the 14 GB free-space guarantee. The preflight caps the observed minimum free space at 14 GB and retains a 30% reserve, leaving a conservative screening headroom of 9.8 GB.
+Three independent storage-observed sessions now qualify. The automatically generated #18 preflight reports `eligible_for_manual_trial_review` for both 3M and 5M. It uses the worst observed 1M growth per engine (412,923,044 B PostgreSQL; 176,581,834 B MySQL), producing linear additional-volume screens of 1,179,009,756 B for 3M and 2,358,019,512 B for 5M. The conservative free-space basis remains capped at 14,000,000,000 B with a 4,200,000,000 B reserve. These projections are assumptions, not measured larger-scale footprints or capacity guarantees.
 
-### Screening projection from the two storage-observed sessions
-
-The largest observed per-engine 1M data-volume growth is 412,753,920 B for PostgreSQL and 176,581,834 B for MySQL. Their combined worst observed growth is 589,335,754 B per 1M rows.
-
-| Target | Linear projected additional combined volume | Conservative usable headroom |
-|---|---:|---:|
-| 3M | 1,178,671,508 B | 9,800,000,000 B |
-| 5M | 2,357,343,016 B | 9,800,000,000 B |
-
-The projections are below the screening headroom, but they are not measured footprints and ignore nonlinear index, WAL/binlog, checkpoint, temporary-file and query-plan effects. The evidence gate still requires three independent storage-observed sessions with matching runner profiles. Only two currently qualify, so both targets remain blocked pending a third comparable 1M run.
+Only 3M is exposed as a manually dispatched trial in the guarded workflow. It requires an explicit confirmation input, a fresh preflight on main, and a point-in-time live root-filesystem free-space guard requiring the projection plus the 4.2 GB reserve. A passing guard does not guarantee completion. 5M remains unavailable for execution and requires a separate review after 3M evidence exists.
 
 ## Measurement limitations
 
