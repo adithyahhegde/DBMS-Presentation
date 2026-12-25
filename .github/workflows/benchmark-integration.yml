@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/benchmark-integration.yml"
+      - "scripts/inspect_runner_filesystems.py"
       - "benchmark/runner.py"
       - "scripts/run_ci_benchmark.py"
       - "tests/test_ci_benchmark.py"
