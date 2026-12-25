@@ -828,3 +828,33 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - Updated the scale preflight to cap observed minimum free space at the 14 GB guarantee, then apply the 30% reserve. It no longer blocks solely because total root filesystem size exceeds 14 GB.
 - Updated the regression test: three complete synthetic sessions with a 155 GB root filesystem and at least 14 GB observed free space can pass the headroom screen. This is test logic, not empirical evidence. The actual catalogue still has only one storage-observed run, so it remains blocked by the three-session requirement.
 - Updated SCALE_FEASIBILITY.md and README to distinguish filesystem total from guaranteed free space.
+
+
+## 2026-12-25 — Run #17, runner-profile comparability and automated scale reports
+
+### Real benchmark evidence
+- Merged PR #7 and verified its main-branch benchmark run: [workflow #17](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51742578847).
+- Both real database containers completed 1M-row preparation and all six SQL operations; paired validation, raw artifact upload and catalogue publication succeeded. The artifact contains raw per-repetition CSVs, engine metadata/resource JSON, paired summary and runner-filesystem-diagnostics.json.
+- Run #17 used MySQL 8.4.13 and PostgreSQL 17.12, one untimed warm-up and three measured repetitions. Read timings include complete client fetch; COUNT/SUM include scalar result fetch; INSERT/UPDATE include commit. Batch memory includes preparation, warm-up and all workloads; it is not per-query memory.
+- The run's observed data-volume growth was 159,804,618 B for MySQL and 412,643,276 B for PostgreSQL. Writable-layer growth was zero for both.
+- Peak whole-batch Docker memory was 600,834,048 B for MySQL and 152,882,380 B for PostgreSQL.
+- Run #17 root-filesystem minimum free space was 89,875,812,352 B during MySQL and 89,476,345,856 B during PostgreSQL; root total was 154,993,672,192 B.
+
+### Runner filesystem diagnostic
+- The diagnostic step completed and the raw artifact was downloaded and inspected.
+- Root and workspace resolve to the same ext4 mount: /dev/sda1, 154,993,672,192 B total. lsblk identifies a 161,061,273,600 B virtual disk (/dev/sda, model "Virtual Disk"). At diagnostic capture, free space was 90,035,752,960 B.
+- Runner image: ubuntu26 / 20261214.36.1; kernel/platform: Linux 7.0.0-1024-azure x86_64; four logical CPUs. Raw metadata reports 15,983 MiB host memory after normalization and 2 vCPU / 8 GiB limits per database container.
+- The 14 GB documented figure is a guaranteed-free-space floor, not the total root filesystem size. The observed 150 GB virtual disk and ~90 GB free are not contradictory; the preflight conservatively caps usable free space at 14 GB and retains 30%.
+
+### Runner-profile comparability and scale screening
+- Inspected both raw artifacts (#16 and #17). Their stable runner profiles match: same OS/kernel, architecture, CPU count, image OS/version, host RAM rounded to MiB, workspace filesystem capacity and database-container limits. The raw host-memory values differ by only 8 KiB and normalize to the same 15,983 MiB profile.
+- Backfilled the normalized profile for #16 and #17 from both engine metadata files in their raw artifacts. No mount identity was backfilled for #16; only fields present in its raw metadata were added.
+- Updated the paired summarizer and publisher to persist normalized runner profiles for future sessions. The scale preflight now excludes sessions missing a profile and blocks pooling sessions with different profiles.
+- Across #16 and #17, worst observed per-1M growth is 412,753,920 B PostgreSQL and 176,581,834 B MySQL. Linear screening projections are 1,178,671,508 B additional for 3M and 2,357,343,016 B for 5M. Conservative headroom after the 30% reserve is 9,800,000,000 B. These are projections, not measurements; only two independent storage sessions exist, so both targets remain blocked.
+- PR #8 adds post-publication generation of both preflight JSON reports and includes them in the raw artifact. The report step will first run on the next successful main-branch benchmark after PR #8 merges.
+
+### Verification and deployment
+- PR #7 checks passed: 94 Python tests (85 passed; 9 browser-only tests skipped in that job), Node live-client tests 21/21, API tests 11/11, Chromium browser tests 9/9.
+- Main-branch run #17 completed the controlled benchmark, validation, upload and catalogue publication successfully.
+- GitHub Pages dispatch was skipped because the Pages API was not enabled or readable; no deployment is claimed.
+- The PR #8 changes are awaiting CI; no new 3M/5M experiment is enabled or claimed.
