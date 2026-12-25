@@ -12,6 +12,20 @@ on:
       - "scripts/run_ci_benchmark.py"
       - "tests/test_ci_benchmark.py"
   workflow_dispatch:
+    inputs:
+      scale:
+        description: "Dataset scale (3M requires explicit confirmation and a live disk guard)"
+        type: choice
+        options:
+          - 1m
+          - 3m
+        default: 1m
+        required: true
+      confirm_3m:
+        description: "I have reviewed the 3M preflight and approve a disposable 3M trial"
+        type: boolean
+        default: false
+        required: false
 permissions:
   contents: write
   actions: write
@@ -23,6 +37,9 @@ jobs:
   paired-engine-run:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      BENCHMARK_SCALE_LABEL: ${{ github.event_name == 'workflow_dispatch' && inputs.scale || '1m' }}
+      CONFIRM_3M: ${{ github.event_name == 'workflow_dispatch' && inputs.confirm_3m || false }}
     services:
       postgres:
         image: postgres:17
@@ -53,6 +70,31 @@ jobs:
           --health-retries 18
     steps:
       - uses: actions/checkout@v4
+      - name: Create result directory
+        run: mkdir -p results
+      - name: Resolve requested scale and enforce manual confirmation
+        id: scale
+        env:
+          REQUESTED_SCALE: ${{ env.BENCHMARK_SCALE_LABEL }}
+          CONFIRM_3M: ${{ env.CONFIRM_3M }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          case "$REQUESTED_SCALE" in
+            1m) rows=1000000 ;;
+            3m)
+              if [[ "$EVENT_NAME" != "workflow_dispatch" || "$REF_NAME" != "refs/heads/main" || "$CONFIRM_3M" != "true" ]]; then
+                echo "3M requires manual dispatch on main and explicit confirmation." >&2
+                exit 1
+              fi
+              rows=3000000
+              ;;
+            *) echo "Unsupported dataset scale: $REQUESTED_SCALE" >&2; exit 1 ;;
+          esac
+          echo "label=$REQUESTED_SCALE" >> "$GITHUB_OUTPUT"
+          echo "rows=$rows" >> "$GITHUB_OUTPUT"
+          echo "Selected scale: $rows rows"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -60,6 +102,12 @@ jobs:
         run: pip install -r benchmark/requirements.txt
       - name: Capture runner filesystem topology (diagnostic only)
         run: python scripts/inspect_runner_filesystems.py --output results/runner-filesystem-diagnostics.json
+      - name: Recompute 3M evidence preflight and enforce live disk guard
+        if: steps.scale.outputs.rows == '3000000'
+        run: |
+          set -euo pipefail
+          python scripts/assess_scale_feasibility.py --target-scale 3000000 --output results/scale-feasibility-3m.json
+          python scripts/guard_scale_trial.py --preflight results/scale-feasibility-3m.json --output results/live-scale-guard.json
       - name: Apply identical per-engine resource ceilings
         env:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
@@ -78,12 +126,14 @@ jobs:
             echo "first=mysql" >> "$GITHUB_OUTPUT"
             echo "second=postgresql" >> "$GITHUB_OUTPUT"
           fi
-      - name: Run both real database engines at 1M rows
+      - name: Run both real database engines at the selected scale
         env:
           FIRST_ENGINE: ${{ steps.order.outputs.first }}
           SECOND_ENGINE: ${{ steps.order.outputs.second }}
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
           MYSQL_CONTAINER_ID: ${{ job.services.mysql.id }}
+          SCALE_ROWS: ${{ steps.scale.outputs.rows }}
+          SCALE_LABEL: ${{ steps.scale.outputs.label }}
         run: |
           set -euo pipefail
           export BENCHMARK_ENGINE_ORDER="$FIRST_ENGINE,$SECOND_ENGINE"
@@ -96,15 +146,17 @@ jobs:
               export DB_HOST=127.0.0.1 DB_PORT=3306 DB_NAME=benchmark DB_USER=benchmark DB_PASSWORD=benchmark-only
               container_id="$MYSQL_CONTAINER_ID"
             fi
-            python scripts/run_ci_benchmark.py --engine "$engine" --container-id "$container_id" --scale 1000000 --output "results/$engine-1m.csv"
+            python scripts/run_ci_benchmark.py --engine "$engine" --container-id "$container_id" --scale "$SCALE_ROWS" --output "results/$engine-$SCALE_LABEL.csv"
             docker stop "$container_id"
           }
           run_engine "$FIRST_ENGINE"
           run_engine "$SECOND_ENGINE"
       - name: Validate paired measurements and build descriptive summary
-        run: python scripts/summarize_ci_benchmark.py --directory results --scale 1000000
-      - name: Publish validated summary to the static dashboard catalogue
-        if: success() && github.ref == 'refs/heads/main'
+        env:
+          SCALE_ROWS: ${{ steps.scale.outputs.rows }}
+        run: python scripts/summarize_ci_benchmark.py --directory results --scale "$SCALE_ROWS"
+      - name: Publish validated 1M summary to the static dashboard catalogue
+        if: success() && github.ref == 'refs/heads/main' && steps.scale.outputs.rows == '1000000'
         env:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
@@ -114,16 +166,16 @@ jobs:
           else
             echo "GitHub Pages is not enabled or not readable; skipping deployment dispatch."
           fi
-      - name: Generate 3M and 5M evidence-gated preflight reports
-        if: success() && github.ref == 'refs/heads/main'
+      - name: Generate 3M and 5M evidence-gated preflight reports after a 1M run
+        if: success() && github.ref == 'refs/heads/main' && steps.scale.outputs.rows == '1000000'
         run: |
           python scripts/assess_scale_feasibility.py --target-scale 3000000 --output results/scale-feasibility-3m.json
           python scripts/assess_scale_feasibility.py --target-scale 5000000 --output results/scale-feasibility-5m.json
-      - name: Upload raw measurements, metadata, memory, host disk, runner diagnostics and scale preflight
+      - name: Upload raw measurements, metadata, resource observations and scale reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: db-performance-lab-1m-${{ github.run_id }}
+          name: db-performance-lab-${{ steps.scale.outputs.label }}-${{ github.run_id }}
           path: results/
           if-no-files-found: warn
           retention-days: 90
