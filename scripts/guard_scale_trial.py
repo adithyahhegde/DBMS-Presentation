@@ -33,7 +33,8 @@ def evaluate_guard(preflight: dict, target_scale: int, live_free_bytes: int,
         raise ValueError("Evidence preflight contains blockers.")
     sessions = preflight.get("independent_storage_sessions")
     required = preflight.get("required_independent_storage_sessions")
-    if not isinstance(sessions, int) or not isinstance(required, int) or sessions < required or required < 3:
+    if (not isinstance(sessions, int) or isinstance(sessions, bool) or not isinstance(required, int)
+            or isinstance(required, bool) or sessions < required or required < 3):
         raise ValueError("Preflight does not contain the required independent storage evidence.")
     if not remaining_engines or len(set(remaining_engines)) != len(remaining_engines) or any(engine not in ENGINES for engine in remaining_engines):
         raise ValueError("remaining_engines must contain unique supported engines.")
@@ -43,7 +44,10 @@ def evaluate_guard(preflight: dict, target_scale: int, live_free_bytes: int,
         growth = preflight.get("worst_observed_1m_volume_growth_bytes")
         if not isinstance(growth, dict):
             raise ValueError("Per-engine storage growth is required for a remaining-engine recheck.")
-        factor = target_scale / int(preflight.get("base_scale_rows", 0) or 0)
+        base_scale = preflight.get("base_scale_rows")
+        if not isinstance(base_scale, int) or isinstance(base_scale, bool) or base_scale <= 0:
+            raise ValueError("Preflight base scale is missing or invalid.")
+        factor = target_scale / base_scale
         if not math.isfinite(factor) or factor <= 1:
             raise ValueError("Preflight base scale is missing or invalid.")
         values = []
