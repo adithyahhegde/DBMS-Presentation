@@ -41,6 +41,10 @@ class DocumentationEvidenceTests(unittest.TestCase):
     def test_scale_report_uses_current_catalogue_and_projection(self):
         report = (ROOT / "SCALE_FEASIBILITY.md").read_text()
         self.assertIn(self.snapshot, report)
+        self.assertIn("fixed 4,200,000,000-byte operational reserve", report)
+        self.assertIn("14 GB SSD capacity", report)
+        self.assertNotIn("14 GB free-space guarantee", report)
+        self.assertIn("run #28 assessment was generated under the superseded 14 GB free-space assumption", report)
         self.assertIn("1,179,009,756 B", report)
         self.assertIn("2,358,019,512 B", report)
         self.assertIn("15,982–15,983 MiB", report)
