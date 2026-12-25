@@ -3,6 +3,410 @@
   "result_type": "empirical_client_observation_catalogue",
   "runs": [
     {
+      "workflow_run_id": "51744031925",
+      "workflow_run_number": "18",
+      "source_revision": "b457d49e165d92d86fef7a064b0a585f5f51f35e",
+      "runner_profile": {
+        "provider": "GitHub-hosted Actions runner",
+        "os": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+        "architecture": "x86_64",
+        "logical_cpu_count": 4,
+        "host_memory_mib": 15983,
+        "runner_image_os": "ubuntu26",
+        "runner_image_version": "20261214.36.1",
+        "workspace_filesystem_total_bytes": 154993672192,
+        "root_filesystem_total_bytes": 154993672192,
+        "container_limits": {
+          "cpu_limit_cores": 2.0,
+          "memory_limit_bytes": 8589934592
+        }
+      },
+      "scale_rows": 1000000,
+      "run_url": "https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51744031925",
+      "artifact_url": "https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51744031925",
+      "claim_boundary": "One paired 1M-row run on a shared ephemeral GitHub-hosted runner. Descriptive only; not a stable winner or a reproduction of the paper.",
+      "method": {
+        "repetitions": 3,
+        "warmups": 1,
+        "timing_boundary": "client-observed; SELECT/JOIN include complete fetch; COUNT/SUM include scalar result fetch; INSERT/UPDATE include commit",
+        "cache_policy": "not controlled; database buffers and OS page cache persist; warm-ups are intended to reduce first-run effects",
+        "schema": "simplified customer/sales_order/write_probe",
+        "memory_scope": "Peak database-container memory across the entire engine batch; not attributable to individual workloads."
+      },
+      "engines": {
+        "mysql": {
+          "version": "8.4.13",
+          "driver_version": "9.7.0",
+          "run_id": "60ea7d4a-8495-42c8-a712-e45b44c9d70a",
+          "engine_order": "postgresql,mysql",
+          "batch_memory": {
+            "engine": "mysql",
+            "scale_rows": 1000000,
+            "metric": "peak_database_container_memory_bytes",
+            "peak_usage_bytes": 598107750,
+            "container_memory_limit_bytes": 8589934592,
+            "sample_count": 20,
+            "sample_interval_seconds": 1.0,
+            "scope": "entire engine benchmark batch: data preparation, warm-ups and all measured workloads; not attributable to an individual SQL statement",
+            "source": "docker stats .MemUsage on a Linux GitHub-hosted runner; Docker CLI memory usage subtracts cache",
+            "started_at": "2026-12-25T07:03:27.946872+00:00",
+            "host_disk_observation": {
+              "metric": "host_root_filesystem_free_bytes",
+              "scope": "runner root filesystem; shared host capacity, not attributable to either database container or its writable layer",
+              "sample_interval_seconds": 1.0,
+              "sample_count": 21,
+              "total_bytes_at_start": 154993672192,
+              "free_bytes_at_start": 89623756800,
+              "minimum_free_bytes_observed": 89463975936,
+              "free_bytes_at_end": 89463975936
+            },
+            "database_storage_observation": {
+              "metric": "database_data_volume_bytes",
+              "scope": "database data mount size measured at engine-batch boundaries; excludes transient peak usage and shared host filesystem overhead",
+              "source": "sudo du -sb of the exact Docker mount source identified by docker inspect; Docker SizeRw for the container writable layer",
+              "engine": "mysql",
+              "data_directory": "/var/lib/mysql",
+              "mount_type": "volume",
+              "measurement_boundary": "immediately before data preparation and immediately after all benchmark workloads",
+              "sampling_method": "two boundary snapshots only; not a peak or time-series measurement",
+              "volume_bytes_at_start": 218306796,
+              "volume_bytes_at_end": 378111414,
+              "volume_growth_bytes": 159804618,
+              "container_writable_layer_bytes_at_start": 32768,
+              "container_writable_layer_bytes_at_end": 32768,
+              "container_writable_layer_growth_bytes": 0
+            }
+          },
+          "host_disk_observation": {
+            "metric": "host_root_filesystem_free_bytes",
+            "scope": "runner root filesystem; shared host capacity, not attributable to either database container or its writable layer",
+            "sample_interval_seconds": 1.0,
+            "sample_count": 21,
+            "total_bytes_at_start": 154993672192,
+            "free_bytes_at_start": 89623756800,
+            "minimum_free_bytes_observed": 89463975936,
+            "free_bytes_at_end": 89463975936
+          },
+          "database_storage_observation": {
+            "metric": "database_data_volume_bytes",
+            "scope": "database data mount size measured at engine-batch boundaries; excludes transient peak usage and shared host filesystem overhead",
+            "source": "sudo du -sb of the exact Docker mount source identified by docker inspect; Docker SizeRw for the container writable layer",
+            "engine": "mysql",
+            "data_directory": "/var/lib/mysql",
+            "mount_type": "volume",
+            "measurement_boundary": "immediately before data preparation and immediately after all benchmark workloads",
+            "sampling_method": "two boundary snapshots only; not a peak or time-series measurement",
+            "volume_bytes_at_start": 218306796,
+            "volume_bytes_at_end": 378111414,
+            "volume_growth_bytes": 159804618,
+            "container_writable_layer_bytes_at_start": 32768,
+            "container_writable_layer_bytes_at_end": 32768,
+            "container_writable_layer_growth_bytes": 0
+          }
+        },
+        "postgresql": {
+          "version": "17.12 (Debian 17.12-1.pgdg13+1)",
+          "driver_version": "3.3.11",
+          "run_id": "8118db61-8e90-4910-85b6-ce3f84eef1dc",
+          "engine_order": "postgresql,mysql",
+          "batch_memory": {
+            "engine": "postgresql",
+            "scale_rows": 1000000,
+            "metric": "peak_database_container_memory_bytes",
+            "peak_usage_bytes": 152882380,
+            "container_memory_limit_bytes": 8589934592,
+            "sample_count": 24,
+            "sample_interval_seconds": 1.0,
+            "scope": "entire engine benchmark batch: data preparation, warm-ups and all measured workloads; not attributable to an individual SQL statement",
+            "source": "docker stats .MemUsage on a Linux GitHub-hosted runner; Docker CLI memory usage subtracts cache",
+            "started_at": "2026-12-25T07:02:40.428006+00:00",
+            "host_disk_observation": {
+              "metric": "host_root_filesystem_free_bytes",
+              "scope": "runner root filesystem; shared host capacity, not attributable to either database container or its writable layer",
+              "sample_interval_seconds": 1.0,
+              "sample_count": 25,
+              "total_bytes_at_start": 154993672192,
+              "free_bytes_at_start": 90036953088,
+              "minimum_free_bytes_observed": 89623846912,
+              "free_bytes_at_end": 89623846912
+            },
+            "database_storage_observation": {
+              "metric": "database_data_volume_bytes",
+              "scope": "database data mount size measured at engine-batch boundaries; excludes transient peak usage and shared host filesystem overhead",
+              "source": "sudo du -sb of the exact Docker mount source identified by docker inspect; Docker SizeRw for the container writable layer",
+              "engine": "postgresql",
+              "data_directory": "/var/lib/postgresql/data",
+              "mount_type": "volume",
+              "measurement_boundary": "immediately before data preparation and immediately after all benchmark workloads",
+              "sampling_method": "two boundary snapshots only; not a peak or time-series measurement",
+              "volume_bytes_at_start": 47999517,
+              "volume_bytes_at_end": 460922561,
+              "volume_growth_bytes": 412923044,
+              "container_writable_layer_bytes_at_start": 20480,
+              "container_writable_layer_bytes_at_end": 20480,
+              "container_writable_layer_growth_bytes": 0
+            }
+          },
+          "host_disk_observation": {
+            "metric": "host_root_filesystem_free_bytes",
+            "scope": "runner root filesystem; shared host capacity, not attributable to either database container or its writable layer",
+            "sample_interval_seconds": 1.0,
+            "sample_count": 25,
+            "total_bytes_at_start": 154993672192,
+            "free_bytes_at_start": 90036953088,
+            "minimum_free_bytes_observed": 89623846912,
+            "free_bytes_at_end": 89623846912
+          },
+          "database_storage_observation": {
+            "metric": "database_data_volume_bytes",
+            "scope": "database data mount size measured at engine-batch boundaries; excludes transient peak usage and shared host filesystem overhead",
+            "source": "sudo du -sb of the exact Docker mount source identified by docker inspect; Docker SizeRw for the container writable layer",
+            "engine": "postgresql",
+            "data_directory": "/var/lib/postgresql/data",
+            "mount_type": "volume",
+            "measurement_boundary": "immediately before data preparation and immediately after all benchmark workloads",
+            "sampling_method": "two boundary snapshots only; not a peak or time-series measurement",
+            "volume_bytes_at_start": 47999517,
+            "volume_bytes_at_end": 460922561,
+            "volume_growth_bytes": 412923044,
+            "container_writable_layer_bytes_at_start": 20480,
+            "container_writable_layer_bytes_at_end": 20480,
+            "container_writable_layer_growth_bytes": 0
+          }
+        }
+      },
+      "workload_summary": {
+        "mysql": {
+          "select": {
+            "engine": "mysql",
+            "workload": "select",
+            "repetitions_ms": [
+              2336.896,
+              2330.005,
+              2320.615
+            ],
+            "mean_ms": 2329.172,
+            "median_ms": 2330.005,
+            "sample_stdev_ms": 8.172,
+            "min_ms": 2320.615,
+            "max_ms": 2336.896,
+            "coefficient_of_variation_pct": 0.35
+          },
+          "join": {
+            "engine": "mysql",
+            "workload": "join",
+            "repetitions_ms": [
+              2183.134,
+              2178.601,
+              2196.775
+            ],
+            "mean_ms": 2186.17,
+            "median_ms": 2183.134,
+            "sample_stdev_ms": 9.46,
+            "min_ms": 2178.601,
+            "max_ms": 2196.775,
+            "coefficient_of_variation_pct": 0.43
+          },
+          "count": {
+            "engine": "mysql",
+            "workload": "count",
+            "repetitions_ms": [
+              74.582,
+              74.416,
+              74.49
+            ],
+            "mean_ms": 74.496,
+            "median_ms": 74.49,
+            "sample_stdev_ms": 0.083,
+            "min_ms": 74.416,
+            "max_ms": 74.582,
+            "coefficient_of_variation_pct": 0.11
+          },
+          "sum": {
+            "engine": "mysql",
+            "workload": "sum",
+            "repetitions_ms": [
+              135.57,
+              133.024,
+              135.443
+            ],
+            "mean_ms": 134.679,
+            "median_ms": 135.443,
+            "sample_stdev_ms": 1.435,
+            "min_ms": 133.024,
+            "max_ms": 135.57,
+            "coefficient_of_variation_pct": 1.07
+          },
+          "insert": {
+            "engine": "mysql",
+            "workload": "insert",
+            "repetitions_ms": [
+              68.074,
+              89.421,
+              69.787
+            ],
+            "mean_ms": 75.761,
+            "median_ms": 69.787,
+            "sample_stdev_ms": 11.861,
+            "min_ms": 68.074,
+            "max_ms": 89.421,
+            "coefficient_of_variation_pct": 15.66
+          },
+          "update": {
+            "engine": "mysql",
+            "workload": "update",
+            "repetitions_ms": [
+              36.776,
+              37.391,
+              35.788
+            ],
+            "mean_ms": 36.652,
+            "median_ms": 36.776,
+            "sample_stdev_ms": 0.809,
+            "min_ms": 35.788,
+            "max_ms": 37.391,
+            "coefficient_of_variation_pct": 2.21
+          }
+        },
+        "postgresql": {
+          "select": {
+            "engine": "postgresql",
+            "workload": "select",
+            "repetitions_ms": [
+              1022.391,
+              996.231,
+              1019.129
+            ],
+            "mean_ms": 1012.584,
+            "median_ms": 1019.129,
+            "sample_stdev_ms": 14.255,
+            "min_ms": 996.231,
+            "max_ms": 1022.391,
+            "coefficient_of_variation_pct": 1.41
+          },
+          "join": {
+            "engine": "postgresql",
+            "workload": "join",
+            "repetitions_ms": [
+              1161.45,
+              1160.678,
+              1165.346
+            ],
+            "mean_ms": 1162.491,
+            "median_ms": 1161.45,
+            "sample_stdev_ms": 2.502,
+            "min_ms": 1160.678,
+            "max_ms": 1165.346,
+            "coefficient_of_variation_pct": 0.22
+          },
+          "count": {
+            "engine": "postgresql",
+            "workload": "count",
+            "repetitions_ms": [
+              28.874,
+              28.599,
+              54.659
+            ],
+            "mean_ms": 37.377,
+            "median_ms": 28.874,
+            "sample_stdev_ms": 14.967,
+            "min_ms": 28.599,
+            "max_ms": 54.659,
+            "coefficient_of_variation_pct": 40.04
+          },
+          "sum": {
+            "engine": "postgresql",
+            "workload": "sum",
+            "repetitions_ms": [
+              83.978,
+              56.506,
+              84.986
+            ],
+            "mean_ms": 75.157,
+            "median_ms": 83.978,
+            "sample_stdev_ms": 16.16,
+            "min_ms": 56.506,
+            "max_ms": 84.986,
+            "coefficient_of_variation_pct": 21.5
+          },
+          "insert": {
+            "engine": "postgresql",
+            "workload": "insert",
+            "repetitions_ms": [
+              189.046,
+              186.377,
+              214.376
+            ],
+            "mean_ms": 196.6,
+            "median_ms": 189.046,
+            "sample_stdev_ms": 15.452,
+            "min_ms": 186.377,
+            "max_ms": 214.376,
+            "coefficient_of_variation_pct": 7.86
+          },
+          "update": {
+            "engine": "postgresql",
+            "workload": "update",
+            "repetitions_ms": [
+              31.711,
+              32.201,
+              32.008
+            ],
+            "mean_ms": 31.973,
+            "median_ms": 32.008,
+            "sample_stdev_ms": 0.247,
+            "min_ms": 31.711,
+            "max_ms": 32.201,
+            "coefficient_of_variation_pct": 0.77
+          }
+        }
+      },
+      "paired_descriptive_comparison": [
+        {
+          "workload": "select",
+          "mysql_mean_ms": 2329.172,
+          "postgresql_mean_ms": 1012.584,
+          "mysql_over_postgresql_mean_ratio": 2.3,
+          "lower_mean_engine_for_this_run_only": "postgresql"
+        },
+        {
+          "workload": "join",
+          "mysql_mean_ms": 2186.17,
+          "postgresql_mean_ms": 1162.491,
+          "mysql_over_postgresql_mean_ratio": 1.881,
+          "lower_mean_engine_for_this_run_only": "postgresql"
+        },
+        {
+          "workload": "count",
+          "mysql_mean_ms": 74.496,
+          "postgresql_mean_ms": 37.377,
+          "mysql_over_postgresql_mean_ratio": 1.993,
+          "lower_mean_engine_for_this_run_only": "postgresql"
+        },
+        {
+          "workload": "sum",
+          "mysql_mean_ms": 134.679,
+          "postgresql_mean_ms": 75.157,
+          "mysql_over_postgresql_mean_ratio": 1.792,
+          "lower_mean_engine_for_this_run_only": "postgresql"
+        },
+        {
+          "workload": "insert",
+          "mysql_mean_ms": 75.761,
+          "postgresql_mean_ms": 196.6,
+          "mysql_over_postgresql_mean_ratio": 0.385,
+          "lower_mean_engine_for_this_run_only": "mysql"
+        },
+        {
+          "workload": "update",
+          "mysql_mean_ms": 36.652,
+          "postgresql_mean_ms": 31.973,
+          "mysql_over_postgresql_mean_ratio": 1.146,
+          "lower_mean_engine_for_this_run_only": "postgresql"
+        }
+      ]
+    },
+    {
       "workflow_run_id": "51742578847",
       "workflow_run_number": "17",
       "source_revision": "8ea6c1b05b75c54e0d949fa157edabd11b54a43a",
