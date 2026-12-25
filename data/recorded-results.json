@@ -402,7 +402,8 @@
         "container_limits": {
           "cpu_limit_cores": 2,
           "memory_limit_bytes": 8589934592
-        }
+        },
+        "root_filesystem_total_bytes": 154993672192
       }
     },
     {
@@ -805,7 +806,8 @@
         "container_limits": {
           "cpu_limit_cores": 2,
           "memory_limit_bytes": 8589934592
-        }
+        },
+        "root_filesystem_total_bytes": 154993672192
       }
     },
     {
