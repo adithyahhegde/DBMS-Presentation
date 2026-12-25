@@ -779,3 +779,9 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - GitHub's current official runner reference lists standard public Linux runners as 4 vCPU, 16 GB RAM and 14 GB SSD, and says standard runner usage is free and unlimited for public repositories.
 - Current DBMSBenchmarker documentation describes timing execution and result transfer, repeated query runs and cross-DBMS comparisons; this supports retaining the existing client-fetch timing boundary and independent-session separation.
 - Re-read wpgaurav/design-slop `SKILL.md`, symptom catalogue and before/after examples; agshinrajabov/no-slop-design `SKILL.md`; and samber/cc-skills frontend-design-deslop `SKILL.md`. The existing `DESIGN.md` and static dashboard already meet the current product needs; no visual redesign was warranted.
+
+
+### CI failure inspected and corrected
+- The first Python test run exposed incomplete synthetic fixtures: the new preflight correctly requires host-disk scope, sample count and sampling interval, but the initial test fixture omitted those fields. Six tests consequently treated otherwise complete fixtures as ineligible, and one projection-order test received null projections.
+- Added the missing host-disk provenance fields to the fixtures. This is a test-data correction; production validation was intentionally kept strict.
+- Re-ran the PR workflows on the corrected branch head. Results must be inspected before merge.
