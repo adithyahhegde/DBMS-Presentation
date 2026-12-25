@@ -30,7 +30,7 @@ class PairedSummaryTests(unittest.TestCase):
                     "provider": "GitHub-hosted Actions runner", "os": "Linux test", "architecture": "x86_64",
                     "logical_cpu_count": 4, "host_memory_total_bytes": 16777216000,
                     "runner_image_os": "ubuntu24", "runner_image_version": "20261201.1",
-                    "workspace_filesystem_total_bytes": 14000000000,
+                    "workspace_filesystem_total_bytes": 14000000000, "root_filesystem_total_bytes": 10000,
                     "container_limits": {"cpu_limit_cores": 2.0, "memory_limit_bytes": 8000000}
                 },
                 "memory_measurement": {"metric": "peak_database_container_memory_bytes", "peak_usage_bytes": 1000,
