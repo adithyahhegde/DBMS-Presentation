@@ -24,7 +24,9 @@ Immediately before applying the database resource ceilings and before destructiv
 - Reads current free bytes on the runner root filesystem with `shutil.disk_usage("/")`.
 - Requires free space at least equal to the preflight's projected additional combined database data volume plus a 4,200,000,000-byte reserve.
 - Writes a JSON decision record to `results/live-scale-guard.json`.
-- Stops before database preparation if any check fails.
+- Rechecks free space immediately before each engine's preparation. The first check accounts for both engines; after the first engine completes, the second check projects only the remaining engine's data-volume growth plus the same reserve.
+- Writes per-engine guard records to `results/live-scale-guard-[engine].json`.
+- Stops before that engine's destructive preparation if any check fails.
 
 The guard is a point-in-time check. Disk usage can change after the check, and the projection is linear. Neither guarantees completion. The benchmark's normal per-engine memory, host-disk and database-volume sampling continues during execution.
 
