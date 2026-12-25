@@ -1,0 +1,82 @@
+import unittest
+from scripts.assess_scale_feasibility import assess_catalogue
+
+
+def make_run(run_id, growth_pg=400_000_000, growth_mysql=180_000_000, total=14_000_000_000, free=10_000_000_000):
+    engines = {}
+    for engine, growth, directory, version in (
+        ("postgresql", growth_pg, "/var/lib/postgresql/data", "17.12"),
+        ("mysql", growth_mysql, "/var/lib/mysql", "8.4.13"),
+    ):
+        engines[engine] = {
+            "version": version,
+            "database_storage_observation": {
+                "metric": "database_data_volume_bytes",
+                "engine": engine,
+                "data_directory": directory,
+                "sampling_method": "two boundary snapshots only; not a peak or time-series measurement",
+                "volume_bytes_at_start": 20_000_000,
+                "volume_bytes_at_end": 20_000_000 + growth,
+                "volume_growth_bytes": growth,
+            },
+            "host_disk_observation": {
+                "metric": "host_root_filesystem_free_bytes",
+                "total_bytes_at_start": total,
+                "free_bytes_at_start": free,
+                "minimum_free_bytes_observed": free - 100_000_000,
+                "free_bytes_at_end": free - 50_000_000,
+            },
+        }
+    return {"workflow_run_id": str(run_id), "scale_rows": 1_000_000, "engines": engines}
+
+
+class ScaleFeasibilityTests(unittest.TestCase):
+    def test_current_one_storage_session_is_blocked(self):
+        report = assess_catalogue({"runs": [make_run("16")]}, 3_000_000)
+        self.assertEqual(report["decision"], "blocked")
+        self.assertEqual(report["independent_storage_sessions"], 1)
+        self.assertTrue(any("3 are required" in item for item in report["blockers"]))
+
+    def test_three_consistent_sessions_can_be_eligible_for_manual_review(self):
+        runs = [make_run("16"), make_run("17"), make_run("18")]
+        report = assess_catalogue({"runs": runs}, 3_000_000)
+        self.assertEqual(report["decision"], "eligible_for_manual_trial_review")
+        self.assertEqual(report["screening_projection"]["projected_additional_combined_volume_bytes"], 1_160_000_000)
+        self.assertIn("never starts a benchmark", report["claim_boundary"])
+
+    def test_capacity_spec_mismatch_blocks_manual_review(self):
+        runs = [make_run("16", total=154_993_672_192), make_run("17", total=154_993_672_192), make_run("18", total=154_993_672_192)]
+        report = assess_catalogue({"runs": runs}, 3_000_000)
+        self.assertEqual(report["decision"], "blocked")
+        self.assertTrue(any("do not reconcile" in item for item in report["blockers"]))
+
+    def test_missing_engine_storage_observation_does_not_count(self):
+        run = make_run("16")
+        del run["engines"]["mysql"]["database_storage_observation"]
+        report = assess_catalogue({"runs": [run, make_run("17"), make_run("18")]}, 3_000_000)
+        self.assertEqual(report["independent_storage_sessions"], 2)
+        self.assertEqual(report["decision"], "blocked")
+
+    def test_duplicate_workflow_ids_are_not_independent(self):
+        report = assess_catalogue({"runs": [make_run("16"), make_run("16"), make_run("18")]}, 3_000_000)
+        self.assertEqual(report["independent_storage_sessions"], 2)
+        self.assertEqual(report["decision"], "blocked")
+
+    def test_five_million_projection_is_larger_than_three_million(self):
+        runs = [make_run("16"), make_run("17"), make_run("18")]
+        three = assess_catalogue({"runs": runs}, 3_000_000)
+        five = assess_catalogue({"runs": runs}, 5_000_000)
+        self.assertGreater(
+            five["screening_projection"]["projected_additional_combined_volume_bytes"],
+            three["screening_projection"]["projected_additional_combined_volume_bytes"],
+        )
+
+    def test_rejects_invalid_scale_and_reserve(self):
+        with self.assertRaises(ValueError):
+            assess_catalogue({"runs": []}, 2_000_000)
+        with self.assertRaises(ValueError):
+            assess_catalogue({"runs": []}, 3_000_000, safety_reserve_fraction=1.0)
+
+
+if __name__ == "__main__":
+    unittest.main()
