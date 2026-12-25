@@ -14,7 +14,7 @@ The recorded-results catalogue is updated after each validated 1M paired Postgre
 
 ## Research source and claim boundary
 
-- [PAPER_SOURCE_NOTES.md](PAPER_SOURCE_NOTES.md) records which paper details are verified and which remain unavailable. The matching Library PDF is a presentation deck with placeholders, not the original publisher article. Do not fill missing engine versions, hardware, dataset sizes or paper results by inference.
+- [PAPER_SOURCE_NOTES.md](PAPER_SOURCE_NOTES.md) records the original article's verified methods and the lab's deviations. The ScienceDirect full text was reviewed on 26 December 2026. The matching Library PDF is still a presentation deck with placeholders, not the article. Article-reported specifications must be kept separate from this lab's measurements.
 - This repository's recorded catalogue contains actual PostgreSQL/MySQL Actions observations. The illustrative simulator remains synthetic; API live mode is separate and the API is not deployed.
 
 ## Browser dashboard
