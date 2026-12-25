@@ -21,7 +21,7 @@ MySQL (set DB_PORT=3306):
     python -m benchmark.runner --engine mysql --scale 1000000 --prepare --allow-destructive-prepare
     python -m benchmark.runner --engine mysql --scale 1000000
 
-Preparation is destructive: it drops and recreates customer, sales_order and write_probe. Use only a dedicated disposable database. Start at 1M; 3M/5M require capacity checks.
+Preparation is destructive: it drops and recreates customer, sales_order and write_probe. Use only a dedicated disposable database. Start at 1M. A manually confirmed 3M Actions run is available only after evidence preflight and two live free-space guards; 5M is disabled.
 
 ## Workloads and timing
 
@@ -47,7 +47,7 @@ This is an initial real-execution milestone, not full validation of the paper. T
 
 ## No-laptop 1M-row paired run
 
-The repository's **Controlled PostgreSQL and MySQL benchmark** GitHub Actions workflow provisions PostgreSQL 17 and MySQL 8.4 service containers on the same ephemeral public-repository runner. It applies 2 vCPU / 8 GiB memory ceilings to each database container, alternates engine order by workflow run number, and executes both engines sequentially. It prepares 1M rows, refreshes table statistics after loading, and runs all six statements with one untimed warm-up and three measured repetitions. The write-probe baseline and each INSERT/UPDATE batch are 10,000 rows; INSERT keys are outside the baseline key range. It currently does not attempt 3M or 5M.
+The repository's **Controlled PostgreSQL and MySQL benchmark** GitHub Actions workflow provisions PostgreSQL 17 and MySQL 8.4 service containers on the same ephemeral public-repository runner. It applies 2 vCPU / 8 GiB memory ceilings to each database container, alternates engine order by workflow run number, and executes both engines sequentially. It prepares 1M rows, refreshes table statistics after loading, and runs all six statements with one untimed warm-up and three measured repetitions. The write-probe baseline and each INSERT/UPDATE batch are 10,000 rows; INSERT keys are outside the baseline key range. Automatic triggers remain at 1M. A manually confirmed 3M dispatch is available only on main after a fresh evidence preflight and live disk guards immediately before each engine; 5M remains disabled.
 
 The wrapper `scripts/run_ci_benchmark.py` samples the database container's Docker-reported memory every second. The peak covers the complete engine batch, including data preparation and warm-ups; it is not a per-query memory measurement. It also samples free space on the runner root filesystem at the same interval and records the starting, minimum-observed and ending free bytes. This is host-wide filesystem headroom, not a measurement attributable to either database. Separately, immediately before preparation and after the full engine batch, it measures the exact database data mount with host-side `sudo du -sb` and records Docker's container writable-layer size. The resulting start/end values and deltas are database-specific storage-footprint observations, not peak storage measurements; temporary files that appear and disappear between the two snapshots are not captured. These boundary-only snapshots avoid repeatedly traversing a growing database directory during timed work. They are intended for scale feasibility, not as an additional query-performance metric. A single 1M observation does not establish that 3M or 5M will fit. The metadata and resource JSON both record the exact engine version, runner details, resource limits, Docker memory peak, host root-filesystem disk observation, database data-volume boundary sizes, writable-layer boundary sizes, sample counts and source revision. The Actions artifact also includes runner-filesystem-diagnostics.json: findmnt and df records for root/workspace plus lsblk device topology. This diagnostic is outside timed queries and is not a performance metric or capacity authorization. The paired summarizer verifies that the disk and database-storage observations match between the two files before publication. Raw measurement CSV and metadata are uploaded as a GitHub Actions artifact with 90-day retention.
 
@@ -67,7 +67,7 @@ The output contains JSON and CSV. Each session's six per-workload means are the 
 
 ## Larger-scale storage preflight
 
-The hosted workflow remains restricted to 1M rows. Do not change its scale until the storage evidence screen passes and a separate manual review approves a guarded trial.
+Automatic hosted runs remain at 1M. A separate manually confirmed 3M path is available after the storage evidence screen passes and a fresh live disk guard passes immediately before each engine. 5M remains disabled.
 
 Run:
 
