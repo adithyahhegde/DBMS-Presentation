@@ -15,7 +15,10 @@ from pathlib import Path
 
 def capture_command(argv: list[str]) -> dict:
     """Capture a diagnostic command without hiding an unavailable utility."""
-    result = subprocess.run(argv, capture_output=True, text=True, check=False)
+    try:
+        result = subprocess.run(argv, capture_output=True, text=True, check=False)
+    except OSError as exc:
+        return {"argv": argv, "returncode": None, "available": False, "stdout": "", "error": str(exc)}
     return {"argv": argv, "returncode": result.returncode, "available": result.returncode == 0, "stdout": result.stdout.strip()}
 
 
