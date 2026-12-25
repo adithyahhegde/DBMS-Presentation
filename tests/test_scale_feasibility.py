@@ -105,7 +105,17 @@ class ScaleFeasibilityTests(unittest.TestCase):
         runs[1]["engines"]["mysql"]["version"] = ""
         report = assess_catalogue({"runs": runs}, 3_000_000)
         self.assertEqual(report["decision"], "blocked")
-        self.assertTrue(any("mysql: exact engine version" in item for item in report["blockers"]))
+        self.assertEqual(report["independent_storage_sessions"], 2)
+        self.assertTrue(any("2 independent 1M sessions" in item for item in report["blockers"]))
+
+
+    def test_different_engine_versions_across_sessions_block_review(self):
+        runs = [make_run("16"), make_run("17"), make_run("18")]
+        runs[2]["engines"]["mysql"]["version"] = "8.4.14"
+        report = assess_catalogue({"runs": runs}, 3_000_000)
+        self.assertEqual(report["independent_storage_sessions"], 3)
+        self.assertEqual(report["decision"], "blocked")
+        self.assertTrue(any("mysql: exact engine version is missing or differs" in item for item in report["blockers"]))
 
     def test_invalid_host_disk_scope_is_not_counted(self):
         runs = [make_run("16"), make_run("17"), make_run("18")]
