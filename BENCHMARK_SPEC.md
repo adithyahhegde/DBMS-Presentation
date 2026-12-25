@@ -41,7 +41,7 @@ The precise SQL, column types, nullability, constraints, indexes and row-generat
 - These are target scales, not a claim that all related tables contain the same number of rows.
 - Publish exact row counts for every table in each run's metadata.
 - Perform one untimed warm-up and three measured repetitions per engine, workload and scale where resources permit. Warm-ups are excluded from exported measurements.
-- The current hosted workflow attempts 1M rows only. 3M and 5M remain disabled in that path until capacity is demonstrated.
+- Automatic push-triggered runs remain 1M. A separately dispatched 3M run is available only from main, after a fresh eligible preflight, an explicit confirmation input and a live free-space guard. 5M remains unavailable for execution.
 - Generate and load data outside the timed interval.
 - Randomise or rotate engine order between repetitions when possible to reduce systematic order effects.
 - Report every repetition and the arithmetic mean; also retain median and spread where available. Never hide failed or timed-out runs.
@@ -118,7 +118,7 @@ The opt-in GitHub Actions workflow uses two service containers on one ephemeral 
 
 Each engine uses the same generator, simplified schema, 1M `sales_order` rows, 5,000 customers, a 10,000-row write-probe baseline and 10,000-row measured write batch, one untimed warm-up per workload and three measured repetitions. After loading, the workflow runs PostgreSQL `ANALYZE` or MySQL `ANALYZE TABLE` for `customer` and `sales_order` before timing. The six measurements are SELECT, JOIN, COUNT, SUM, INSERT and UPDATE. Preparation is destructive but occurs only inside disposable CI service containers.
 
-This is an intentionally limited feasibility profile. It does not emulate the paper's complete VM, storage, schema, four engines or test procedure. The workflow currently does not attempt 3M/5M. The current controlled workflow retains artifacts for 90 days; download and archive any results needed beyond that period.
+This is an intentionally limited feasibility profile. It does not emulate the paper's complete VM, storage, schema, four engines or test procedure. The automatic workflow remains 1M-only. A separately manually dispatched 3M trial requires a fresh preflight, explicit confirmation and a live root-filesystem free-space guard; 3M results are retained as artifacts and are not added to the 1M dashboard catalogue. 5M is not enabled. The workflow retains artifacts for 90 days; download and archive any results needed beyond that period.
 
 
 ## Paired-run validation and descriptive summary
