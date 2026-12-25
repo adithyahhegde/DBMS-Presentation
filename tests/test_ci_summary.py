@@ -26,6 +26,13 @@ class PairedSummaryTests(unittest.TestCase):
                 "timing_boundary": "client-observed test boundary", "cache_policy": "not controlled",
                 "source_revision": "abc123", "workflow_run_id": "42", "workflow_run_number": "5",
                 "workflow_run_attempt": "1", "engine_order": "mysql,postgresql",
+                "hosted_runner": {
+                    "provider": "GitHub-hosted Actions runner", "os": "Linux test", "architecture": "x86_64",
+                    "logical_cpu_count": 4, "host_memory_total_bytes": 16777216000,
+                    "runner_image_os": "ubuntu24", "runner_image_version": "20261201.1",
+                    "workspace_filesystem_total_bytes": 14000000000,
+                    "container_limits": {"cpu_limit_cores": 2.0, "memory_limit_bytes": 8000000}
+                },
                 "memory_measurement": {"metric": "peak_database_container_memory_bytes", "peak_usage_bytes": 1000,
                     "container_memory_limit_bytes": 8_000_000, "sample_count": 3,
                     "scope": "entire engine benchmark batch: data preparation and queries"},
@@ -63,6 +70,8 @@ class PairedSummaryTests(unittest.TestCase):
         self.assertEqual(len(summary["paired_descriptive_comparison"]), 6)
         self.assertEqual(summary["paired_descriptive_comparison"][0]["lower_mean_engine_for_this_run_only"], "postgresql")
         self.assertNotIn("overall_winner", summary)
+        self.assertEqual(summary["runner_profile"]["runner_image_version"], "20261201.1")
+        self.assertEqual(summary["runner_profile"]["host_memory_mib"], 16000)
 
     def test_rejects_missing_repetition(self):
         path = self.directory / "mysql-1m.csv"
