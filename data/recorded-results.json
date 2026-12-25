@@ -31,14 +31,14 @@
             "peak_usage_bytes": 600834048,
             "container_memory_limit_bytes": 8589934592,
             "sample_count": 21,
-            "sample_interval_seconds": 1.0,
+            "sample_interval_seconds": 1,
             "scope": "entire engine benchmark batch: data preparation, warm-ups and all measured workloads; not attributable to an individual SQL statement",
             "source": "docker stats .MemUsage on a Linux GitHub-hosted runner; Docker CLI memory usage subtracts cache",
             "started_at": "2026-12-25T06:51:20.660927+00:00",
             "host_disk_observation": {
               "metric": "host_root_filesystem_free_bytes",
               "scope": "runner root filesystem; shared host capacity, not attributable to either database container or its writable layer",
-              "sample_interval_seconds": 1.0,
+              "sample_interval_seconds": 1,
               "sample_count": 22,
               "total_bytes_at_start": 154993672192,
               "free_bytes_at_start": 90035650560,
@@ -65,7 +65,7 @@
           "host_disk_observation": {
             "metric": "host_root_filesystem_free_bytes",
             "scope": "runner root filesystem; shared host capacity, not attributable to either database container or its writable layer",
-            "sample_interval_seconds": 1.0,
+            "sample_interval_seconds": 1,
             "sample_count": 22,
             "total_bytes_at_start": 154993672192,
             "free_bytes_at_start": 90035650560,
@@ -101,14 +101,14 @@
             "peak_usage_bytes": 152882380,
             "container_memory_limit_bytes": 8589934592,
             "sample_count": 20,
-            "sample_interval_seconds": 1.0,
+            "sample_interval_seconds": 1,
             "scope": "entire engine benchmark batch: data preparation, warm-ups and all measured workloads; not attributable to an individual SQL statement",
             "source": "docker stats .MemUsage on a Linux GitHub-hosted runner; Docker CLI memory usage subtracts cache",
             "started_at": "2026-12-25T06:52:03.482637+00:00",
             "host_disk_observation": {
               "metric": "host_root_filesystem_free_bytes",
               "scope": "runner root filesystem; shared host capacity, not attributable to either database container or its writable layer",
-              "sample_interval_seconds": 1.0,
+              "sample_interval_seconds": 1,
               "sample_count": 21,
               "total_bytes_at_start": 154993672192,
               "free_bytes_at_start": 89889038336,
@@ -135,7 +135,7 @@
           "host_disk_observation": {
             "metric": "host_root_filesystem_free_bytes",
             "scope": "runner root filesystem; shared host capacity, not attributable to either database container or its writable layer",
-            "sample_interval_seconds": 1.0,
+            "sample_interval_seconds": 1,
             "sample_count": 21,
             "total_bytes_at_start": 154993672192,
             "free_bytes_at_start": 89889038336,
@@ -389,7 +389,21 @@
           "mysql_over_postgresql_mean_ratio": 1.164,
           "lower_mean_engine_for_this_run_only": "postgresql"
         }
-      ]
+      ],
+      "runner_profile": {
+        "provider": "GitHub-hosted Actions runner",
+        "os": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+        "architecture": "x86_64",
+        "logical_cpu_count": 4,
+        "host_memory_mib": 15983,
+        "runner_image_os": "ubuntu26",
+        "runner_image_version": "20261214.36.1",
+        "workspace_filesystem_total_bytes": 154993672192,
+        "container_limits": {
+          "cpu_limit_cores": 2,
+          "memory_limit_bytes": 8589934592
+        }
+      }
     },
     {
       "workflow_run_id": "51711508757",
@@ -420,14 +434,14 @@
             "peak_usage_bytes": 601463193,
             "container_memory_limit_bytes": 8589934592,
             "sample_count": 18,
-            "sample_interval_seconds": 1.0,
+            "sample_interval_seconds": 1,
             "scope": "entire engine benchmark batch: data preparation, warm-ups and all measured workloads; not attributable to an individual SQL statement",
             "source": "docker stats .MemUsage on a Linux GitHub-hosted runner; Docker CLI memory usage subtracts cache",
             "started_at": "2026-12-25T02:45:22.307773+00:00",
             "host_disk_observation": {
               "metric": "host_root_filesystem_free_bytes",
               "scope": "runner root filesystem; shared host capacity, not attributable to either database container or its writable layer",
-              "sample_interval_seconds": 1.0,
+              "sample_interval_seconds": 1,
               "sample_count": 19,
               "total_bytes_at_start": 154993672192,
               "free_bytes_at_start": 89624252416,
@@ -454,7 +468,7 @@
           "host_disk_observation": {
             "metric": "host_root_filesystem_free_bytes",
             "scope": "runner root filesystem; shared host capacity, not attributable to either database container or its writable layer",
-            "sample_interval_seconds": 1.0,
+            "sample_interval_seconds": 1,
             "sample_count": 19,
             "total_bytes_at_start": 154993672192,
             "free_bytes_at_start": 89624252416,
@@ -490,14 +504,14 @@
             "peak_usage_bytes": 154350387,
             "container_memory_limit_bytes": 8589934592,
             "sample_count": 17,
-            "sample_interval_seconds": 1.0,
+            "sample_interval_seconds": 1,
             "scope": "entire engine benchmark batch: data preparation, warm-ups and all measured workloads; not attributable to an individual SQL statement",
             "source": "docker stats .MemUsage on a Linux GitHub-hosted runner; Docker CLI memory usage subtracts cache",
             "started_at": "2026-12-25T02:44:48.005718+00:00",
             "host_disk_observation": {
               "metric": "host_root_filesystem_free_bytes",
               "scope": "runner root filesystem; shared host capacity, not attributable to either database container or its writable layer",
-              "sample_interval_seconds": 1.0,
+              "sample_interval_seconds": 1,
               "sample_count": 18,
               "total_bytes_at_start": 154993672192,
               "free_bytes_at_start": 90037063680,
@@ -524,7 +538,7 @@
           "host_disk_observation": {
             "metric": "host_root_filesystem_free_bytes",
             "scope": "runner root filesystem; shared host capacity, not attributable to either database container or its writable layer",
-            "sample_interval_seconds": 1.0,
+            "sample_interval_seconds": 1,
             "sample_count": 18,
             "total_bytes_at_start": 154993672192,
             "free_bytes_at_start": 90037063680,
@@ -701,7 +715,7 @@
             "sample_stdev_ms": 17.306,
             "min_ms": 42.393,
             "max_ms": 72.425,
-            "coefficient_of_variation_pct": 33.0
+            "coefficient_of_variation_pct": 33
           },
           "insert": {
             "engine": "postgresql",
@@ -778,7 +792,21 @@
           "mysql_over_postgresql_mean_ratio": 1.113,
           "lower_mean_engine_for_this_run_only": "postgresql"
         }
-      ]
+      ],
+      "runner_profile": {
+        "provider": "GitHub-hosted Actions runner",
+        "os": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+        "architecture": "x86_64",
+        "logical_cpu_count": 4,
+        "host_memory_mib": 15983,
+        "runner_image_os": "ubuntu26",
+        "runner_image_version": "20261214.36.1",
+        "workspace_filesystem_total_bytes": 154993672192,
+        "container_limits": {
+          "cpu_limit_cores": 2,
+          "memory_limit_bytes": 8589934592
+        }
+      }
     },
     {
       "workflow_run_id": "51681757160",
@@ -809,14 +837,14 @@
             "peak_usage_bytes": 601672908,
             "container_memory_limit_bytes": 8589934592,
             "sample_count": 18,
-            "sample_interval_seconds": 1.0,
+            "sample_interval_seconds": 1,
             "scope": "entire engine benchmark batch: data preparation, warm-ups and all measured workloads; not attributable to an individual SQL statement",
             "source": "docker stats .MemUsage on a Linux GitHub-hosted runner; Docker CLI memory usage subtracts cache",
             "started_at": "2026-12-24T22:54:19.911910+00:00",
             "host_disk_observation": {
               "metric": "host_root_filesystem_free_bytes",
               "scope": "runner root filesystem; shared host capacity, not attributable to either database container or its writable layer",
-              "sample_interval_seconds": 1.0,
+              "sample_interval_seconds": 1,
               "sample_count": 19,
               "total_bytes_at_start": 154993672192,
               "free_bytes_at_start": 90037194752,
@@ -827,7 +855,7 @@
           "host_disk_observation": {
             "metric": "host_root_filesystem_free_bytes",
             "scope": "runner root filesystem; shared host capacity, not attributable to either database container or its writable layer",
-            "sample_interval_seconds": 1.0,
+            "sample_interval_seconds": 1,
             "sample_count": 19,
             "total_bytes_at_start": 154993672192,
             "free_bytes_at_start": 90037194752,
@@ -847,14 +875,14 @@
             "peak_usage_bytes": 155923251,
             "container_memory_limit_bytes": 8589934592,
             "sample_count": 17,
-            "sample_interval_seconds": 1.0,
+            "sample_interval_seconds": 1,
             "scope": "entire engine benchmark batch: data preparation, warm-ups and all measured workloads; not attributable to an individual SQL statement",
             "source": "docker stats .MemUsage on a Linux GitHub-hosted runner; Docker CLI memory usage subtracts cache",
             "started_at": "2026-12-24T22:54:55.584963+00:00",
             "host_disk_observation": {
               "metric": "host_root_filesystem_free_bytes",
               "scope": "runner root filesystem; shared host capacity, not attributable to either database container or its writable layer",
-              "sample_interval_seconds": 1.0,
+              "sample_interval_seconds": 1,
               "sample_count": 18,
               "total_bytes_at_start": 154993672192,
               "free_bytes_at_start": 89873965056,
@@ -865,7 +893,7 @@
           "host_disk_observation": {
             "metric": "host_root_filesystem_free_bytes",
             "scope": "runner root filesystem; shared host capacity, not attributable to either database container or its writable layer",
-            "sample_interval_seconds": 1.0,
+            "sample_interval_seconds": 1,
             "sample_count": 18,
             "total_bytes_at_start": 154993672192,
             "free_bytes_at_start": 89873965056,
