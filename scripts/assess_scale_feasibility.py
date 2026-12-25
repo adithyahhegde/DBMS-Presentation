@@ -90,7 +90,7 @@ def _valid_runner_profile(profile: object) -> bool:
     for key in ("os", "architecture", "runner_image_os", "runner_image_version"):
         if not isinstance(profile.get(key), str) or not profile[key].strip():
             return False
-    for key in ("logical_cpu_count", "host_memory_mib", "workspace_filesystem_total_bytes"):
+    for key in ("logical_cpu_count", "host_memory_mib", "workspace_filesystem_total_bytes", "root_filesystem_total_bytes"):
         if not _valid_nonnegative_int(profile.get(key)) or profile[key] <= 0:
             return False
     limits = profile.get("container_limits")
@@ -167,6 +167,9 @@ def assess_catalogue(
                 complete = False
                 break
             if not _valid_storage(storage, engine) or not _valid_host_disk(disk):
+                complete = False
+                break
+            if runner_profile["root_filesystem_total_bytes"] != disk["total_bytes_at_start"]:
                 complete = False
                 break
             host_totals.add(disk["total_bytes_at_start"])
