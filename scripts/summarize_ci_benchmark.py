@@ -44,7 +44,10 @@ def normalize_runner_profile(hosted_runner: object, root_filesystem_total_bytes:
         "runner_image_version": hosted_runner["runner_image_version"],
         "workspace_filesystem_total_bytes": hosted_runner["workspace_filesystem_total_bytes"],
         "root_filesystem_total_bytes": root_filesystem_total_bytes,
-        "container_limits": limits,
+        "container_limits": {
+            "cpu_limit_cores": float(limits["cpu_limit_cores"]),
+            "memory_limit_bytes": limits["memory_limit_bytes"],
+        },
     }
 
 
