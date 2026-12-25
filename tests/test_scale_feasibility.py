@@ -70,11 +70,14 @@ class ScaleFeasibilityTests(unittest.TestCase):
         self.assertEqual(report["screening_projection"]["projected_additional_combined_volume_bytes"], 1_160_000_000)
         self.assertIn("never starts a benchmark", report["claim_boundary"])
 
-    def test_capacity_spec_mismatch_blocks_manual_review(self):
-        runs = [make_run("16", total=154_993_672_192), make_run("17", total=154_993_672_192), make_run("18", total=154_993_672_192)]
+    def test_large_root_filesystem_total_does_not_conflict_with_free_space_guarantee(self):
+        runs = [make_run("16", total=154_993_672_192, free=89_000_000_000),
+                make_run("17", total=154_993_672_192, free=89_000_000_000),
+                make_run("18", total=154_993_672_192, free=89_000_000_000)]
         report = assess_catalogue({"runs": runs}, 3_000_000)
-        self.assertEqual(report["decision"], "blocked")
-        self.assertTrue(any("do not reconcile" in item for item in report["blockers"]))
+        self.assertEqual(report["decision"], "eligible_for_manual_trial_review")
+        self.assertEqual(report["screening_projection"]["documented_runner_free_space_guarantee_bytes"], 14_000_000_000)
+        self.assertEqual(report["screening_projection"]["conservative_free_space_basis_bytes"], 14_000_000_000)
 
     def test_missing_engine_storage_observation_does_not_count(self):
         run = make_run("16")
@@ -137,7 +140,7 @@ class ScaleFeasibilityTests(unittest.TestCase):
         report = assess_catalogue(catalogue, 3_000_000)
         self.assertEqual(report["decision"], "blocked")
         self.assertEqual(report["independent_storage_sessions"], 1)
-        self.assertTrue(any("do not reconcile" in item for item in report["blockers"]))
+        self.assertTrue(any("3 are required" in item for item in report["blockers"]))
 
     def test_invalid_storage_source_is_not_counted(self):
         runs = [make_run("16"), make_run("17"), make_run("18")]
