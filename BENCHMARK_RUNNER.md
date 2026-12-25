@@ -53,7 +53,7 @@ The wrapper `scripts/run_ci_benchmark.py` samples the database container's Docke
 
 After both engines finish, `scripts/summarize_ci_benchmark.py` validates that the paired run contains exactly 18 completed measurements per engine, three repetitions for each of the six workloads, matching source/run provenance, identical timing boundaries, and internally consistent batch-memory metadata. It emits `paired-summary.json` and `paired-summary.csv` with mean, median, sample standard deviation, min/max and coefficient of variation per engine/workload, plus a descriptive per-workload mean ratio. It does not declare an overall winner. The workflow retains the complete artifact for 90 days.
 
-This path requires no local database installation and no paid external database service. It is not a public API and does not feed results into the dashboard automatically. Download and preserve the artifact before its retention period expires.
+This path requires no local database installation and no paid external database service. It is not a public API. On a successful main-branch run, the workflow validates and publishes the paired summary to the static dashboard catalogue; raw per-repetition CSVs and full metadata remain in the Actions artifact. Download and preserve the artifact before its 90-day retention period expires.
 
 
 ## Combining independent paired sessions
@@ -63,3 +63,15 @@ Download at least two separate workflow artifacts and extract each `paired-summa
     python scripts/summarize_sessions.py run-5/paired-summary.json run-6/paired-summary.json --output-dir multi-session-results
 
 The output contains JSON and CSV. Each session's six per-workload means are the aggregation units. Three repetitions inside one workflow are first summarized by that workflow and are never counted as three independent sessions. The script rejects duplicate workflow run IDs, different scales, incomplete workload sets, and mismatched schema/timing boundaries. It preserves run-level memory observations separately. It does not calculate p-values or an overall winner.
+
+
+## Larger-scale storage preflight
+
+The hosted workflow remains restricted to 1M rows. Do not change its scale until the storage evidence screen passes and a separate manual review approves a guarded trial.
+
+Run:
+
+    python scripts/assess_scale_feasibility.py --target-scale 3000000
+    python scripts/assess_scale_feasibility.py --target-scale 5000000
+
+The tool reads `data/recorded-results.json`, requires at least three independent 1M paired sessions with database data-volume and host-disk observations for both engines, checks version consistency and compares observed root-filesystem capacity with the documented runner SSD specification. It emits a screening projection using the worst observed per-engine 1M volume growth and a 30% reserve. This linear estimate is not a measured larger-scale footprint. A passing result is only `eligible_for_manual_trial_review`; the tool never starts a benchmark or enables a scale. See [SCALE_FEASIBILITY.md](SCALE_FEASIBILITY.md) for the assumptions and current blockers.

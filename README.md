@@ -114,3 +114,14 @@ The tool requires at least two distinct workflow run IDs and matching scale, sch
 
 
 The independent-session CLI also writes `multi-session-resources.csv`. This companion file contains one row per engine/session/resource observation and keeps `batch_memory` distinct from `host_disk_headroom`; values are raw bytes with explicit units, sample counts and measurement scopes. Legacy sessions without disk instrumentation remain usable and simply contribute no host-disk row.
+
+
+## Larger-scale feasibility gate
+
+The hosted paired workflow remains 1M-only. A new read-only preflight screens whether a 3M or 5M trial merits manual review:
+
+```bash
+python scripts/assess_scale_feasibility.py --target-scale 3000000
+```
+
+It requires three independent paired sessions with database-specific storage and host-disk observations for both engines, checks engine-version consistency and flags unresolved runner-capacity evidence. It uses a clearly labelled linear screening estimate and a safety reserve; it never launches a benchmark or automatically enables a larger scale. See [SCALE_FEASIBILITY.md](SCALE_FEASIBILITY.md). As of 25 December 2026, only workflow #16 has complete database-volume observations, and the recorded root-filesystem total does not reconcile with the documented standard runner SSD specification. Both 3M and 5M therefore remain blocked.

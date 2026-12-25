@@ -1,0 +1,213 @@
+#!/usr/bin/env python3
+"""Conservative, non-authorizing storage preflight for a larger DB benchmark scale."""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import sys
+from pathlib import Path
+
+BASE_SCALE = 1_000_000
+ENGINES = ("mysql", "postgresql")
+
+
+def _valid_nonnegative_int(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
+def assess_catalogue(
+    catalogue: dict,
+    target_scale: int,
+    minimum_sessions: int = 3,
+    documented_runner_ssd_gb: float = 14.0,
+    safety_reserve_fraction: float = 0.30,
+) -> dict:
+    if target_scale not in (3_000_000, 5_000_000):
+        raise ValueError("target_scale must be 3,000,000 or 5,000,000")
+    if minimum_sessions < 2:
+        raise ValueError("minimum_sessions must be at least 2")
+    if not math.isfinite(documented_runner_ssd_gb) or documented_runner_ssd_gb <= 0:
+        raise ValueError("documented_runner_ssd_gb must be positive")
+    if not 0 < safety_reserve_fraction < 1:
+        raise ValueError("safety_reserve_fraction must be between 0 and 1")
+
+    runs = catalogue.get("runs")
+    if not isinstance(runs, list):
+        raise ValueError("catalogue.runs must be an array")
+
+    candidates = []
+    seen = set()
+    for run in runs:
+        if not isinstance(run, dict) or run.get("scale_rows") != BASE_SCALE:
+            continue
+        run_id = str(run.get("workflow_run_id", "")).strip()
+        engines = run.get("engines")
+        method = run.get("method")
+        if not run_id or run_id in seen or not isinstance(engines, dict) or not isinstance(method, dict):
+            continue
+        if method.get("repetitions") != 3 or method.get("warmups") != 1:
+            continue
+        if not all(isinstance(method.get(key), str) and method[key].strip() for key in ("schema", "timing_boundary")):
+            continue
+        observations = {}
+        complete = True
+        for engine in ENGINES:
+            engine_record = engines.get(engine)
+            storage = engine_record.get("database_storage_observation") if isinstance(engine_record, dict) else None
+            disk = engine_record.get("host_disk_observation") if isinstance(engine_record, dict) else None
+            if not isinstance(storage, dict) or not isinstance(disk, dict):
+                complete = False
+                break
+            if storage.get("metric") != "database_data_volume_bytes" or storage.get("engine") != engine:
+                complete = False
+                break
+            if storage.get("sampling_method") != "two boundary snapshots only; not a peak or time-series measurement":
+                complete = False
+                break
+            if disk.get("metric") != "host_root_filesystem_free_bytes" or "runner root filesystem" not in str(disk.get("scope", "")):
+                complete = False
+                break
+            if not isinstance(disk.get("sample_count"), int) or isinstance(disk.get("sample_count"), bool) or disk["sample_count"] < 2:
+                complete = False
+                break
+            interval = disk.get("sample_interval_seconds")
+            if not isinstance(interval, (int, float)) or isinstance(interval, bool) or not math.isfinite(interval) or interval < 0.5:
+                complete = False
+                break
+            fields = ("volume_bytes_at_start", "volume_bytes_at_end")
+            growth_value = storage.get("volume_growth_bytes")
+            if any(not _valid_nonnegative_int(storage.get(key)) for key in fields) or not isinstance(growth_value, int) or isinstance(growth_value, bool):
+                complete = False
+                break
+            disk_fields = ("total_bytes_at_start", "free_bytes_at_start", "minimum_free_bytes_observed", "free_bytes_at_end")
+            if any(not _valid_nonnegative_int(disk.get(key)) for key in disk_fields):
+                complete = False
+                break
+            total = disk["total_bytes_at_start"]
+            if total <= 0 or any(disk[key] > total for key in disk_fields[1:]):
+                complete = False
+                break
+            if disk["minimum_free_bytes_observed"] > min(disk["free_bytes_at_start"], disk["free_bytes_at_end"]):
+                complete = False
+                break
+            if storage["volume_growth_bytes"] != storage["volume_bytes_at_end"] - storage["volume_bytes_at_start"]:
+                complete = False
+                break
+            observations[engine] = {
+                "version": engine_record.get("version"),
+                "growth_bytes": storage["volume_growth_bytes"],
+                "end_bytes": storage["volume_bytes_at_end"],
+                "host_total_bytes": total,
+                "host_minimum_free_bytes": disk["minimum_free_bytes_observed"],
+            }
+        if complete:
+            seen.add(run_id)
+            candidates.append({
+                "workflow_run_id": run_id,
+                "method": {key: method[key] for key in ("schema", "timing_boundary", "repetitions", "warmups")},
+                "engines": observations,
+            })
+
+    blockers = []
+    if len(candidates) < minimum_sessions:
+        blockers.append(
+            f"Only {len(candidates)} independent 1M sessions have complete database-volume and host-disk observations; {minimum_sessions} are required."
+        )
+
+    method_signatures = {
+        (item["method"]["schema"], item["method"]["timing_boundary"],
+         item["method"]["repetitions"], item["method"]["warmups"])
+        for item in candidates
+    }
+    if len(method_signatures) > 1:
+        blockers.append("Storage-observed sessions use different schema, timing-boundary or repetition/warm-up methods.")
+
+    versions = {}
+    growth = {}
+    for engine in ENGINES:
+        values = [item["engines"][engine] for item in candidates]
+        versions[engine] = sorted({item["version"] for item in values if item["version"]})
+        if len(versions[engine]) != 1 or any(not item["version"] for item in values):
+            blockers.append(f"{engine}: exact engine version is missing or differs across storage-observed sessions.")
+        if any(item["growth_bytes"] < 0 for item in values):
+            blockers.append(f"{engine}: negative data-volume growth prevents a conservative projection.")
+        growth[engine] = max((item["growth_bytes"] for item in values), default=None)
+
+    totals = [item["engines"][engine]["host_total_bytes"] for item in candidates for engine in ENGINES]
+    min_free = [item["engines"][engine]["host_minimum_free_bytes"] for item in candidates for engine in ENGINES]
+    documented_bytes = int(documented_runner_ssd_gb * 1_000_000_000)
+    observed_total_range = [min(totals), max(totals)] if totals else None
+    capacity_basis_consistent = bool(totals) and all(
+        abs(value - documented_bytes) / documented_bytes <= 0.25 for value in totals
+    )
+    if totals and not capacity_basis_consistent:
+        blockers.append(
+            "Observed root-filesystem totals do not reconcile with the documented runner SSD capacity; shared host free-space values cannot yet be used as a capacity authorization basis."
+        )
+
+    ratio = target_scale / BASE_SCALE
+    projected_extra = None
+    conservative_minimum_free = min(min_free) if min_free else None
+    reserve_bytes = int(documented_bytes * safety_reserve_fraction)
+    if all(growth[engine] is not None for engine in ENGINES):
+        projected_extra = sum(growth[engine] * (ratio - 1) for engine in ENGINES)
+    if projected_extra is not None and conservative_minimum_free is not None:
+        usable_headroom = max(0, conservative_minimum_free - reserve_bytes)
+        if projected_extra > usable_headroom:
+            blockers.append("Linear screening projection exceeds observed headroom after the configured safety reserve.")
+
+    return {
+        "record_type": "scale_feasibility_preflight",
+        "result_type": "empirical_storage_evidence_screening_not_a_capacity_guarantee",
+        "target_scale_rows": target_scale,
+        "base_scale_rows": BASE_SCALE,
+        "independent_storage_sessions": len(candidates),
+        "required_independent_storage_sessions": minimum_sessions,
+        "workflow_run_ids": [item["workflow_run_id"] for item in candidates],
+        "engine_versions": versions,
+        "method_signatures": [list(signature) for signature in sorted(method_signatures)],
+        "worst_observed_1m_volume_growth_bytes": growth,
+        "screening_projection": {
+            "method": "worst observed 1M data-volume growth per engine multiplied by the additional scale factor; screening only, not a measured larger-scale result",
+            "projected_additional_combined_volume_bytes": projected_extra,
+            "observed_minimum_host_free_bytes_across_sessions": conservative_minimum_free,
+            "documented_runner_ssd_bytes": documented_bytes,
+            "observed_root_filesystem_total_range_bytes": observed_total_range,
+            "safety_reserve_fraction": safety_reserve_fraction,
+            "safety_reserve_bytes": reserve_bytes,
+        },
+        "decision": "eligible_for_manual_trial_review" if not blockers else "blocked",
+        "blockers": blockers,
+        "claim_boundary": "This preflight never starts a benchmark and never authorizes a scale automatically. A passing screen only permits a separately reviewed, guarded trial. Boundary storage snapshots are not peak storage measurements; linear scaling is an assumption to screen feasibility, not a result.",
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--catalogue", type=Path, default=Path("data/recorded-results.json"))
+    parser.add_argument("--target-scale", type=int, choices=(3_000_000, 5_000_000), required=True)
+    parser.add_argument("--minimum-sessions", type=int, default=3)
+    parser.add_argument("--documented-runner-ssd-gb", type=float, default=14.0)
+    parser.add_argument("--safety-reserve-fraction", type=float, default=0.30)
+    parser.add_argument("--output", type=Path)
+    args = parser.parse_args()
+    try:
+        catalogue = json.loads(args.catalogue.read_text(encoding="utf-8"))
+        report = assess_catalogue(
+            catalogue, args.target_scale, args.minimum_sessions,
+            args.documented_runner_ssd_gb, args.safety_reserve_fraction,
+        )
+    except (OSError, json.JSONDecodeError, ValueError) as exc:
+        print(f"Preflight failed: {exc}", file=sys.stderr)
+        return 2
+    rendered = json.dumps(report, indent=2)
+    if args.output:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(rendered + "\n", encoding="utf-8")
+    print(rendered)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
