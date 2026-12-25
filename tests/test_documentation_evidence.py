@@ -67,6 +67,18 @@ class DocumentationEvidenceTests(unittest.TestCase):
         self.assertNotIn("three cold-start runs, no warm-up", spec)
         self.assertNotIn("grocery-store schema normalized to 3NF", spec)
 
+    def test_runner_ssd_capacity_is_not_misrepresented_as_free_space(self):
+        for filename in ("README.md", "BENCHMARK_RUNNER.md", "SCALE_FEASIBILITY.md"):
+            content = (ROOT / filename).read_text()
+            self.assertNotIn("14 GB guaranteed-free-space baseline", content)
+            self.assertNotIn("14 GB free guaranteed", content)
+        report = (ROOT / "SCALE_FEASIBILITY.md").read_text()
+        self.assertIn("Not currently reviewable", report)
+        self.assertIn("previous report is superseded", report)
+        progress = (ROOT / "PROGRESS.md").read_text()
+        self.assertIn("Correct runner SSD-capacity interpretation", progress)
+        self.assertIn("not a valid current assumption", progress)
+
     def test_catalogue_contains_only_1m_timing_sessions(self):
         self.assertTrue(self.runs)
         self.assertEqual(len(self.runs), len(self.catalogue["runs"]))
