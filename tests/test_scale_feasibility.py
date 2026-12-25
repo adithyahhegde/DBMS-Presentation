@@ -145,11 +145,11 @@ class ScaleFeasibilityTests(unittest.TestCase):
         path = Path(__file__).resolve().parents[1] / "data" / "recorded-results.json"
         catalogue = json.loads(path.read_text(encoding="utf-8"))
         report = assess_catalogue(catalogue, 3_000_000)
-        self.assertEqual(report["decision"], "blocked")
-        self.assertEqual(report["independent_storage_sessions"], 2)
+        self.assertEqual(report["decision"], "eligible_for_manual_trial_review")
+        self.assertEqual(report["independent_storage_sessions"], 3)
         self.assertEqual(report["comparable_runner_profile_count"], 1)
         self.assertEqual(report["runner_profile"]["runner_image_version"], "20261214.36.1")
-        self.assertTrue(any("3 are required" in item for item in report["blockers"]))
+        self.assertEqual(report["blockers"], [])
 
     def test_invalid_storage_source_is_not_counted(self):
         runs = [make_run("16"), make_run("17"), make_run("18")]
