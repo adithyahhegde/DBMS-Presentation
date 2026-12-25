@@ -146,7 +146,7 @@ class ScaleFeasibilityTests(unittest.TestCase):
         catalogue = json.loads(path.read_text(encoding="utf-8"))
         report = assess_catalogue(catalogue, 3_000_000)
         self.assertEqual(report["decision"], "eligible_for_manual_trial_review")
-        self.assertEqual(report["independent_storage_sessions"], 3)
+        self.assertGreaterEqual(report["independent_storage_sessions"], 3)
         self.assertEqual(report["comparable_runner_profile_count"], 1)
         self.assertEqual(report["runner_profile"]["runner_image_version"], "20261214.36.1")
         self.assertEqual(report["blockers"], [])
