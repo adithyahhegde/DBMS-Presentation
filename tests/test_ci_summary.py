@@ -40,7 +40,7 @@ class PairedSummaryTests(unittest.TestCase):
                     "sampling_method": "two boundary snapshots only; not a peak or time-series measurement",
                     "volume_bytes_at_start": 100, "volume_bytes_at_end": 900, "volume_growth_bytes": 800,
                     "container_writable_layer_bytes_at_start": 20, "container_writable_layer_bytes_at_end": 35,
-                    "container_writable_layer_growth_bytes": 15}}
+                    "container_writable_layer_growth_bytes": 15}
             }
             (self.directory / f"{stem}.metadata.json").write_text(json.dumps(metadata))
             resources = {"engine": engine, "scale_rows": 1_000_000,
