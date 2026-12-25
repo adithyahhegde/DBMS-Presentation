@@ -707,3 +707,15 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - Updated README cohort provenance to include workflow run #15. The resource CSV remains separate from the workload timing CSV; batch memory and shared host disk headroom remain distinct record types.
 - The corrected branch head is `c8520540c1872a9f614033a75b688b6185f4c517` at the time of this entry; CI for the latest branch updates is running. Do not merge or claim the browser suite passed until the new run completes.
 - No new benchmark was executed, no empirical values were modified, and no deployment was performed.
+
+
+## 2026-12-25 — Merge and synchronize independent-session resource export
+
+- PR #2 (independent-session resource CSV) was merged after all three required workflows completed successfully on head commit 7b671b64b318167e5a8621d78f62e44c11a7b89f.
+- Chromium dashboard workflow 51696723628 completed successfully, including the real-browser test step. Runner/API/live-client workflow 51696723611 completed successfully; the CLI integration test generated JSON, workload CSV and resource CSV. Separate API workflow 51696723585 completed successfully.
+- Squash merge commit: 7e28b046011cc151df984f3470bca152f3111ba0.
+- Reconciled two stale statements in BENCHMARK_SPEC.md that still described a two- or five-session cohort. The current catalogue contains six validated 1M sessions: workflow runs 6, 8, 12, 13, 14 and 15. No measurements were added or changed by this documentation correction.
+- Rechecked current GitHub public-runner documentation: standard public Linux runners are 4 vCPU, 16 GB RAM and 14 GB SSD, with standard usage free and unlimited for public repositories. Larger 4-vCPU Ubuntu runners with 16 GB RAM and 150 GB SSD are documented as larger-runner configurations; they are not assumed available under the current no-cost setup.
+- Rechecked DBMSBenchmarker documentation: it separates connection, execution and transfer timing; supports warm-up and repeated runs; and offers mean, median, spread and result-set comparison. This reinforces explicit timing boundaries and descriptive session-level aggregation.
+- Re-read wpgaurav/design-slop SKILL.md, symptom catalogue and before/after examples; agshinrajabov/no-slop-design SKILL.md; and samber/cc-skills frontend-design-deslop SKILL.md. The current dashboard design was left unchanged because this milestone addresses evidence consistency, not presentation styling.
+- No benchmark was triggered. No new empirical measurements are claimed. 3M/5M remain disabled pending database-specific volume accounting and a controlled capacity trial. GitHub Pages and the API remain undeployed.
