@@ -719,3 +719,29 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - Rechecked DBMSBenchmarker documentation: it separates connection, execution and transfer timing; supports warm-up and repeated runs; and offers mean, median, spread and result-set comparison. This reinforces explicit timing boundaries and descriptive session-level aggregation.
 - Re-read wpgaurav/design-slop SKILL.md, symptom catalogue and before/after examples; agshinrajabov/no-slop-design SKILL.md; and samber/cc-skills frontend-design-deslop SKILL.md. The current dashboard design was left unchanged because this milestone addresses evidence consistency, not presentation styling.
 - No benchmark was triggered. No new empirical measurements are claimed. 3M/5M remain disabled pending database-specific volume accounting and a controlled capacity trial. GitHub Pages and the API remain undeployed.
+
+
+## 2026-12-25 — Database-specific storage footprint instrumentation
+
+### Implemented on feature branch
+- Inspected the latest main commits, current benchmark runner, service-container workflow, paired summarizer, publisher, tests and current benchmark specification before implementation.
+- Added Docker inspection of each engine's exact data mount: PostgreSQL `/var/lib/postgresql/data` and MySQL `/var/lib/mysql`. The wrapper resolves the mount source from container metadata and measures that source with host-side `du -sb`; it also records Docker's container writable-layer size.
+- Captures only two snapshots per engine: immediately before destructive preparation and immediately after all workloads. Records start/end bytes and deltas for the database volume and writable layer. This avoids repeated recursive disk scans during timed workloads.
+- Fails closed if the expected database data mount cannot be identified or measured; shared root-filesystem free space is never substituted for database storage.
+- Propagates the storage observation through resource JSON, paired-summary validation and the published catalogue. The publisher rejects missing or inconsistent database-specific storage metadata.
+- Added unit tests for exact mount resolution, missing-mount rejection, boundary growth calculation, paired resource consistency and publisher rejection.
+- Updated runner/specification documentation and README to define this as scale-feasibility evidence only, not a query-performance metric or peak disk measurement.
+
+### Verification boundary
+- Branch: `feature/database-volume-accounting`.
+- Latest branch commit: `53691638fe07a330da9f1e3bf1435f62665d76cb` before the final test/documentation corrections; current branch head must be read from GitHub.
+- Changes are committed but CI has not yet been run against the final branch head. No Python, API or browser test pass is claimed.
+- No database benchmark was triggered and no empirical catalogue values were changed. Existing historical sessions do not contain database-volume measurements and are not backfilled.
+- No 3M/5M capacity claim is made. Boundary growth from repeated 1M runs and an explicit safety margin are still required before a larger trial.
+- No Pages/API deployment was performed.
+
+### Current external checks
+- GitHub's current documentation lists standard public Linux runners as 4 vCPU, 16 GB RAM and 14 GB SSD; public-repository standard runner use is free and unlimited. Larger runners are separately documented and are not assumed to be included in the no-cost baseline.
+- The 2025 reference paper describes a four-engine, 1M–5M comparison; this implementation remains a two-engine, simplified-schema partial replication.
+- DBMSBenchmarker separates connection, execution and result-transfer timers and supports repeated runs and aggregation. Our existing client-fetch boundary remains explicitly documented.
+- Re-read wpgaurav/design-slop `SKILL.md`, symptom catalogue and before/after examples; agshinrajabov/no-slop-design `SKILL.md`; and samber/cc-skills frontend-design-deslop `SKILL.md`. The existing `DESIGN.md` already answers audience, hierarchy and product-state needs; no cosmetic UI change was warranted for this instrumentation milestone.
