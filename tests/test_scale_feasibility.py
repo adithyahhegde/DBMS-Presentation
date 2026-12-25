@@ -67,7 +67,9 @@ class ScaleFeasibilityTests(unittest.TestCase):
     def test_current_one_storage_session_is_blocked(self):
         report = assess_catalogue({"runs": [make_run("16")]}, 3_000_000)
         self.assertEqual(report["decision"], "blocked")
-        self.assertEqual(report["independent_storage_sessions"], 1)
+        self.assertEqual(report["independent_storage_sessions"], 2)
+        self.assertEqual(report["comparable_runner_profile_count"], 1)
+        self.assertEqual(report["runner_profile"]["runner_image_version"], "20261214.36.1")
         self.assertTrue(any("3 are required" in item for item in report["blockers"]))
 
     def test_three_consistent_sessions_can_be_eligible_for_manual_review(self):
