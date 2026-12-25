@@ -84,6 +84,24 @@ def _valid_host_disk(disk: object) -> bool:
     )
 
 
+def _valid_runner_profile(profile: object) -> bool:
+    if not isinstance(profile, dict) or profile.get("provider") != "GitHub-hosted Actions runner":
+        return False
+    for key in ("os", "architecture", "runner_image_os", "runner_image_version"):
+        if not isinstance(profile.get(key), str) or not profile[key].strip():
+            return False
+    for key in ("logical_cpu_count", "host_memory_mib", "workspace_filesystem_total_bytes"):
+        if not _valid_nonnegative_int(profile.get(key)) or profile[key] <= 0:
+            return False
+    limits = profile.get("container_limits")
+    if not isinstance(limits, dict):
+        return False
+    cpu, memory = limits.get("cpu_limit_cores"), limits.get("memory_limit_bytes")
+    if not isinstance(cpu, (int, float)) or isinstance(cpu, bool) or not math.isfinite(cpu) or cpu <= 0:
+        return False
+    return _valid_nonnegative_int(memory) and memory > 0
+
+
 def assess_catalogue(
     catalogue: dict,
     target_scale: int,
@@ -126,7 +144,8 @@ def assess_catalogue(
             continue
         engines = run.get("engines")
         method = run.get("method")
-        if not isinstance(engines, dict) or not isinstance(method, dict):
+        runner_profile = run.get("runner_profile")
+        if not isinstance(engines, dict) or not isinstance(method, dict) or not _valid_runner_profile(runner_profile):
             continue
         if method.get("repetitions") != 3 or method.get("warmups") != 1:
             continue
@@ -163,6 +182,7 @@ def assess_catalogue(
             candidates.append({
                 "workflow_run_id": run_id,
                 "source_revision": source_revision,
+                "runner_profile": runner_profile,
                 "method": {key: method[key] for key in ("schema", "timing_boundary", "repetitions", "warmups")},
                 "engines": observations,
             })
@@ -182,6 +202,12 @@ def assess_catalogue(
     }
     if len(method_signatures) > 1:
         blockers.append("Storage-observed sessions use different schema, timing-boundary or repetition/warm-up methods.")
+    runner_profile_signatures = {
+        json.dumps(item["runner_profile"], sort_keys=True, separators=(",", ":"))
+        for item in candidates
+    }
+    if len(runner_profile_signatures) > 1:
+        blockers.append("Storage-observed sessions use different runner image, OS, architecture, host resources, workspace capacity or database-container limits.")
 
     versions = {}
     growth = {}
@@ -230,6 +256,8 @@ def assess_catalogue(
         "source_revisions": [item["source_revision"] for item in candidates],
         "engine_versions": versions,
         "method_signatures": [list(signature) for signature in sorted(method_signatures)],
+        "comparable_runner_profile_count": len(runner_profile_signatures),
+        "runner_profile": candidates[0]["runner_profile"] if candidates and len(runner_profile_signatures) == 1 else None,
         "worst_observed_1m_volume_growth_bytes": growth,
         "worst_observed_1m_writable_layer_growth_bytes": writable_growth,
         "screening_projection": {
