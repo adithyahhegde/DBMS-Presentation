@@ -60,11 +60,19 @@ def assess_catalogue(
             if storage.get("sampling_method") != "two boundary snapshots only; not a peak or time-series measurement":
                 complete = False
                 break
-            if disk.get("metric") != "host_root_filesystem_free_bytes":
+            if disk.get("metric") != "host_root_filesystem_free_bytes" or "runner root filesystem" not in str(disk.get("scope", "")):
                 complete = False
                 break
-            fields = ("volume_bytes_at_start", "volume_bytes_at_end", "volume_growth_bytes")
-            if any(not _valid_nonnegative_int(storage.get(key)) for key in fields):
+            if not isinstance(disk.get("sample_count"), int) or isinstance(disk.get("sample_count"), bool) or disk["sample_count"] < 2:
+                complete = False
+                break
+            interval = disk.get("sample_interval_seconds")
+            if not isinstance(interval, (int, float)) or isinstance(interval, bool) or not math.isfinite(interval) or interval < 0.5:
+                complete = False
+                break
+            fields = ("volume_bytes_at_start", "volume_bytes_at_end")
+            growth_value = storage.get("volume_growth_bytes")
+            if any(not _valid_nonnegative_int(storage.get(key)) for key in fields) or not isinstance(growth_value, int) or isinstance(growth_value, bool):
                 complete = False
                 break
             disk_fields = ("total_bytes_at_start", "free_bytes_at_start", "minimum_free_bytes_observed", "free_bytes_at_end")
@@ -103,7 +111,7 @@ def assess_catalogue(
     for engine in ENGINES:
         values = [item["engines"][engine] for item in candidates]
         versions[engine] = sorted({item["version"] for item in values if item["version"]})
-        if len(versions[engine]) != 1 or len(values) != len(candidates):
+        if len(versions[engine]) != 1 or any(not item["version"] for item in values):
             blockers.append(f"{engine}: exact engine version is missing or differs across storage-observed sessions.")
         if any(item["growth_bytes"] < 0 for item in values):
             blockers.append(f"{engine}: negative data-volume growth prevents a conservative projection.")
