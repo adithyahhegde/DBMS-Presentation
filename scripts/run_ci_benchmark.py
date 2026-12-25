@@ -72,7 +72,7 @@ def docker_storage_snapshot(container_id: str, engine: str) -> dict:
     if not mount or not mount.get("Source"):
         raise RuntimeError(f"Expected database data mount {data_directory} was not found; refusing to report host disk as database storage.")
     du = subprocess.run(
-        ["du", "-sb", "--", mount["Source"]],
+        ["sudo", "du", "-sb", "--", mount["Source"]],
         check=True, capture_output=True, text=True,
     )
     try:
@@ -96,7 +96,7 @@ def storage_observation(start: dict, end: dict, engine: str) -> dict:
     return {
         "metric": "database_data_volume_bytes",
         "scope": "database data mount size measured at engine-batch boundaries; excludes transient peak usage and shared host filesystem overhead",
-        "source": "host-side du -sb of the exact Docker mount source identified by docker inspect; Docker SizeRw for the container writable layer",
+        "source": "sudo du -sb of the exact Docker mount source identified by docker inspect; Docker SizeRw for the container writable layer",
         "engine": engine,
         "data_directory": start["data_directory"],
         "mount_type": start["mount_type"],
