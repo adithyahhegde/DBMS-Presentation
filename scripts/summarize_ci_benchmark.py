@@ -169,6 +169,62 @@ def validate_engine(directory: Path, engine: str, scale: int) -> tuple[dict, lis
     return metadata, rows, resources
 
 
+
+def validate_3m_guard_evidence(directory: Path, engine_order: list[str]) -> dict:
+    """Require the eligible preflight and both successful live guard reports."""
+    if len(engine_order) != 2 or set(engine_order) != set(EXPECTED_ENGINES):
+        raise ValueError("3M engine order must contain MySQL and PostgreSQL exactly once.")
+    preflight = read_json(directory / "scale-feasibility-3m.json")
+    if preflight.get("record_type") != "scale_feasibility_preflight" or preflight.get("target_scale_rows") != 3_000_000:
+        raise ValueError("3M evidence preflight has the wrong record type or target scale.")
+    if preflight.get("decision") != "eligible_for_manual_trial_review" or preflight.get("blockers") != []:
+        raise ValueError("3M evidence preflight is blocked or contains blockers.")
+    required, observed = preflight.get("required_independent_storage_sessions"), preflight.get("independent_storage_sessions")
+    if not isinstance(required, int) or isinstance(required, bool) or required < 3 or not isinstance(observed, int) or isinstance(observed, bool) or observed < required:
+        raise ValueError("3M preflight has insufficient independent storage sessions.")
+    ids = preflight.get("workflow_run_ids")
+    if not isinstance(ids, list) or len(ids) != observed or len(set(map(str, ids))) != observed:
+        raise ValueError("3M preflight workflow IDs must uniquely identify every counted storage session.")
+    if preflight.get("comparable_runner_profile_count") != 1:
+        raise ValueError("3M preflight must identify exactly one comparable runner profile.")
+    tolerance, memory_range = preflight.get("host_memory_profile_tolerance_mib"), preflight.get("host_memory_mib_range")
+    if tolerance != 1 or not isinstance(memory_range, list) or len(memory_range) != 2 or any(not isinstance(v, int) or isinstance(v, bool) for v in memory_range) or memory_range[1] - memory_range[0] > tolerance:
+        raise ValueError("3M preflight host-memory profile evidence exceeds the 1 MiB tolerance.")
+    growth = preflight.get("worst_observed_1m_volume_growth_bytes")
+    if not isinstance(growth, dict) or any(not isinstance(growth.get(e), int) or isinstance(growth.get(e), bool) or growth[e] < 0 for e in EXPECTED_ENGINES):
+        raise ValueError("3M preflight lacks valid per-engine storage growth evidence.")
+    projected_both = sum(growth[e] for e in EXPECTED_ENGINES) * 2
+    projection = preflight.get("screening_projection", {}).get("projected_additional_combined_volume_bytes")
+    if not isinstance(projection, (int, float)) or isinstance(projection, bool) or not math.isfinite(projection) or projection != projected_both:
+        raise ValueError("3M preflight projection does not match the per-engine evidence.")
+
+    def check_guard(filename: str, expected_engines: list[str]) -> dict:
+        report = read_json(directory / filename)
+        if report.get("record_type") != "live_scale_capacity_guard" or report.get("target_scale_rows") != 3_000_000:
+            raise ValueError(f"{filename} is not a 3M live capacity guard report.")
+        if report.get("decision") != "pass":
+            raise ValueError(f"{filename} did not pass.")
+        if report.get("remaining_engines") != expected_engines:
+            raise ValueError(f"{filename} does not cover the expected remaining engine order.")
+        projected = sum(growth[e] for e in expected_engines) * 2
+        reserve, required_free, observed_free = (report.get(k) for k in ("safety_reserve_bytes", "required_free_bytes", "observed_live_root_free_bytes"))
+        if any(not isinstance(v, int) or isinstance(v, bool) for v in (reserve, required_free, observed_free)):
+            raise ValueError(f"{filename} contains invalid byte measurements.")
+        if reserve <= 0 or report.get("projected_additional_database_volume_bytes") != projected:
+            raise ValueError(f"{filename} projection or safety reserve is inconsistent.")
+        if required_free != projected + reserve or observed_free < required_free:
+            raise ValueError(f"{filename} free-space arithmetic does not support its pass decision.")
+        if "not a capacity guarantee" not in report.get("claim_boundary", ""):
+            raise ValueError(f"{filename} must preserve the capacity-guarantee limitation.")
+        return report
+
+    first = check_guard("scale-guard-before-first.json", engine_order)
+    second = check_guard("scale-guard-before-second.json", [engine_order[1]])
+    if first["safety_reserve_bytes"] != second["safety_reserve_bytes"]:
+        raise ValueError("The two 3M guards must use the same safety reserve.")
+    return {"record_type":"validated_3m_guard_evidence","independent_storage_sessions":observed,"workflow_run_ids":[str(v) for v in ids],"host_memory_mib_range":memory_range,"screening_projection_bytes":projected_both,"first_guard":first,"second_guard":second,"claim_boundary":"Both live disk guards passed; this remains a safeguard, not a capacity guarantee or measured scale result."}
+
+
 def summarize(directory: Path, scale: int) -> tuple[dict, list[dict]]:
     runs = {engine: validate_engine(directory, engine, scale) for engine in EXPECTED_ENGINES}
     mysql_meta, mysql_rows, _ = runs["mysql"]
@@ -188,6 +244,9 @@ def summarize(directory: Path, scale: int) -> tuple[dict, list[dict]]:
     if mysql_meta.get("run_id") == pg_meta.get("run_id"):
         raise ValueError("Each engine must have a distinct run ID")
 
+    guard_evidence = None
+    if scale == 3_000_000:
+        guard_evidence = validate_3m_guard_evidence(directory, mysql_meta.get("engine_order", "").split(","))
     measurements = {"mysql": mysql_rows, "postgresql": pg_rows}
     detail_rows = []
     by_engine = {}
@@ -225,7 +284,8 @@ def summarize(directory: Path, scale: int) -> tuple[dict, list[dict]]:
         "method": {"repetitions": EXPECTED_REPETITIONS, "warmups": 1, "timing_boundary": mysql_meta["timing_boundary"], "cache_policy": mysql_meta["cache_policy"], "schema": "simplified customer/sales_order/write_probe", "memory_scope": "Peak database-container memory across the entire engine batch; not attributable to individual workloads."},
         "workload_summary": by_engine,
         "paired_descriptive_comparison": comparisons,
-        "interpretation_warning": "Do not infer a universal winner. This is one run, database defaults differ, cache state is uncontrolled, and measured timing includes full client fetch for SELECT/JOIN and commit for writes."
+        "interpretation_warning": "Do not infer a universal winner. This is one run, database defaults differ, cache state is uncontrolled, and measured timing includes full client fetch for SELECT/JOIN and commit for writes.",
+        "scale_guard_evidence": guard_evidence
     }
     return summary, detail_rows
 
