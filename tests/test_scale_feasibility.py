@@ -203,3 +203,17 @@ if __name__ == "__main__":
         report = assess_catalogue({"runs": [run, make_run("17"), make_run("18")]}, 3_000_000)
         self.assertEqual(report["independent_storage_sessions"], 2)
         self.assertEqual(report["decision"], "blocked")
+
+    def test_equivalent_integer_and_float_cpu_limits_share_profile(self):
+        runs = [make_run("16"), make_run("17"), make_run("18")]
+        runs[1]["runner_profile"]["container_limits"]["cpu_limit_cores"] = 2.0
+        report = assess_catalogue({"runs": runs}, 3_000_000)
+        self.assertEqual(report["decision"], "eligible_for_manual_trial_review")
+        self.assertEqual(report["comparable_runner_profile_count"], 1)
+
+    def test_runner_root_capacity_must_match_host_disk_observation(self):
+        runs = [make_run("16"), make_run("17"), make_run("18")]
+        runs[0]["runner_profile"]["root_filesystem_total_bytes"] -= 1
+        report = assess_catalogue({"runs": runs}, 3_000_000)
+        self.assertEqual(report["independent_storage_sessions"], 2)
+        self.assertEqual(report["decision"], "blocked")
