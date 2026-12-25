@@ -32,12 +32,21 @@ class PairedSummaryTests(unittest.TestCase):
                 "host_disk_observation": {"metric": "host_root_filesystem_free_bytes",
                     "scope": "runner root filesystem; shared host capacity", "sample_interval_seconds": 1.0,
                     "sample_count": 3, "total_bytes_at_start": 10000, "free_bytes_at_start": 8000,
-                    "minimum_free_bytes_observed": 7000, "free_bytes_at_end": 7500}
+                    "minimum_free_bytes_observed": 7000, "free_bytes_at_end": 7500},
+                "database_storage_observation": {"metric": "database_data_volume_bytes", "scope": "database data mount at batch boundaries",
+                    "source": "du -sb and docker inspect", "engine": engine,
+                    "data_directory": "/var/lib/mysql" if engine == "mysql" else "/var/lib/postgresql/data",
+                    "mount_type": "volume", "measurement_boundary": "before and after engine batch",
+                    "sampling_method": "two boundary snapshots only; not a peak or time-series measurement",
+                    "volume_bytes_at_start": 100, "volume_bytes_at_end": 900, "volume_growth_bytes": 800,
+                    "container_writable_layer_bytes_at_start": 20, "container_writable_layer_bytes_at_end": 35,
+                    "container_writable_layer_growth_bytes": 15}}
             }
             (self.directory / f"{stem}.metadata.json").write_text(json.dumps(metadata))
             resources = {"engine": engine, "scale_rows": 1_000_000,
                 "metric": "peak_database_container_memory_bytes", "peak_usage_bytes": 1000,
-                "sample_count": 3, "scope": "entire engine benchmark batch", "host_disk_observation": metadata["host_disk_observation"]}
+                "sample_count": 3, "scope": "entire engine benchmark batch", "host_disk_observation": metadata["host_disk_observation"],
+                "database_storage_observation": metadata["database_storage_observation"]}
             (self.directory / f"{stem}.resources.json").write_text(json.dumps(resources))
             with (self.directory / f"{stem}.csv").open("w", newline="") as f:
                 writer = csv.DictWriter(f, fieldnames=["workload", "repetition", "duration_ms", "record_type", "result_type", "run_id", "engine", "scale_rows", "status", "timing_boundary"])
@@ -75,6 +84,30 @@ class PairedSummaryTests(unittest.TestCase):
         data["source_revision"] = "different"
         path.write_text(json.dumps(data))
         with self.assertRaisesRegex(ValueError, "source_revision"):
+            summarize(self.directory, 1_000_000)
+
+    def test_preserves_database_storage_observation_in_paired_summary(self):
+        summary, _ = summarize(self.directory, 1_000_000)
+        self.assertEqual(summary["engines"]["mysql"]["database_storage_observation"]["volume_growth_bytes"], 800)
+
+    def test_rejects_database_storage_resource_mismatch(self):
+        path = self.directory / "mysql-1m.resources.json"
+        data = json.loads(path.read_text())
+        data["database_storage_observation"]["volume_growth_bytes"] = 700
+        path.write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError, "database storage observation does not match"):
+            summarize(self.directory, 1_000_000)
+
+    def test_rejects_inconsistent_database_volume_growth(self):
+        path = self.directory / "mysql-1m.metadata.json"
+        data = json.loads(path.read_text())
+        data["database_storage_observation"]["volume_growth_bytes"] = 700
+        path.write_text(json.dumps(data))
+        path.with_name("mysql-1m.resources.json").write_text(json.dumps({
+            **json.loads(path.with_name("mysql-1m.resources.json").read_text()),
+            "database_storage_observation": data["database_storage_observation"]
+        }))
+        with self.assertRaisesRegex(ValueError, "volume growth"):
             summarize(self.directory, 1_000_000)
 
     def test_preserves_host_disk_observation_in_paired_summary(self):
