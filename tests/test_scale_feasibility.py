@@ -207,6 +207,23 @@ class AdditionalRunnerProfileValidationTests(unittest.TestCase):
         self.assertEqual(report["decision"], "eligible_for_manual_trial_review")
         self.assertEqual(report["comparable_runner_profile_count"], 1)
 
+    def test_one_mib_host_memory_reporting_delta_keeps_same_runner_profile(self):
+        runs = [make_run("16"), make_run("17"), make_run("18")]
+        runs[1]["runner_profile"]["host_memory_mib"] = 15982
+        report = assess_catalogue({"runs": runs}, 3_000_000)
+        self.assertEqual(report["decision"], "eligible_for_manual_trial_review")
+        self.assertEqual(report["comparable_runner_profile_count"], 1)
+        self.assertEqual(report["host_memory_mib_range"], [15982, 15983])
+        self.assertEqual(report["host_memory_profile_tolerance_mib"], 1)
+
+    def test_host_memory_difference_above_tolerance_blocks_review(self):
+        runs = [make_run("16"), make_run("17"), make_run("18")]
+        runs[1]["runner_profile"]["host_memory_mib"] = 15985
+        report = assess_catalogue({"runs": runs}, 3_000_000)
+        self.assertEqual(report["independent_storage_sessions"], 3)
+        self.assertEqual(report["decision"], "blocked")
+        self.assertTrue(any("more than the 1 MiB profile tolerance" in item for item in report["blockers"]))
+
     def test_runner_root_capacity_must_match_host_disk_observation(self):
         runs = [make_run("16"), make_run("17"), make_run("18")]
         runs[0]["runner_profile"]["root_filesystem_total_bytes"] -= 1

@@ -79,13 +79,15 @@ The projections are below the screening headroom, but they are not measured foot
 - Linear extrapolation ignores possible nonlinear index, WAL/binlog, checkpoint, temporary-file and optimizer effects.
 - A successful preflight is a review signal, not a capacity guarantee or an empirical benchmark result.
 
-## Latest catalogue state — run #25 (25 December 2026)
+## Latest catalogue state — run #26 (25 December 2026)
 
-The latest successful main-branch 1M workflow is [run #25](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51758249876). Its raw artifact (ID `17838047228`) was downloaded and inspected. The catalogue now contains ten paired 1M timing sessions. Four independent sessions (#16, #17, #18 and #25) have complete database-specific storage observations and matching normalized runner profiles.
+The latest successful main-branch 1M workflow is [run #26](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51772138369). Its raw artifact (ID `17843985029`) was downloaded and inspected. The catalogue contains eleven paired 1M timing sessions. Five independent sessions (#16, #17, #18, #25 and #26) have complete database-specific storage observations and matching engine versions and methodology.
 
-Run #25 observed database data-volume growth of 412,832,932 B for PostgreSQL 17.12 and 176,581,834 B for MySQL 8.4.13. The worst observed per-1M growth remains 412,923,044 B for PostgreSQL and 176,581,834 B for MySQL. The generated 3M preflight reports four qualifying sessions, zero blockers and a linear additional-volume screen of 1,179,009,756 B. The 5M report is also evidence-screen eligible, but 5M remains unavailable for execution.
+The run #26 artifact records PostgreSQL 17.12 and MySQL 8.4.13. Its observed data-volume growth is 412,832,932 B for PostgreSQL and 176,581,834 B for MySQL. The run #26 raw memory observations are 152,253,235 B for PostgreSQL and 601,463,193 B for MySQL. These are peak database-container memory observations across each entire engine batch, including preparation and warm-ups; they are not per-query memory measurements.
 
-The preflight JSON was inspected directly in the run #25 artifact. Eligibility remains only permission for a separately reviewed, guarded trial; it is not a capacity guarantee. The main-branch workflow still requires live free-space checks immediately before each engine's destructive preparation. Both decisions must be retained in the 3M artifact.
+The run #26 preflight initially reported five storage-observed sessions but two exact runner-profile signatures because host_memory_mib was 15,982 for #26 and 15,983 for the other four. All other profile fields matched. The follow-up implementation preserves the raw readings but permits a maximum 1 MiB host-memory range for comparability. Differences above 1 MiB still block; OS/kernel, architecture, runner image/version, CPU count, root/workspace filesystem capacity and container limits remain exact-match checks.
+
+The updated regression suite checks the actual current catalogue and requires one comparable runner profile with no blockers. Its CI evidence must be complete before the PR is merged. A passing assessment is still only eligibility for manual review. It does not dispatch a 3M experiment or guarantee capacity. The manual 3M workflow still requires explicit confirmation and both live disk guards.
 
 ## Claim boundary
 
