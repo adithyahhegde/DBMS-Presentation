@@ -798,3 +798,25 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - Updated `SCALE_FEASIBILITY.md` with the stronger evidence contract and explicit separation of writable-layer growth from database-volume growth.
 - The actual catalogue still contains one complete storage-observed paired session (#16); the preflight must remain blocked. No 3M/5M run was started and no empirical records were altered.
 - Follow-up branch: `feature/harden-scale-evidence-validation`. CI for this follow-up head has not yet completed at the time of this note.
+
+
+## 2026-12-25 — Runner filesystem diagnostic artifact
+
+### Implemented
+- Re-inspected main at ac607e7bb84ad6568f7780aa56db06efd5cae0a4, the seven-run empirical catalogue, the 1M-only workflow and scale-feasibility documentation.
+- Verified the catalogue contains seven 1M timing sessions (workflow runs 6, 8, 12, 13, 14, 15 and 16); workflow #16 is the only published session with database-specific storage boundary observations. Corrected the stale README count and run list.
+- Added scripts/inspect_runner_filesystems.py. It records root/workspace filesystem capacity, findmnt identity, df output, lsblk device topology and runner image/OS/architecture identifiers.
+- Added the diagnostic to the raw Actions artifact before database execution. It runs outside measured query intervals and is explicitly typed as infrastructure diagnostic, not performance data.
+- Added the script to the benchmark workflow push path filter so a merged change will produce a fresh real 1M experiment and diagnostic artifact.
+- Updated runner, scale-feasibility and README documentation. No empirical catalogue values were changed.
+
+### Research checks
+- GitHub's current public runner reference lists standard Ubuntu Linux runners as 4 vCPU, 16 GB RAM and 14 GB SSD; standard public-repository runner use is free and unlimited.
+- Docker's official PostgreSQL image documentation notes the PostgreSQL 18 data-directory layout change; the current benchmark uses PostgreSQL 17 and its /var/lib/postgresql/data mount. The official MySQL image documents /var/lib/mysql as its data directory.
+- DBMSBenchmarker documentation distinguishes connection, execution and result-transfer timers; this batch does not change query timing.
+- Re-read Design Slop SKILL.md, symptom catalogue and before/after examples; No Slop Design SKILL.md; and frontend-design-deslop SKILL.md. No UI change was warranted for this infrastructure-diagnostics batch.
+
+### Evidence boundary
+- No diagnostic has yet been collected from a new real workflow run. The new script and workflow step await PR CI and, after merge, a fresh benchmark run.
+- The diagnostic does not prove physical SSD capacity or usable free space. It records mount/device evidence for review.
+- The benchmark remains 1M-only. No 3M/5M experiment, new empirical result or deployment is claimed.
