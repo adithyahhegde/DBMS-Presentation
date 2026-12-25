@@ -24,7 +24,7 @@ class ThreeMillionWorkflowGuardTests(unittest.TestCase):
         self.assertIn("path: results/", self.workflow)
 
     def test_benchmark_runs_queue_without_cancelling_active_runs(self):
-        self.assertIn("  cancel-in-progress: false\\n  queue: max", self.workflow)
+        self.assertIn("  cancel-in-progress: false\n  queue: max", self.workflow)
 
     def test_automatic_runs_remain_one_million(self):
         self.assertIn("github.event_name == 'workflow_dispatch' && inputs.scale || '1000000'", self.workflow)
