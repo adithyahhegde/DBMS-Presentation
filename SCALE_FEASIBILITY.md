@@ -1,0 +1,63 @@
+# Larger-scale storage feasibility preflight
+
+## Purpose
+
+The preflight is a conservative evidence screen for deciding whether a separate 3M or 5M trial should be considered. It does not start a benchmark, change the default workflow, or authorize a larger run automatically.
+
+Run from the repository root:
+
+```bash
+python scripts/assess_scale_feasibility.py --target-scale 3000000
+python scripts/assess_scale_feasibility.py --target-scale 5000000 --output scale-5m-preflight.json
+```
+
+A valid assessment is printed as JSON and exits successfully even when the decision is `blocked`. Exit code 2 means the catalogue or options could not be assessed.
+
+## Evidence required
+
+The default screen requires at least three independent 1M paired workflow sessions. Every counted session must have, for both MySQL and PostgreSQL:
+
+- A unique workflow run ID and a 1M row scale.
+- Exact engine version.
+- Database data-volume start/end byte observations and a consistent growth delta.
+- Host root-filesystem total, start free, minimum observed free and end free bytes.
+- The explicit two-boundary-snapshot measurement method.
+
+Repeated SQL measurements inside one workflow do not count as independent storage sessions. A run missing either engine's storage or host-disk observation is not counted.
+
+## Screening calculation
+
+For each engine, the preflight takes the largest observed 1M data-volume growth among eligible sessions. It estimates additional combined volume for the target scale by multiplying the sum of those per-engine growth values by the additional scale factor (2× for 3M, 4× for 5M). This is a linear screening assumption, not a measured 3M/5M footprint. A 30% reserve of the documented standard public runner SSD capacity is retained by default.
+
+The screen also compares the observed root-filesystem total with the documented runner SSD capacity. If they differ by more than 25%, the capacity basis is considered unresolved and the screen remains blocked. The root filesystem is shared infrastructure; its free space is not attributed to either database.
+
+A result of `eligible_for_manual_trial_review` means only that the basic evidence screen passed. It does not guarantee a successful run. A separately reviewed workflow must still perform a pre-load free-space guard and abort safely if the live runner lacks headroom. A failed guard must stop before destructive data preparation.
+
+## Current evidence (25 December 2026)
+
+Workflow [#16](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51711508757) is the first published run with database-specific storage observations. It completed real PostgreSQL 17.12 and MySQL 8.4.13 1M runs with three measured repetitions and one warm-up.
+
+| Engine | Data-volume start | Data-volume end | Observed growth |
+|---|---:|---:|---:|
+| PostgreSQL | 47,999,517 B | 460,753,437 B | 412,753,920 B |
+| MySQL | 218,306,782 B | 394,888,616 B | 176,581,834 B |
+
+The host root filesystem total recorded in both engine batches was 154,993,672,192 B. Minimum free space was 89,624,342,528 B during the PostgreSQL batch and 89,447,645,184 B during the MySQL batch.
+
+These are real boundary observations from one paired session. They are not peak disk measurements. The current catalogue has seven empirical 1M timing sessions, but only one session with database-specific storage observations. The default three-session evidence requirement is therefore not met.
+
+There is also an unresolved capacity-basis discrepancy: GitHub's current standard public Linux runner documentation lists 14 GB SSD, while this run's root filesystem observation reports approximately 155 GB total. The preflight intentionally refuses to treat the larger root-filesystem reading as a confirmed capacity basis. This discrepancy must be understood before using shared host free-space readings to authorize a larger trial.
+
+**Current decision: 3M and 5M remain blocked.** The preliminary linear projections from this single observation are not sufficient evidence and must not be presented as measured larger-scale requirements.
+
+## Measurement limitations
+
+- Data-volume size is measured with `du -sb` at two boundaries only. Temporary files created and removed between snapshots are not captured.
+- Docker writable-layer size is recorded separately by the benchmark runner; the current screening projection uses data-volume growth and does not add writable-layer growth as if it were database data.
+- Host root-filesystem free space is shared by runner images, Docker layers, workspace files and both database services.
+- Linear extrapolation ignores possible nonlinear index, WAL/binlog, checkpoint, temporary-file and optimizer effects.
+- A successful preflight is a review signal, not a capacity guarantee or an empirical benchmark result.
+
+## Claim boundary
+
+This tool supports cautious planning only. It does not add 3M or 5M results, alter the empirical catalogue, rank engines, or change the 1M-only hosted workflow. The project remains a focused partial replication of the 2025 paper.
