@@ -903,4 +903,5 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 ### Verification boundary
 - Run #18's real benchmark, paired summary, publication, preflight reports and artifact upload were verified from the completed Actions job and downloaded artifact.
 - Main-branch Python/Node, API and browser workflows all reported success for commit `b457d49e165d92d86fef7a064b0a585f5f51f35e`; the Pages workflow status was also checked separately.
-- The new guarded 3M branch has not yet completed CI. No 3M benchmark has been launched. No 3M result or deployment is claimed.
+- Added a pull_request trigger to the controlled benchmark workflow for changes to its own runner/evidence pipeline. Pull-request integration runs default to 1M, do not publish to the catalogue, and exercise the real paired workflow without allowing 3M. The first such run is pending.
+- The new guarded 3M branch has not yet completed all CI. No 3M benchmark has been launched. No 3M result or deployment is claimed.
