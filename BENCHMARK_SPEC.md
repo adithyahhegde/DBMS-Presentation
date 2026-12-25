@@ -147,7 +147,7 @@ The current lab deliberately narrows that design:
 | Host isolation | Separate VMs per engine | Two service containers on one ephemeral hosted runner |
 | Resource allocation | 2 CPU, 8 GB RAM, 60 GB VM storage per engine | Per-container cap of 2 CPU and 8 GiB RAM; storage/host conditions differ |
 | Data model | Grocery-store schema normalized to 3NF | Simplified customer / sales_order / write_probe schema |
-| Dataset scales | 1M, 2M, 3M, 4M, 5M | 1M only in the automated paired workflow |
+| Dataset scales | 1M, 2M, 3M, 4M, 5M | 1M automatic; 3M guarded manual trial available but not yet run |
 | Query coverage | Eight operations, including two-LEFT-JOIN and TRUNCATE | Six statements: SELECT, one JOIN, COUNT, SUM, INSERT, UPDATE |
 | Repetitions | Three cold-start runs, no warm-up | One untimed warm-up plus three measured repetitions |
 | Timing | Paper's Python process-restart/cold-start approach | Client-observed timing with full fetch for SELECT/JOIN, scalar fetch for COUNT/SUM, and commit for writes |
