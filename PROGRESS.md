@@ -1043,3 +1043,14 @@ The ScienceDirect page for DOI 10.1016/j.procs.2025.08.268 exposed the article t
 The article does not precisely specify the memory API, units or per-query attribution. A Python process restart is not proof that database and OS caches were flushed. The lab remains a focused partial replication: two engines, simplified schema, one JOIN, different SUM/write workload, one warm-up, whole-batch Docker memory and only 1M automatically enabled. Article results are not imported into the lab catalogue.
 
 Source reviewed 2026-12-26: https://www.sciencedirect.com/science/article/pii/S1877050925026134
+
+
+## 2026-12-26 — Main run #29 and corrected 3M preflight
+
+- Inspected the actual successful main-branch workflow run #29 (ID `51838657126`) and downloaded artifact `17869515865`. The artifact SHA-256 reported by GitHub was `accc08efe5297b5ef7c16f77add114b5a0a5a8ef5323f661eee4c2d09e56921c`; its raw CSV, engine metadata, resource records, paired summary and 3M/5M preflight JSON were inspected.
+- Run #29 executed PostgreSQL 17.12 and MySQL 8.4.13 at 1M, with all six statements and three measured repetitions per engine. The paired result was validated and published to the main catalogue.
+- The main catalogue now contains 14 paired 1M sessions and eight storage-observed sessions (#16, #17, #18, #25, #26, #27, #28, #29). Latest run #29 is now the catalogue reference.
+- Run #29 batch-memory peaks were 156,657,254 B for PostgreSQL and 600,729,190 B for MySQL. Database-volume growth was 412,832,932 B and 176,581,834 B respectively; writable-layer growth was zero in both. Memory is sampled across the entire engine batch, not per query; storage is measured at two boundaries, not as peak usage.
+- The corrected 3M preflight artifact reports eight independent storage-observed sessions, one comparable runner profile, zero blockers, 89,443,606,528 B historical minimum-free-space basis, fixed 4,200,000,000 B reserve and 1,179,009,756 B projected additional combined database volume. Decision: `eligible_for_manual_trial_review`. This does not authorize execution or guarantee capacity; both live guards and explicit dispatch confirmation remain mandatory.
+- The 5M preflight projection is 2,358,019,512 B, but 5M remains disabled. No 3M run was dispatched and no 3M result is claimed.
+- Updated README, BENCHMARK_SPEC and SCALE_FEASIBILITY to the actual 14/8 catalogue state and the corrected run #29 preflight decision. The evidence regression test now derives its snapshot from the catalogue and checks that the feasibility report does not revert to the superseded preflight status.
