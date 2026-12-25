@@ -10,7 +10,7 @@ Reference: *Performance Comparison of Relational Database Management Systems for
 
 ## Selected workload scope
 
-Four categories, represented by five concrete tests:
+Four categories, represented by six separately timed statements:
 
 | Category | Test | Purpose |
 |---|---|---|
@@ -22,9 +22,9 @@ Four categories, represented by five concrete tests:
 
 TRUNCATE is excluded from the main demonstration. It measures a table-maintenance operation and is not needed to communicate the core read, join, aggregate and write comparison.
 
-### Logical query intent
+### Implemented logical query scope
 
-The eventual implementation must keep equivalent logical work across engines. Use a normalised grocery-store schema with a large `sales_order` fact table and related `customer` records.
+The hosted runner uses the simplified synthetic `customer` / `sales_order` / `write_probe` schema documented in [BENCHMARK_RUNNER.md](BENCHMARK_RUNNER.md). It is not claimed to reproduce the original paper's schema. The following six statements express the implemented logical workload:
 
 1. **Simple SELECT:** read a fixed, documented set of columns from `sales_order`. Record whether the full result set is transferred to the client; do not compare a server-only execution time in one engine with client-fetch time in another.
 2. **JOIN:** left join `sales_order` to `customer` using the same key and select the same output columns in every engine.
@@ -46,7 +46,7 @@ The precise SQL, column types, nullability, constraints, indexes and row-generat
 - Randomise or rotate engine order between repetitions when possible to reduce systematic order effects.
 - Report every repetition and the arithmetic mean; also retain median and spread where available. Never hide failed or timed-out runs.
 
-For the five query tests plus separate COUNT and SUM statements, the final measured statement count is six: SELECT, JOIN, COUNT, SUM, INSERT and UPDATE. At 3 scales × 3 repetitions this is 54 timed statements per engine.
+The four dashboard categories expand to six separately timed statements: SELECT, JOIN, COUNT, SUM, INSERT and UPDATE. COUNT and SUM remain distinct measurements within Aggregation; INSERT and UPDATE remain distinct measurements within Write. At 3 scales × 3 repetitions this is 54 timed statements per engine.
 
 ## Measurement contract
 
