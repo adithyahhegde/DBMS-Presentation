@@ -7,6 +7,7 @@ from pathlib import Path
 EXPECTED_WORKLOADS = ("select", "join", "count", "sum", "insert", "update")
 EXPECTED_ENGINES = ("mysql", "postgresql")
 EXPECTED_REPETITIONS = 3
+REQUIRED_3M_GUARD_RESERVE_BYTES = 4_200_000_000
 
 
 def read_json(path: Path) -> dict:
@@ -170,7 +171,7 @@ def validate_engine(directory: Path, engine: str, scale: int) -> tuple[dict, lis
 
 
 
-def validate_3m_guard_evidence(directory: Path, engine_order: list[str]) -> dict:
+def validate_3m_guard_evidence(directory: Path, engine_order: list[str], engine_versions: dict, timing_boundary: str) -> dict:
     """Require the eligible preflight and both successful live guard reports."""
     if len(engine_order) != 2 or set(engine_order) != set(EXPECTED_ENGINES):
         raise ValueError("3M engine order must contain MySQL and PostgreSQL exactly once.")
@@ -190,6 +191,17 @@ def validate_3m_guard_evidence(directory: Path, engine_order: list[str]) -> dict
     tolerance, memory_range = preflight.get("host_memory_profile_tolerance_mib"), preflight.get("host_memory_mib_range")
     if tolerance != 1 or not isinstance(memory_range, list) or len(memory_range) != 2 or any(not isinstance(v, int) or isinstance(v, bool) for v in memory_range) or memory_range[1] - memory_range[0] > tolerance:
         raise ValueError("3M preflight host-memory profile evidence exceeds the 1 MiB tolerance.")
+    versions = preflight.get("engine_versions")
+    if not isinstance(versions, dict) or any(versions.get(engine) != [engine_versions.get(engine)] for engine in EXPECTED_ENGINES):
+        raise ValueError("3M preflight engine versions do not match the paired benchmark.")
+    signatures = preflight.get("method_signatures")
+    if not isinstance(signatures, list) or not any(
+        isinstance(item, list) and len(item) == 4 and
+        item[0] == "simplified customer/sales_order/write_probe" and
+        item[1] == timing_boundary and item[2] == EXPECTED_REPETITIONS and item[3] == 1
+        for item in signatures
+    ):
+        raise ValueError("3M preflight methodology does not match the paired benchmark.")
     growth = preflight.get("worst_observed_1m_volume_growth_bytes")
     if not isinstance(growth, dict) or any(not isinstance(growth.get(e), int) or isinstance(growth.get(e), bool) or growth[e] < 0 for e in EXPECTED_ENGINES):
         raise ValueError("3M preflight lacks valid per-engine storage growth evidence.")
@@ -200,7 +212,7 @@ def validate_3m_guard_evidence(directory: Path, engine_order: list[str]) -> dict
 
     def check_guard(filename: str, expected_engines: list[str]) -> dict:
         report = read_json(directory / filename)
-        if report.get("record_type") != "live_scale_capacity_guard" or report.get("target_scale_rows") != 3_000_000:
+        if report.get("record_type") != "live_scale_capacity_guard" or report.get("result_type") != "live_host_free_space_check_not_capacity_guarantee" or report.get("target_scale_rows") != 3_000_000:
             raise ValueError(f"{filename} is not a 3M live capacity guard report.")
         if report.get("decision") != "pass":
             raise ValueError(f"{filename} did not pass.")
@@ -210,7 +222,7 @@ def validate_3m_guard_evidence(directory: Path, engine_order: list[str]) -> dict
         reserve, required_free, observed_free = (report.get(k) for k in ("safety_reserve_bytes", "required_free_bytes", "observed_live_root_free_bytes"))
         if any(not isinstance(v, int) or isinstance(v, bool) for v in (reserve, required_free, observed_free)):
             raise ValueError(f"{filename} contains invalid byte measurements.")
-        if reserve <= 0 or report.get("projected_additional_database_volume_bytes") != projected:
+        if reserve != REQUIRED_3M_GUARD_RESERVE_BYTES or report.get("projected_additional_database_volume_bytes") != projected:
             raise ValueError(f"{filename} projection or safety reserve is inconsistent.")
         if required_free != projected + reserve or observed_free < required_free:
             raise ValueError(f"{filename} free-space arithmetic does not support its pass decision.")
@@ -246,7 +258,7 @@ def summarize(directory: Path, scale: int) -> tuple[dict, list[dict]]:
 
     guard_evidence = None
     if scale == 3_000_000:
-        guard_evidence = validate_3m_guard_evidence(directory, mysql_meta.get("engine_order", "").split(","))
+        guard_evidence = validate_3m_guard_evidence(directory, mysql_meta.get("engine_order", "").split(","), {e: runs[e][0]["engine_version"] for e in EXPECTED_ENGINES}, mysql_meta["timing_boundary"])
     measurements = {"mysql": mysql_rows, "postgresql": pg_rows}
     detail_rows = []
     by_engine = {}
