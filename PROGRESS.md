@@ -766,7 +766,7 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - It requires at least three independent complete storage-observed 1M sessions, validates both engines' data-volume and host-disk metadata, checks engine-version consistency, and flags the runner-capacity discrepancy.
 - It calculates a worst-observed-growth linear screening projection with a 30% documented-capacity reserve. The estimate is explicitly not a measured footprint or capacity guarantee.
 - The tool can return only `blocked` or `eligible_for_manual_trial_review`; it never launches an experiment or changes the hosted workflow scale.
-- Added seven unit tests for current insufficiency, manual-review eligibility with consistent fixtures, capacity mismatch, incomplete observations, duplicate sessions, 3M/5M projection ordering and invalid options.
+- Added nine unit tests for current insufficiency, manual-review eligibility with consistent fixtures, capacity mismatch, incomplete observations, duplicate sessions, missing engine versions, invalid host-disk scope, 3M/5M projection ordering and invalid options.
 - Added `SCALE_FEASIBILITY.md` and updated runner/README documentation. Corrected the runner guide's stale statement that successful workflow summaries do not publish to the dashboard.
 
 ### Verification boundary
