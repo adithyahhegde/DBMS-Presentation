@@ -68,7 +68,7 @@ The current visual language remains appropriate for a technical research dashboa
 
 ## Current evidence snapshot — 26 December 2026
 
-The validated catalogue contains **14 paired 1M timing sessions**. Eight sessions (#16, #17, #18, #25, #26, #27, #28 and #29) contain complete database-specific storage boundary observations for both engines. The latest successful paired run is #29 (workflow run ID `51838657126`).
+Current catalogue: 14 paired 1M timing sessions; 8 storage-observed sessions (#16, #17, #18, #25, #26, #27, #28, #29). Latest successful paired run: #29 (workflow run ID 51838657126).
 
 Run #29 executed PostgreSQL 17.12 and MySQL 8.4.13 with one untimed warm-up and three measured repetitions for each of six statements. Its whole-engine-batch peak memory was 156,657,254 B for PostgreSQL and 600,729,190 B for MySQL. Database-volume growth was 412,832,932 B and 176,581,834 B respectively; writable-layer growth was zero for both. These are run-specific observations, not stable rankings.
 
