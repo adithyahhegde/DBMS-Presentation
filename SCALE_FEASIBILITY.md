@@ -101,3 +101,25 @@ The latest successful main-branch 1M workflow is [run #27](https://github.com/ad
 Run #27 used PostgreSQL 17.12 and MySQL 8.4.13. Database data-volume growth was 412,832,932 B for PostgreSQL and 159,804,618 B for MySQL. Whole-engine-batch peak container memory was 152,882,380 B for PostgreSQL and 597,583,462 B for MySQL. These memory values include preparation, warm-up and all measured operations; they are not per-query measurements. Writable-layer growth was zero for both engines.
 
 The generated 3M preflight reports six independent storage-observed sessions, one comparable runner profile, a 15,982–15,983 MiB host-memory range under the 1 MiB tolerance, zero blockers and a linear projected additional combined data-volume of 1,179,009,756 B. The 5M projection is 2,358,019,512 B. Both are eligible for manual review only; neither is a measured larger-scale footprint or capacity guarantee. No 3M run has been dispatched.
+
+
+## Latest successful main-branch experiment — run #28 (25 December 2026)
+
+[Run #28](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51802603803) completed successfully on the merged PR #14 revision. Its raw artifact (ID `17854653884`, SHA-256 `ce29cbd15e0feb1a85d2009db9523c148df98e0fd38b2997dd91855a02fc3d8f`) was downloaded and inspected. The published catalogue now contains thirteen paired 1M timing sessions; seven sessions (#16, #17, #18, #25, #26, #27 and #28) have complete paired database-specific storage observations.
+
+The run used PostgreSQL 17.12 first and MySQL 8.4.13 second, with three measured repetitions per statement. Mean client-observed timings (ms) were:
+
+| Operation | PostgreSQL | MySQL |
+|---|---:|---:|
+| SELECT | 694.934 | 1,825.119 |
+| JOIN | 806.246 | 1,719.621 |
+| COUNT | 34.569 | 60.416 |
+| SUM | 60.384 | 112.108 |
+| INSERT | 335.483 | 68.487 |
+| UPDATE | 30.073 | 41.294 |
+
+This is one paired run, not a universal engine ranking. Several repetitions were variable: PostgreSQL COUNT CV 39.00%, SUM 27.10% and INSERT 44.84%; MySQL UPDATE CV 35.48%. Retain those spreads when interpreting the means.
+
+Whole-engine-batch peak container memory was 155,608,678 B for PostgreSQL and 600,100,044 B for MySQL. The measurement covers the entire engine batch, including preparation and warm-up; it is not per-query memory. Database-volume growth was 412,737,536 B for PostgreSQL and 159,804,618 B for MySQL; writable-layer growth was zero for both. These are two-boundary data-volume observations, not peak storage usage.
+
+The generated 3M preflight reports seven independent storage-observed sessions, one comparable runner profile, host-memory range [15,982, 15,983] MiB within the 1 MiB tolerance, zero blockers and a 1,179,009,756 B linear additional-volume projection. The 5M projection is 2,358,019,512 B. Both remain manual-review eligibility only; 5M execution remains disabled. No 3M run was dispatched.
