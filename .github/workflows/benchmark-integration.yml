@@ -12,6 +12,20 @@ on:
       - "scripts/run_ci_benchmark.py"
       - "tests/test_ci_benchmark.py"
   workflow_dispatch:
+    inputs:
+      scale:
+        description: Dataset scale (3M is manually gated)
+        required: true
+        type: choice
+        default: "1000000"
+        options:
+          - "1000000"
+          - "3000000"
+      confirm_3m:
+        description: Confirm disposable databases and reviewed 3M preflight
+        required: true
+        type: boolean
+        default: false
 permissions:
   contents: write
   actions: write
