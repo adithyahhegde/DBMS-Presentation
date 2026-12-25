@@ -100,14 +100,6 @@ jobs:
           run_engine "$SECOND_ENGINE"
       - name: Validate paired measurements and build descriptive summary
         run: python scripts/summarize_ci_benchmark.py --directory results --scale 1000000
-      - name: Upload raw measurements, metadata, memory, host disk and paired summary
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: db-performance-lab-1m-${{ github.run_id }}
-          path: results/
-          if-no-files-found: warn
-          retention-days: 90
       - name: Publish validated summary to the static dashboard catalogue
         if: success() && github.ref == 'refs/heads/main'
         env:
@@ -119,3 +111,16 @@ jobs:
           else
             echo "GitHub Pages is not enabled or not readable; skipping deployment dispatch."
           fi
+      - name: Generate 3M and 5M evidence-gated preflight reports
+        if: success() && github.ref == 'refs/heads/main'
+        run: |
+          python scripts/assess_scale_feasibility.py --target-scale 3000000 --output results/scale-feasibility-3m.json
+          python scripts/assess_scale_feasibility.py --target-scale 5000000 --output results/scale-feasibility-5m.json
+      - name: Upload raw measurements, metadata, memory, host disk, runner diagnostics and scale preflight
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: db-performance-lab-1m-${{ github.run_id }}
+          path: results/
+          if-no-files-found: warn
+          retention-days: 90
