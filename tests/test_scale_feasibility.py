@@ -1,29 +1,39 @@
 import json
 import unittest
 from pathlib import Path
+
 from scripts.assess_scale_feasibility import assess_catalogue
 
 
-def make_run(run_id, growth_pg=400_000_000, growth_mysql=180_000_000, total=14_000_000_000, free=10_000_000_000):
+def make_run(run_id, growth_pg=400_000_000, growth_mysql=180_000_000,
+             total=14_000_000_000, free=10_000_000_000):
     engines = {}
     for engine, growth, directory, version in (
         ("postgresql", growth_pg, "/var/lib/postgresql/data", "17.12"),
         ("mysql", growth_mysql, "/var/lib/mysql", "8.4.13"),
     ):
+        layer_start = 20_480
+        layer_end = 20_480
         engines[engine] = {
             "version": version,
             "database_storage_observation": {
                 "metric": "database_data_volume_bytes",
                 "engine": engine,
                 "data_directory": directory,
+                "mount_type": "volume",
                 "sampling_method": "two boundary snapshots only; not a peak or time-series measurement",
+                "measurement_boundary": "immediately before data preparation and immediately after all benchmark workloads",
+                "source": "sudo du -sb of exact Docker mount source; Docker SizeRw for container writable layer",
                 "volume_bytes_at_start": 20_000_000,
                 "volume_bytes_at_end": 20_000_000 + growth,
                 "volume_growth_bytes": growth,
+                "container_writable_layer_bytes_at_start": layer_start,
+                "container_writable_layer_bytes_at_end": layer_end,
+                "container_writable_layer_growth_bytes": layer_end - layer_start,
             },
             "host_disk_observation": {
                 "metric": "host_root_filesystem_free_bytes",
-                "scope": "runner root filesystem; shared host capacity",
+                "scope": "runner root filesystem; shared host capacity, not attributable to either database container or its writable layer",
                 "sample_count": 10,
                 "sample_interval_seconds": 1.0,
                 "total_bytes_at_start": total,
@@ -33,9 +43,15 @@ def make_run(run_id, growth_pg=400_000_000, growth_mysql=180_000_000, total=14_0
             },
         }
     return {
-        "workflow_run_id": str(run_id), "scale_rows": 1_000_000,
-        "method": {"schema": "customer/sales_order/write_probe", "timing_boundary": "client fetch and commit",
-                   "repetitions": 3, "warmups": 1},
+        "workflow_run_id": str(run_id),
+        "source_revision": "a" * 40,
+        "scale_rows": 1_000_000,
+        "method": {
+            "schema": "customer/sales_order/write_probe",
+            "timing_boundary": "client fetch and commit",
+            "repetitions": 3,
+            "warmups": 1,
+        },
         "engines": engines,
     }
 
@@ -67,9 +83,12 @@ class ScaleFeasibilityTests(unittest.TestCase):
         self.assertEqual(report["independent_storage_sessions"], 2)
         self.assertEqual(report["decision"], "blocked")
 
-    def test_duplicate_workflow_ids_are_not_independent(self):
-        report = assess_catalogue({"runs": [make_run("16"), make_run("16"), make_run("18")]}, 3_000_000)
-        self.assertEqual(report["independent_storage_sessions"], 2)
+    def test_duplicate_workflow_ids_are_all_excluded(self):
+        first = make_run("16")
+        first["engines"]["mysql"].pop("database_storage_observation")
+        report = assess_catalogue({"runs": [first, make_run("16"), make_run("18")]}, 3_000_000)
+        self.assertEqual(report["independent_storage_sessions"], 1)
+        self.assertEqual(report["excluded_duplicate_workflow_ids"], ["16"])
         self.assertEqual(report["decision"], "blocked")
 
     def test_five_million_projection_is_larger_than_three_million(self):
@@ -81,13 +100,22 @@ class ScaleFeasibilityTests(unittest.TestCase):
             three["screening_projection"]["projected_additional_combined_volume_bytes"],
         )
 
-
     def test_missing_engine_version_blocks_review(self):
         runs = [make_run("16"), make_run("17"), make_run("18")]
         runs[1]["engines"]["mysql"]["version"] = ""
         report = assess_catalogue({"runs": runs}, 3_000_000)
         self.assertEqual(report["decision"], "blocked")
-        self.assertTrue(any("mysql: exact engine version" in item for item in report["blockers"]))
+        self.assertEqual(report["independent_storage_sessions"], 2)
+        self.assertTrue(any("2 independent 1M sessions" in item for item in report["blockers"]))
+
+
+    def test_different_engine_versions_across_sessions_block_review(self):
+        runs = [make_run("16"), make_run("17"), make_run("18")]
+        runs[2]["engines"]["mysql"]["version"] = "8.4.14"
+        report = assess_catalogue({"runs": runs}, 3_000_000)
+        self.assertEqual(report["independent_storage_sessions"], 3)
+        self.assertEqual(report["decision"], "blocked")
+        self.assertTrue(any("mysql: exact engine version is missing or differs" in item for item in report["blockers"]))
 
     def test_invalid_host_disk_scope_is_not_counted(self):
         runs = [make_run("16"), make_run("17"), make_run("18")]
@@ -95,8 +123,6 @@ class ScaleFeasibilityTests(unittest.TestCase):
         report = assess_catalogue({"runs": runs}, 3_000_000)
         self.assertEqual(report["independent_storage_sessions"], 2)
         self.assertEqual(report["decision"], "blocked")
-
-
 
     def test_different_measurement_methods_block_review(self):
         runs = [make_run("16"), make_run("17"), make_run("18")]
@@ -110,14 +136,40 @@ class ScaleFeasibilityTests(unittest.TestCase):
         catalogue = json.loads(path.read_text(encoding="utf-8"))
         report = assess_catalogue(catalogue, 3_000_000)
         self.assertEqual(report["decision"], "blocked")
-        self.assertGreaterEqual(report["independent_storage_sessions"], 1)
+        self.assertEqual(report["independent_storage_sessions"], 1)
         self.assertTrue(any("do not reconcile" in item for item in report["blockers"]))
+
+    def test_invalid_storage_source_is_not_counted(self):
+        runs = [make_run("16"), make_run("17"), make_run("18")]
+        runs[0]["engines"]["postgresql"]["database_storage_observation"]["source"] = "unverified"
+        report = assess_catalogue({"runs": runs}, 3_000_000)
+        self.assertEqual(report["independent_storage_sessions"], 2)
+
+    def test_writable_layer_growth_arithmetic_is_validated(self):
+        runs = [make_run("16"), make_run("17"), make_run("18")]
+        runs[0]["engines"]["mysql"]["database_storage_observation"]["container_writable_layer_growth_bytes"] = 1
+        report = assess_catalogue({"runs": runs}, 3_000_000)
+        self.assertEqual(report["independent_storage_sessions"], 2)
+
+    def test_engine_data_directory_must_match(self):
+        runs = [make_run("16"), make_run("17"), make_run("18")]
+        runs[0]["engines"]["postgresql"]["database_storage_observation"]["data_directory"] = "/tmp/data"
+        report = assess_catalogue({"runs": runs}, 3_000_000)
+        self.assertEqual(report["independent_storage_sessions"], 2)
+
+    def test_engine_batches_must_report_same_host_filesystem_total(self):
+        runs = [make_run("16"), make_run("17"), make_run("18")]
+        runs[0]["engines"]["mysql"]["host_disk_observation"]["total_bytes_at_start"] += 1_000_000
+        report = assess_catalogue({"runs": runs}, 3_000_000)
+        self.assertEqual(report["independent_storage_sessions"], 2)
 
     def test_rejects_invalid_scale_and_reserve(self):
         with self.assertRaises(ValueError):
             assess_catalogue({"runs": []}, 2_000_000)
         with self.assertRaises(ValueError):
             assess_catalogue({"runs": []}, 3_000_000, safety_reserve_fraction=1.0)
+        with self.assertRaises(ValueError):
+            assess_catalogue({"runs": []}, 3_000_000, minimum_sessions=True)
 
 
 if __name__ == "__main__":
