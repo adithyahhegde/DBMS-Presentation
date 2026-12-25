@@ -104,3 +104,25 @@ test("rejects a malformed latest catalogue entry instead of rendering its means"
  const data=sample();delete data.runs[0].method;
  assert.throws(()=>renderCatalogue(data,fakeDocument()),/failed empirical provenance/);
 });
+
+test("prefixes spreadsheet formula-leading provenance text in raw CSV exports",()=>{
+ const {buildRawObservationCsv}=require("../benchmark/recorded-results.js");
+ const run=sample().runs[0];
+ run.workflow_run_id="=HYPERLINK(\"https://attacker.invalid\",\"open\")";
+ run.run_url="+SUM(1,1)";
+ run.source_revision="@cmd";
+ run.method.schema="-1+2";
+ const csv=buildRawObservationCsv([run]);
+ assert.match(csv,/'=HYPERLINK/);
+ assert.match(csv,/'\+SUM\(1,1\)/);
+ assert.match(csv,/'@cmd/);
+ assert.match(csv,/'-1\+2/);
+});
+test("prefixes leading control characters and formula-like IDs in session CSV",()=>{
+ const {buildSessionCsv}=require("../benchmark/recorded-results.js");
+ const a=sample().runs[0],b=secondSession();
+ a.workflow_run_id="\t=1+1";
+ b.workflow_run_id="43";
+ const csv=buildSessionCsv([a,b]);
+ assert.match(csv,/'\t=1\+1/);
+});
