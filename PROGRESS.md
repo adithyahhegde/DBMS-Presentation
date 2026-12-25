@@ -696,3 +696,14 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - Kept workload timing CSV unchanged and separated resource rows so batch memory and shared host disk headroom cannot be mistaken for query-level metrics.
 - Added tests for row counts, metric separation, workflow provenance and legacy sessions without disk instrumentation.
 - Changes are on a feature branch pending CI; no test pass is claimed until workflows finish. No new benchmark or deployment was performed.
+
+
+## 2026-12-25 — Independent-session resource export and CI correction
+
+- Re-inspected the current main branch, open PR #2, its complete diff, latest empirical catalogue, existing DESIGN.md, and all PR workflow results before continuing.
+- Verified that PR #2's Python workflow completed 66 tests successfully (9 browser-only skips); the three resource-export regression tests passed. Its API workflow passed 11 tests and OpenAPI generation.
+- Inspected the failed Chromium log. The only failure was a stale assertion expecting five independent sessions after run #15 had already brought the validated catalogue to six. Updated the browser assertion to derive the expected cohort count from the repository catalogue rather than hard-coding a historical count.
+- Added a CLI-level integration test that invokes the actual summarizer entry point and checks that JSON, workload CSV and resource CSV are all written, including the expected resource-row count.
+- Updated README cohort provenance to include workflow run #15. The resource CSV remains separate from the workload timing CSV; batch memory and shared host disk headroom remain distinct record types.
+- The corrected branch head is `c8520540c1872a9f614033a75b688b6185f4c517` at the time of this entry; CI for the latest branch updates is running. Do not merge or claim the browser suite passed until the new run completes.
+- No new benchmark was executed, no empirical values were modified, and no deployment was performed.
