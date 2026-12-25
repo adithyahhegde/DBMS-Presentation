@@ -858,3 +858,24 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - Main-branch run #17 completed the controlled benchmark, validation, upload and catalogue publication successfully.
 - GitHub Pages dispatch was skipped because the Pages API was not enabled or readable; no deployment is claimed.
 - The PR #8 changes are awaiting CI; no new 3M/5M experiment is enabled or claimed.
+
+
+## 2026-12-25 — Runner-profile-aware automatic preflight pipeline (PR #8)
+
+### Implemented
+- Normalized stable runner metadata from each engine's raw hosted_runner metadata. The profile includes OS/kernel, architecture, logical CPU count, host RAM rounded to MiB, runner image OS/version, workspace filesystem capacity, root filesystem total and per-container CPU/RAM limits. Changing free-space samples are deliberately excluded.
+- Paired summarization now rejects MySQL/PostgreSQL runner-profile mismatch. Publication persists the profile into recorded-results.json and validates that root filesystem total agrees with each engine's host-disk observation.
+- The scale preflight now excludes sessions without a valid profile, checks profile equality across candidate sessions and reports the number/profile of comparable runner environments.
+- Backfilled the stable profile for runs #16 and #17 from both engines' raw metadata artifacts. Both runs match exactly after rounding the 8 KiB host-memory byte difference to the same 15,983 MiB profile. Root filesystem total was taken from each run's host-disk metadata; no mount source/type was backfilled for #16.
+- Reordered the controlled workflow so that, after successful catalogue publication, it generates separate 3M and 5M preflight JSON reports. The raw artifact upload now occurs after those reports and includes the runner diagnostic and preflight outputs.
+- Added the preflight, summarizer and publisher scripts to the benchmark workflow's push path filter so future evidence-pipeline changes trigger the integrated workflow.
+
+### Current evidence
+- Eight paired 1M timing sessions are published; #16 and #17 have complete storage observations and matching runner profiles.
+- Worst observed 1M growth across the two sessions is 412,753,920 B PostgreSQL and 176,581,834 B MySQL. Linear additional-volume projections: 1,178,671,508 B for 3M and 2,357,343,016 B for 5M. Conservative free-space basis is 14 GB less a 30% reserve (9.8 GB). These projections do not authorize either scale.
+- The three-session evidence requirement remains unmet. 3M and 5M remain blocked until a third independent session with matching engine versions, method and runner profile is published.
+
+### Verification boundary
+- PR #8 is awaiting CI. The current main branch still contains the run #17 artifact and the previous successful workflows.
+- The automatic preflight report step will be exercised by the next successful main-branch benchmark after merge; no reports from PR #8 have been produced yet.
+- No 3M/5M benchmark or public deployment is claimed.
