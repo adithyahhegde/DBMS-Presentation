@@ -41,7 +41,7 @@ The precise SQL, column types, nullability, constraints, indexes and row-generat
 - These are target scales, not a claim that all related tables contain the same number of rows.
 - Publish exact row counts for every table in each run's metadata.
 - Perform one untimed warm-up and three measured repetitions per engine, workload and scale where resources permit. Warm-ups are excluded from exported measurements.
-- Automatic push-triggered runs remain 1M. A separately dispatched 3M run is available only from main, after a fresh eligible preflight, an explicit confirmation input and a live free-space guard. 5M remains unavailable for execution.
+- Automatic push and benchmark-pipeline pull-request runs remain 1M; pull-request runs never publish to the empirical catalogue. A separately dispatched 3M run is available only from main, after a fresh eligible preflight, an explicit confirmation input and a live free-space guard. 5M remains unavailable for execution.
 - Generate and load data outside the timed interval.
 - Randomise or rotate engine order between repetitions when possible to reduce systematic order effects.
 - Report every repetition and the arithmetic mean; also retain median and spread where available. Never hide failed or timed-out runs.
