@@ -942,3 +942,11 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - PR #11 corrects the mismatch between documented and actual workflow behavior. It must pass fresh CI and be merged before any 3M trial is considered.
 - The original 3M path remains unverified until a manual main-branch dispatch produces an artifact containing both live guard reports and actual 3M engine results.
 - No public deployment was performed.
+
+
+## 2026-12-25 — Post-merge guard verification and specification reconciliation
+- PR #11 was merged as `9fb705e87f1c9859844d2a99d9e93f75f21c4697` after its final Python/Node, API and Chromium workflows all completed successfully.
+- The merged workflow now invokes the combined live free-space guard immediately before the first engine's destructive preparation and rechecks the remaining engine after the first completes. Both reports are retained in the uploaded results artifact. Workflow concurrency uses `queue: max` and `cancel-in-progress: false`.
+- Post-merge main workflows were triggered: API run 51772138306, browser run 51772138367, runner/API/live-client run 51772138359, and benchmark run 51772138369. These were queued/in progress at inspection; no post-merge pass is claimed here.
+- Reconciled stale statements in BENCHMARK_SPEC.md and BENCHMARK_RUNNER.md: current catalogue count is ten 1M sessions; four have database-specific storage observations; hosted Actions batch memory is measured but is not per-query memory; automatic runs stay at 1M, guarded manual 3M is available but not yet empirically executed, and 5M remains disabled.
+- No 3M run was dispatched. No public deployment was performed.
