@@ -107,7 +107,7 @@ A partial run with fewer engines, smaller scales or fewer repetitions can still 
 - It uses 1M, 3M and 5M scales, not every 1M increment from 1M to 5M.
 - It uses client-side timing with full fetch/commit boundaries, not the paper's process-restart cold-start procedure.
 - It does not measure memory and cannot validate memory conclusions.
-- Two successful 1M paired PostgreSQL/MySQL workflow sessions have been recorded and their validated artifacts inspected. They use the same documented hosted-runner profile with alternating engine order; they are still only two independent sessions and do not establish general performance conclusions.
+- Six validated 1M paired PostgreSQL/MySQL workflow sessions (runs 6, 8, 12, 13, 14 and 15) are currently recorded in the dashboard catalogue. Their three within-session repetitions are reduced to one mean per workload before across-session analysis. Six independent sessions remain a small descriptive cohort and do not establish general performance conclusions.
 
 These are material deviations. Results must be described as a focused partial replication / partial validation and not as reproduction of the paper's complete findings.
 
@@ -160,7 +160,7 @@ The paper's methodology describes cold-start process restarts with no warm-up, w
 
 ## Independent-session reporting
 
-The recorded-results dashboard separates the latest paired workflow run from the across-session view. The latter includes only catalogue entries matching the latest session's row count, schema, timing boundary, repetition/warm-up counts and exact PostgreSQL/MySQL versions, with complete means for all six SQL statements on both engines. For each engine/workload it reports the mean of workflow-level means and the sample standard deviation between workflow sessions. Direction counts are paired within each workflow. Three repetitions inside one workflow are not treated as three independent sessions. Run-level memory peaks are shown by session and remain explicitly separate from per-query timings. With fewer than two compatible sessions, the dashboard displays an insufficiency message rather than a comparison. The current catalogue contains five published 1M sessions as of 2026-12-25; this remains descriptive evidence only and too small for strong general claims.
+The recorded-results dashboard separates the latest paired workflow run from the across-session view. The latter includes only catalogue entries matching the latest session's row count, schema, timing boundary, repetition/warm-up counts and exact PostgreSQL/MySQL versions, with complete means for all six SQL statements on both engines. For each engine/workload it reports the mean of workflow-level means and the sample standard deviation between workflow sessions. Direction counts are paired within each workflow. Three repetitions inside one workflow are not treated as three independent sessions. Run-level memory peaks are shown by session and remain explicitly separate from per-query timings. With fewer than two compatible sessions, the dashboard displays an insufficiency message rather than a comparison. The current catalogue contains six published 1M sessions (runs 6, 8, 12, 13, 14 and 15) as of 2026-12-25; this remains descriptive evidence only and too small for strong general claims.
 
 
 ## Independent-session aggregation contract
