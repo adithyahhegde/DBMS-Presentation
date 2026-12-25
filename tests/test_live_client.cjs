@@ -7,6 +7,9 @@ test("four UI categories map to six separately measured SQL operations",()=>{
  assert.deepEqual(buildRequest({...base,operation:"aggregate"}).workloads,["count","sum"]);
  assert.deepEqual(buildRequest({...base,operation:"insert"}).workloads,["insert"]);
  assert.deepEqual(buildRequest({...base,operation:"update"}).workloads,["update"]);
+ assert.deepEqual(buildRequest({...base,operation:"write",write_operation:"insert"}).workloads,["insert"]);
+ assert.deepEqual(buildRequest({...base,operation:"write",write_operation:"update"}).workloads,["update"]);
+ assert.throws(()=>buildRequest({...base,operation:"write",write_operation:"truncate"}),/Unsupported workload/);
 });
 test("live request rejects one engine and unsupported scale",()=>{
  assert.throws(()=>buildRequest({engines:["PostgreSQL"],scale_rows:1000000,operation:"select"}),/require PostgreSQL and MySQL/);

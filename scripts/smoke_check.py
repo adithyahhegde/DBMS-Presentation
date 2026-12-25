@@ -41,10 +41,12 @@ assert "focused scope" in html.lower(), "Focused workload scope disclosure is mi
 assert 'value="1000000"' in html and 'value="3000000"' in html and 'value="5000000"' in html, "Expected dataset scales are missing"
 assert 'value="2000000"' not in html, "Unapproved 2M scale remains in the primary selector"
 assert 'value="truncate"' not in html.lower(), "TRUNCATE must remain outside the main workload selector"
-for workload in ['value="select"', 'value="join"', 'value="aggregate"', 'value="insert"', 'value="update"']:
+for workload in ['value="select"', 'value="join"', 'value="aggregate"', 'value="write"']:
     assert workload in html, f"Required focused workload is missing: {workload}"
 
 
+assert 'id="write-operation"' in html and 'value="insert"' in html and 'value="update"' in html, "Separate INSERT/UPDATE write choices are missing"
+assert 'id="recorded-raw-export"' in html, "Recorded raw-observation export control is missing"
 assert 'id="export-csv"' in html, "Simulation CSV export control is missing"
 assert "result_type:\"illustrative_simulation\"" in parser.parts[0], "Export must identify simulation records"
 assert "createObjectURL" in parser.parts[0] and "text/csv" in parser.parts[0], "CSV export implementation is missing"
