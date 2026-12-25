@@ -17,17 +17,22 @@ A valid assessment is printed as JSON and exits successfully even when the decis
 
 The default screen requires at least three independent 1M paired workflow sessions. Every counted session must have, for both MySQL and PostgreSQL:
 
-- A unique workflow run ID and a 1M row scale.
-- Exact engine version.
+- A unique workflow run ID, a 40-character source revision and a 1M row scale.
+- A non-empty exact engine version.
+- The expected engine data directory and an identified Docker volume or bind mount.
 - Database data-volume start/end byte observations and a consistent growth delta.
-- Host root-filesystem total, start free, minimum observed free and end free bytes.
-- The explicit two-boundary-snapshot measurement method.
+- Writable-layer start/end byte observations and a consistent growth delta.
+- The explicit two-boundary-snapshot method, measurement boundary and source description.
+- Host root-filesystem total, start free, minimum observed free and end free bytes, with a valid sample count and interval.
+- The same root-filesystem total in both engine batches from a paired session.
 
-Repeated SQL measurements inside one workflow do not count as independent storage sessions. A run missing either engine's storage or host-disk observation is not counted.
+A repeated workflow ID invalidates every occurrence of that ID, even if only one duplicate has otherwise complete metadata. Repeated SQL measurements inside one workflow do not count as independent storage sessions. A run missing either engine's storage or host-disk observation is not counted.
 
 ## Screening calculation
 
 For each engine, the preflight takes the largest observed 1M data-volume growth among eligible sessions. It estimates additional combined volume for the target scale by multiplying the sum of those per-engine growth values by the additional scale factor (2× for 3M, 4× for 5M). This is a linear screening assumption, not a measured 3M/5M footprint. A 30% reserve of the documented standard public runner SSD capacity is retained by default.
+
+Writable-layer growth is validated and reported separately; it is not silently mixed into database data-volume growth. Negative data-volume growth blocks projection because it cannot safely be treated as a conservative estimate.
 
 The screen also compares the observed root-filesystem total with the documented runner SSD capacity. If they differ by more than 25%, the capacity basis is considered unresolved and the screen remains blocked. The root filesystem is shared infrastructure; its free space is not attributed to either database.
 
@@ -53,7 +58,7 @@ There is also an unresolved capacity-basis discrepancy: GitHub's current standar
 ## Measurement limitations
 
 - Data-volume size is measured with `du -sb` at two boundaries only. Temporary files created and removed between snapshots are not captured.
-- Docker writable-layer size is recorded separately by the benchmark runner; the current screening projection uses data-volume growth and does not add writable-layer growth as if it were database data.
+- Docker writable-layer size is recorded separately by the benchmark runner; its arithmetic is validated and its growth is reported separately from data-volume growth.
 - Host root-filesystem free space is shared by runner images, Docker layers, workspace files and both database services.
 - Linear extrapolation ignores possible nonlinear index, WAL/binlog, checkpoint, temporary-file and optimizer effects.
 - A successful preflight is a review signal, not a capacity guarantee or an empirical benchmark result.
