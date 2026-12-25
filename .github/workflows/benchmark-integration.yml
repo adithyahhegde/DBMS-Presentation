@@ -100,6 +100,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$REQUESTED_SCALE" = "3000000" ]; then
+            [ "$GITHUB_REF" = "refs/heads/main" ] || { echo "3M dispatch is restricted to main." >&2; exit 2; }
             [ "$CONFIRM_3M" = "true" ] || { echo "3M requires explicit confirmation." >&2; exit 2; }
             python scripts/assess_scale_feasibility.py --target-scale 3000000 --output results/scale-feasibility-3m.json
             python -c "import json,sys; r=json.load(open('results/scale-feasibility-3m.json')); sys.exit(0 if r.get('decision')=='eligible_for_manual_trial_review' and not r.get('blockers') else 2)"
