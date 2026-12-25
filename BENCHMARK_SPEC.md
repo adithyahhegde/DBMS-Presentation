@@ -100,17 +100,18 @@ A partial run with fewer engines, smaller scales or fewer repetitions can still 
 ## Implementation deviations from the 2025 paper
 
 - The runner/API support PostgreSQL and MySQL only; SQL Server and Oracle are not implemented.
-- The runner uses a simplified `customer` / `sales_order` / `write_probe` schema. The original article's exact schema is not confirmed from the full text available to this project.
-- Its JOIN is one LEFT JOIN from `sales_order` to `customer`; the original article's complete join definitions remain unverified.
-- Its SUM is ungrouped over `sales_order.sales_amount`; equivalence to the original article's aggregation is unverified.
-- INSERT and UPDATE use a prepared `write_probe` batch; equivalence to any stored-procedure or product-image workload in the original article is unverified.
-- It uses 1M, 3M and 5M scales, not every 1M increment from 1M to 5M.
-- It uses client-side timing with full fetch/commit boundaries. The original article's exact timing and cache protocol cannot be confirmed from the full text available to this project.
-- The direct CLI and optional API do not collect memory. The hosted Actions workflow records Docker-reported peak database-container memory once per second across the entire engine batch, including preparation and warm-ups. This is a run-level contextual metric, not per-query memory and not directly equivalent to the paper's query-level memory measurement.
-- Current catalogue: 13 paired 1M timing sessions; 7 storage-observed sessions (#16, #17, #18, #25, #26, #27, #28). Latest successful paired run: #28 (workflow run ID 51802603803). Three within-session repetitions are reduced to one mean per workload before across-session analysis. The cohort remains descriptive and does not establish general performance conclusions.
+- The lab uses a simplified synthetic `customer` / `sales_order` / `write_probe` schema, not the article's Faker-generated grocery-store schema normalized to 3NF across eight tables.
+- The lab measures one LEFT JOIN; the article reports both one-LEFT-JOIN and two-LEFT-JOIN workloads. The second join is intentionally excluded from this focused scope.
+- The lab's SUM is ungrouped over `sales_order.sales_amount`; the article groups `SUM(sales_amount)` by `receipt_number` on `sales_order_detail`.
+- INSERT and UPDATE use a prepared 10,000-row `write_probe` batch, not the article's stored-procedure loops against `product_image`.
+- The lab uses PostgreSQL 17.12 and MySQL 8.4.13 only, not the article's MySQL 8.0.37, PostgreSQL 13.0, SQL Server 2019 Update 30 and Oracle 19c.
+- The lab's hosted containers run sequentially on a GitHub-hosted runner; the article uses separate VirtualBox VMs on a local Windows 11 host, with 2 vCPU / 8 GB / 60 GB per VM.
+- The lab uses one untimed warm-up and three measured repetitions. The article reports three repetitions and Python-process restarts between runs, with no warm-up; a Python process restart alone does not establish a database/OS cache flush.
+- The lab uses explicit client-observed fetch/commit boundaries and a one-second-sampled whole-engine-batch Docker memory peak. The article's elapsed time includes connection establishment, query execution and result handling; its exact memory API, units and attribution method are not specified in the accessible text.
+- The article tests 1M, 2M, 3M, 4M and 5M; the lab automatically runs 1M, offers only a manually confirmed/guarded 3M path, and keeps 5M disabled.
+- The article includes a cost comparison; cost is outside this lab's agreed scope.
 
 These are material deviations. Results must be described as a focused partial replication / partial validation and not as reproduction of the paper's complete findings.
-
 
 ## Hosted 1M-row execution profile
 
@@ -137,22 +138,23 @@ The controlled workflow currently stores artifacts for 90 days. The tool reads d
 
 ## Paper comparison and verification boundary
 
-The bibliographic record identifies the 2025 Procedia Computer Science article and DOI listed in [PAPER_SOURCE_NOTES.md](PAPER_SOURCE_NOTES.md). The publisher's full text was not accessible during the current review, and the matching Library PDF is a presentation deck containing placeholders rather than the article. Accordingly, this specification does not assert unverified paper details such as exact hardware, VM topology, schema, engine versions, dataset distribution, cache policy, query text, timing boundary, memory method or numerical findings.
+The original publisher full text is now accessible and was reviewed on 26 December 2026. See [PAPER_SOURCE_NOTES.md](PAPER_SOURCE_NOTES.md) for the verified methodology, article-reported specifications and exact deviation boundary. The matching Library PDF remains a presentation deck, not the article.
 
-The presentation deck's overview identifies MySQL, PostgreSQL, SQL Server and Oracle and lists SELECT, JOIN, COUNT, SUM, INSERT and UPDATE. Those are statements made by the deck, not a substitute for independently verified article methodology. TRUNCATE remains excluded from this lab's main dashboard.
+The article reports four engines (MySQL 8.0.37, PostgreSQL 13.0, SQL Server 2019 Update 30, Oracle 19c), VirtualBox 7.0.14, Python 3.9, a Windows 11 host with an i9-12900H / 16 GB RAM / 1 TB NVMe, and separate 2-vCPU / 8-GB / 60-GB VMs. It describes a Faker-generated 3NF grocery dataset and 1M–5M scales at 1M increments. The results section lists eight operations: SELECT, one LEFT JOIN, two LEFT JOINs, COUNT, grouped SUM, INSERT, UPDATE and TRUNCATE. Three repetitions are reported; the runner restarts the Python process between runs and describes this as cold start, but the text does not document a database or OS cache flush. The article's elapsed response time includes connection establishment, query execution and result handling. Its memory API, units and exact attribution method are not specified.
 
-| Dimension | What this lab actually implements | Original article verification status |
+| Dimension | This lab | Original article |
 |---|---|---|
-| Engines | PostgreSQL and MySQL | Exact article engine editions and complete configuration unverified from accessible full text |
-| Execution environment | Two sequential service containers on one ephemeral GitHub-hosted runner; each capped at 2 vCPU and 8 GiB RAM | Article host topology and equivalent resource conditions unverified |
-| Schema | Simplified synthetic customer / sales_order / write_probe schema | Article schema and data distribution unverified |
-| Scales | Automatic 1M; manually confirmed, guarded 3M; 5M disabled | Article's exact tested scales unverified here |
-| Workloads | Six statements: SELECT, one JOIN, COUNT, SUM, INSERT and UPDATE, grouped into four dashboard categories | Exact SQL and write procedure equivalence unverified |
-| Repetitions | One untimed warm-up plus three measured repetitions per statement | Article repetition and cold/warm policy unverified here |
-| Timing | Client-observed; full fetch for SELECT/JOIN, scalar fetch for COUNT/SUM, commit for writes | Article's exact timing boundary unverified here |
-| Memory | Docker-reported peak database-container memory sampled across the entire engine batch | Article's exact memory method and attribution scope unverified here |
+| Engines | PostgreSQL 17.12 and MySQL 8.4.13 | MySQL 8.0.37, PostgreSQL 13.0, SQL Server 2019 Update 30, Oracle 19c |
+| Environment | Sequential service containers on a GitHub-hosted runner; each capped at 2 vCPU / 8 GiB | Separate VirtualBox VMs, each 2 CPU / 8 GB / 60 GB, on a Windows 11 / i9-12900H / 16 GB host |
+| Schema | Simplified synthetic customer / sales_order / write_probe | Faker grocery-store dataset, normalized to 3NF; eight tables and table-specific row counts |
+| Scales | Automatic 1M; manually confirmed and guarded 3M; 5M disabled | 1M, 2M, 3M, 4M and 5M |
+| Workloads | Six statements grouped into four categories; one LEFT JOIN; no TRUNCATE | Eight operations, including two-LEFT-JOIN, stored-procedure writes and TRUNCATE |
+| Repetitions | One untimed warm-up plus three measured repetitions | Three runs; Python process restarted between runs; no warm-up described |
+| Timing | Client-observed full fetch / scalar fetch / commit boundaries | Host Python response time includes connection, execution and result handling |
+| Memory | Docker-reported peak for the entire engine batch, sampled once per second | Process memory is named, but exact API, units and per-query attribution are not specified |
+| Additional scope | No cost comparison | Includes an RDBMS hosting-cost comparison |
 
-This lab is therefore a focused partial replication / partial validation exercise. It does not establish the original paper's methods or reproduce its findings. Obtain and inspect the original article before making any stronger paper-to-lab equivalence claim.
+The paper reports its own performance conclusions; this lab's recorded PostgreSQL/MySQL observations are separate and must not be used to validate or restate those conclusions. The lab remains a focused partial replication / partial validation, not a full reproduction of the four-engine study.
 
 ## Independent-session reporting
 
@@ -187,10 +189,8 @@ The hosted runner records database-specific storage at two boundaries: immediate
 These are **boundary footprint observations**, not peak disk usage. They do not capture transient files that grow and disappear between snapshots, and they do not measure the shared host filesystem's unrelated activity. They are not query-performance metrics and are not displayed as per-workload results. Use the observed volume growth, the absolute ending footprint, writable-layer growth and host minimum-free-space observation together when planning a scale trial. Do not extrapolate a 3M/5M capacity claim from one 1M run; require repeated paired observations and a documented remaining-space safety margin. The measurement adds only two directory-size traversals per engine batch, outside the timed workload intervals.
 
 
-## Source verification status (2026-12-25)
+## Source verification status (updated 2026-12-26)
 
-The cited article is Kurniadi, Vivian Agatha Andrea, Jerry Panjaya and Kenny Jingga (2025), *Performance Comparison of Relational Database Management Systems for Processing Large Amount of Text Data*, Procedia Computer Science 269, 150–160, DOI [10.1016/j.procs.2025.08.268](https://doi.org/10.1016/j.procs.2025.08.268). The DOI resolver and publisher page were not accessible during this review. The indexed bibliographic record confirms title, authors, journal, pages and DOI, but does not provide enough full-text method detail to verify exact tested engine versions, hardware, dataset sizes, configuration or measurement procedures.
+The ScienceDirect publisher full text is now accessible and was reviewed on 26 December 2026. The prior statement that the publisher full text was unavailable is superseded. Article-reported versions, hardware, VM topology, dataset table counts, scales, query set, repetition policy and timing boundary are summarized in [PAPER_SOURCE_NOTES.md](PAPER_SOURCE_NOTES.md). The exact memory-measurement API, units and attribution remain unspecified in the accessible article text.
 
-The matching Library PDF is a ten-slide presentation deck, not the original publisher article. It explicitly leaves engine versions, dataset sizes, hardware/OS, configuration and result values as placeholders. Its overview identifies MySQL, PostgreSQL, SQL Server and Oracle, and the six SQL statements SELECT, JOIN, COUNT, SUM, INSERT and UPDATE. Do not treat the deck's placeholders as paper evidence. See [PAPER_SOURCE_NOTES.md](PAPER_SOURCE_NOTES.md).
-
-Until the original full text is obtained, the implementation's deviations are described from verified project evidence only: two engines rather than four; simplified synthetic customer/sales_order/write_probe schema rather than a verified copy of the paper's schema; hosted GitHub runner and container limits rather than the paper's unverified hardware; client-observed full-fetch/commit timings; one warm-up and three repetitions; whole-engine-batch memory observation rather than a verified per-operation memory method. This remains a focused partial replication, not full validation.
+The project description and deviation list use the verified article methodology while retaining the focused two-engine scope. Do not treat the article's reported results as results of this lab.
