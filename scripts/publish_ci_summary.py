@@ -20,6 +20,18 @@ def publish(summary_path: Path, manifest_path: Path, run_url: str, artifact_url:
         raise ValueError("Expected exactly MySQL and PostgreSQL")
     if set(summary.get("workload_summary", {})) != set(ENGINES):
         raise ValueError("Missing engine workload summaries")
+    profile = summary.get("runner_profile")
+    if not isinstance(profile, dict) or profile.get("provider") != "GitHub-hosted Actions runner":
+        raise ValueError("Missing normalized runner profile")
+    for key in ("os", "architecture", "runner_image_os", "runner_image_version"):
+        if not isinstance(profile.get(key), str) or not profile[key].strip():
+            raise ValueError(f"Invalid runner profile {key}")
+    for key in ("logical_cpu_count", "host_memory_mib", "workspace_filesystem_total_bytes", "root_filesystem_total_bytes"):
+        if not isinstance(profile.get(key), int) or isinstance(profile.get(key), bool) or profile[key] <= 0:
+            raise ValueError(f"Invalid runner profile {key}")
+    limits = profile.get("container_limits")
+    if not isinstance(limits, dict) or not isinstance(limits.get("cpu_limit_cores"), (int, float)) or limits["cpu_limit_cores"] <= 0 or not isinstance(limits.get("memory_limit_bytes"), int) or limits["memory_limit_bytes"] <= 0:
+        raise ValueError("Invalid runner profile container limits")
     for engine in ENGINES:
         if set(summary["workload_summary"][engine]) != set(WORKLOADS):
             raise ValueError(f"Incomplete workload summary for {engine}")
@@ -42,6 +54,8 @@ def publish(summary_path: Path, manifest_path: Path, run_url: str, artifact_url:
             raise ValueError(f"Invalid host disk byte observation for {engine}")
         if total <= 0 or any(value < 0 or value > total for value in values[1:]) or minimum_free > min(start_free, end_free):
             raise ValueError(f"Host disk observation is outside filesystem capacity for {engine}")
+        if profile["root_filesystem_total_bytes"] != total:
+            raise ValueError(f"Runner profile root filesystem total disagrees with host disk observation for {engine}")
         if not isinstance(disk.get("sample_count"), int) or disk["sample_count"] < 2:
             raise ValueError(f"Invalid host disk sample count for {engine}")
         if "runner root filesystem" not in str(disk.get("scope", "")) or not isinstance(disk.get("sample_interval_seconds"), (int, float)) or isinstance(disk.get("sample_interval_seconds"), bool) or disk["sample_interval_seconds"] < 0.5:
@@ -75,6 +89,7 @@ def publish(summary_path: Path, manifest_path: Path, run_url: str, artifact_url:
         comparable = {
             "workflow_run_id": run_id,
             "source_revision": revision,
+            "runner_profile": profile,
             "scale_rows": summary.get("scale_rows"),
             "method": summary.get("method"),
             "engines": summary["engines"],
@@ -89,6 +104,7 @@ def publish(summary_path: Path, manifest_path: Path, run_url: str, artifact_url:
         "workflow_run_id": run_id,
         "workflow_run_number": summary.get("workflow_run_number"),
         "source_revision": revision,
+        "runner_profile": profile,
         "scale_rows": summary.get("scale_rows"),
         "run_url": run_url,
         "artifact_url": artifact_url,
