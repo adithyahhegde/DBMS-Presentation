@@ -43,16 +43,16 @@ A result of `eligible_for_manual_trial_review` means only that the basic evidenc
 
 The published catalogue now contains nine paired 1M timing sessions. Workflows [#16](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51711508757), [#17](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51742578847) and [#18](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51744031925) have complete database-specific storage observations for both engines. The raw #18 artifact was downloaded and inspected; its paired summary and both scale preflight reports were also inspected.
 
-| Run | Engine | Data-volume start | Data-volume end | Observed growth | Batch memory peak |
-|---|---|---:|---:|---:|---:|
-| #16 | PostgreSQL | 47,999,517 B | 460,753,437 B | 412,753,920 B | 155,? |
-| #16 | MySQL | 218,306,782 B | 394,888,616 B | 176,581,834 B | 573,? |
-| #17 | PostgreSQL | 48,242,369 B | 460,885,645 B | 412,643,276 B | 152,882,380 B |
-| #17 | MySQL | 218,306,919 B | 378,111,537 B | 159,804,618 B | 600,834,048 B |
-| #18 | PostgreSQL | 47,999,517 B | 460,922,561 B | 412,923,044 B | 152,882,380 B |
-| #18 | MySQL | 218,306,796 B | 378,111,414 B | 159,804,618 B | 598,107,750 B |
+| Run | Engine | Data-volume start | Data-volume end | Observed growth |
+|---|---|---:|---:|---:|
+| #16 | PostgreSQL | 47,999,517 B | 460,753,437 B | 412,753,920 B |
+| #16 | MySQL | 218,306,782 B | 394,888,616 B | 176,581,834 B |
+| #17 | PostgreSQL | 48,242,369 B | 460,885,645 B | 412,643,276 B |
+| #17 | MySQL | 218,306,919 B | 378,111,537 B | 159,804,618 B |
+| #18 | PostgreSQL | 47,999,517 B | 460,922,561 B | 412,923,044 B |
+| #18 | MySQL | 218,306,796 B | 378,111,414 B | 159,804,618 B |
 
-Run #16's earlier memory values are preserved in its original artifact; the abbreviated values above are not used for any calculation. Batch memory is a whole-engine-batch peak, not per-query memory. Data-volume values are two-boundary observations, not peak disk use.
+These are database data-volume boundary observations, not peak disk use. Batch memory remains a separately scoped whole-engine-batch peak and is not used in the storage projection.
 
 ### Runner profile and #18 validation
 
