@@ -820,3 +820,11 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - No diagnostic has yet been collected from a new real workflow run. The new script and workflow step await PR CI and, after merge, a fresh benchmark run.
 - The diagnostic does not prove physical SSD capacity or usable free space. It records mount/device evidence for review.
 - The benchmark remains 1M-only. No 3M/5M experiment, new empirical result or deployment is claimed.
+
+
+### Corrected runner disk-capacity interpretation
+- Rechecked GitHub's current runner reference and the runner-images maintainer discussion in issue #14405 dated 16 July 2026.
+- Corrected the earlier interpretation: the 14 GB figure is the conservative guaranteed free disk space, not a total-root-filesystem size to compare directly. The maintainer explicitly states 14 GB guaranteed free; the same discussion shows a standard runner with a 72 GB root filesystem and 16 GB free.
+- Updated the scale preflight to cap observed minimum free space at the 14 GB guarantee, then apply the 30% reserve. It no longer blocks solely because total root filesystem size exceeds 14 GB.
+- Updated the regression test: three complete synthetic sessions with a 155 GB root filesystem and at least 14 GB observed free space can pass the headroom screen. This is test logic, not empirical evidence. The actual catalogue still has only one storage-observed run, so it remains blocked by the three-session requirement.
+- Updated SCALE_FEASIBILITY.md and README to distinguish filesystem total from guaranteed free space.
