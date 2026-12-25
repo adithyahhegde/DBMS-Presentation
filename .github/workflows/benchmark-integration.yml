@@ -55,6 +55,8 @@ jobs:
           python-version: "3.12"
       - name: Install database drivers
         run: pip install -r benchmark/requirements.txt
+      - name: Capture runner filesystem topology (diagnostic only)
+        run: python scripts/inspect_runner_filesystems.py --output results/runner-filesystem-diagnostics.json
       - name: Apply identical per-engine resource ceilings
         env:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
