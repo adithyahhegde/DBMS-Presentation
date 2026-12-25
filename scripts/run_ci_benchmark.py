@@ -138,7 +138,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--engine", choices=("postgresql", "mysql"), required=True)
     parser.add_argument("--container-id", required=True)
-    parser.add_argument("--scale", type=int, choices=(1_000_000,), default=1_000_000)
+    parser.add_argument("--scale", type=int, choices=(1_000_000, 3_000_000), default=1_000_000)
     parser.add_argument("--output", required=True)
     parser.add_argument("--sample-interval", type=float, default=1.0)
     args = parser.parse_args()

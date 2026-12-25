@@ -879,3 +879,30 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - PR #8 is awaiting CI. The current main branch still contains the run #17 artifact and the previous successful workflows.
 - The automatic preflight report step will be exercised by the next successful main-branch benchmark after merge; no reports from PR #8 have been produced yet.
 - No 3M/5M benchmark or public deployment is claimed.
+
+
+## 2026-12-25 — Guarded manual 3M workflow (implementation pending CI)
+
+### Evidence inspected
+- Re-inspected main at a3fea2d518eb6d2bef113beca5ca7d08f43b2b00, the 1M-only workflow, runner, summarizer, scale preflight and published catalogue.
+- Inspected successful main workflow #18 and downloaded artifact 17832158944. Its 3M and 5M reports contain three independent storage-observed sessions (#16–#18), matching PostgreSQL 17.12 / MySQL 8.4.13 versions, method and runner profile. Both reports are eligible for manual trial review, not authorization.
+- Corrected the stale repository-catalogue test expectation from two to three storage-observed sessions; main catalogue has nine 1M timing sessions, with #16–#18 carrying storage observations.
+
+### Implemented on a feature branch
+- Added scripts/guard_scale_trial.py, a fail-closed live free-space check validating the 3M preflight and comparing current root free bytes with remaining-engine linear growth projection plus a 4.2 GB reserve.
+- Added ten tests for both-engine projection, second-engine projection, insufficient headroom, blocked/wrong-scale preflight, insufficient sessions and malformed inputs.
+- Added workflow_dispatch scale choice (1M/3M) and boolean confirmation. Automatic triggers remain 1M. The 3M path recomputes preflight before execution, checks disk before the first engine and checks again before the second.
+- Extended runner and paired summarizer scale validation to 3M. A 3M run is artifact-only and does not enter the 1M empirical catalogue; 5M remains disabled.
+- Updated README, benchmark specification and runner guide with the guard and claim boundary.
+
+### Verification boundary
+- The new guard module was syntax-compiled locally and its ten unit tests passed. It was also exercised against the actual run #18 3M preflight report: the full paired projection passed at 9 GB free, the MySQL-only remaining-engine projection passed at 4.8 GB, and the combined check correctly blocked at 5 GB.
+- GitHub PR CI has not yet run. No 3M experiment was dispatched.
+- Run #18 preflight is evidence for manual review only. Linear storage projection is not a measured 3M footprint or guarantee.
+- No deployment was performed.
+
+
+### CI follow-up for guarded 3M branch
+- On branch head e67613b87ed7aa9e71d78dea9dc0b2e71731a25d, the API workflow completed successfully (11/11 tests), the runner/API/live-client workflow completed successfully (108 Python tests, 9 browser-only skips; Node live-client job passed), and the static/browser workflow completed successfully (Chromium browser job passed).
+- The subsequent changes restrict 3M dispatch to main, persist the two live guard reports in the artifact, and rename the catalogue eligibility test. Those later commits have not yet received a fresh workflow result at the time of this update.
+- The workflow change itself has not been exercised by a real 3M run. No 3M execution or deployment is claimed.

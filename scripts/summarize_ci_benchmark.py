@@ -215,7 +215,7 @@ def summarize(directory: Path, scale: int) -> tuple[dict, list[dict]]:
     summary = {
         "record_type": "paired_run_summary",
         "result_type": "empirical_client_observation_summary",
-        "claim_boundary": "One paired 1M-row run on a shared ephemeral GitHub-hosted runner. Descriptive only; not a stable winner or a reproduction of the paper.",
+        "claim_boundary": f"One paired {scale // 1_000_000}M-row run on a shared ephemeral GitHub-hosted runner. Descriptive only; not a stable winner or a reproduction of the paper.",
         "workflow_run_id": mysql_meta["workflow_run_id"],
         "workflow_run_number": mysql_meta["workflow_run_number"],
         "source_revision": mysql_meta["source_revision"],
@@ -233,7 +233,7 @@ def summarize(directory: Path, scale: int) -> tuple[dict, list[dict]]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--directory", default="results", help="Directory containing both engine CSV/metadata/resource files")
-    parser.add_argument("--scale", type=int, choices=(1_000_000,), default=1_000_000)
+    parser.add_argument("--scale", type=int, choices=(1_000_000, 3_000_000), default=1_000_000)
     args = parser.parse_args()
     directory = Path(args.directory)
     summary, rows = summarize(directory, args.scale)
