@@ -118,7 +118,7 @@ The independent-session CLI also writes `multi-session-resources.csv`. This comp
 
 ## Larger-scale feasibility gate
 
-The hosted paired workflow remains 1M-only. After each successful publication, the workflow generates 3M and 5M read-only preflight reports and includes them in the same 90-day artifact. The preflight screens whether a larger trial merits manual review:
+The automatic push and pull-request paired workflows remain 1M-only. After each successful 1M publication, the workflow generates 3M and 5M read-only preflight reports and includes them in the same 90-day artifact. A 3M trial is available only through a separately confirmed manual dispatch with a fresh preflight and live disk guard; 5M is not enabled. The preflight screens whether a larger trial merits manual review:
 
 ```bash
 python scripts/assess_scale_feasibility.py --target-scale 3000000
