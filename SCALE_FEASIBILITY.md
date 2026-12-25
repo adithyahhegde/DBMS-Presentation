@@ -30,11 +30,11 @@ A repeated workflow ID invalidates every occurrence of that ID, even if only one
 
 ## Screening calculation
 
-For each engine, the preflight takes the largest observed 1M data-volume growth among eligible sessions. It estimates additional combined volume for the target scale by multiplying the sum of those per-engine growth values by the additional scale factor (2× for 3M, 4× for 5M). This is a linear screening assumption, not a measured 3M/5M footprint. A 30% reserve of the documented standard public runner SSD capacity is retained by default.
+For each engine, the preflight takes the largest observed 1M data-volume growth among eligible sessions. It estimates additional combined volume for the target scale by multiplying the sum of those per-engine growth values by the additional scale factor (2× for 3M, 4× for 5M). This is a linear screening assumption, not a measured 3M/5M footprint. A 30% reserve of the documented 14 GB guaranteed free-space baseline is retained by default. The preflight caps observed minimum free space at that guarantee; it does not treat 14 GB as the total root-filesystem size.
 
 Writable-layer growth is validated and reported separately; it is not silently mixed into database data-volume growth. Negative data-volume growth blocks projection because it cannot safely be treated as a conservative estimate.
 
-The screen also compares the observed root-filesystem total with the documented runner SSD capacity. If they differ by more than 25%, the capacity basis is considered unresolved and the screen remains blocked. The root filesystem is shared infrastructure; its free space is not attributed to either database.
+GitHub's public-runner reference lists 14 GB in its storage column. A GitHub runner-images maintainer clarified in issue #14405 (16 July 2026) that 14 GB is the guaranteed free disk space for Ubuntu runners; observed VM/root filesystem totals can be larger. The preflight therefore does not compare total root-filesystem bytes with 14 GB. Instead it caps observed minimum free space at the documented 14 GB guarantee, then retains the configured 30% reserve. The root filesystem remains shared infrastructure; its free space is not attributed to either database.
 
 A result of `eligible_for_manual_trial_review` means only that the basic evidence screen passed. It does not guarantee a successful run. A separately reviewed workflow must still perform a pre-load free-space guard and abort safely if the live runner lacks headroom. A failed guard must stop before destructive data preparation.
 
@@ -51,7 +51,7 @@ The host root filesystem total recorded in both engine batches was 154,993,672,1
 
 These are real boundary observations from one paired session. They are not peak disk measurements. The current catalogue has seven empirical 1M timing sessions, but only one session with database-specific storage observations. The default three-session evidence requirement is therefore not met.
 
-There is also an unresolved capacity-basis discrepancy: GitHub's current standard public Linux runner documentation lists 14 GB SSD, while this run's root filesystem observation reports approximately 155 GB total. The preflight intentionally refuses to treat the larger root-filesystem reading as a confirmed capacity basis. New benchmark artifacts now include a separate runner filesystem diagnostic (findmnt, df and lsblk) so the backing mount and block-device topology can be inspected. This diagnostic is not yet part of the published catalogue or the preflight evidence count. This discrepancy must be understood before using shared host free-space readings to authorize a larger trial.
+Workflow #16 reports a root filesystem total of 154,993,672,192 bytes and minimum free space of 89,447,645,184 bytes. This is not directly comparable to the 14 GB guaranteed-free-space figure: the root total is the mounted filesystem size, while 14 GB is the conservative free-space guarantee. New benchmark artifacts include a separate runner filesystem diagnostic (findmnt, df and lsblk) so backing mount and block-device topology can be inspected. The diagnostic is not yet part of the published catalogue or preflight evidence count.
 
 **Current decision: 3M and 5M remain blocked.** The preliminary linear projections from this single observation are not sufficient evidence and must not be presented as measured larger-scale requirements.
 
