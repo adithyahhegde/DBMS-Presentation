@@ -900,3 +900,9 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - GitHub PR CI has not yet run. No 3M experiment was dispatched.
 - Run #18 preflight is evidence for manual review only. Linear storage projection is not a measured 3M footprint or guarantee.
 - No deployment was performed.
+
+
+### CI follow-up for guarded 3M branch
+- On branch head e67613b87ed7aa9e71d78dea9dc0b2e71731a25d, the API workflow completed successfully (11/11 tests), the runner/API/live-client workflow completed successfully (108 Python tests, 9 browser-only skips; Node live-client job passed), and the static/browser workflow completed successfully (Chromium browser job passed).
+- The subsequent changes restrict 3M dispatch to main, persist the two live guard reports in the artifact, and rename the catalogue eligibility test. Those later commits have not yet received a fresh workflow result at the time of this update.
+- The workflow change itself has not been exercised by a real 3M run. No 3M execution or deployment is claimed.
