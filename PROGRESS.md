@@ -766,7 +766,7 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - It requires at least three independent complete storage-observed 1M sessions, validates both engines' data-volume and host-disk metadata, checks engine-version consistency, and flags the runner-capacity discrepancy.
 - It calculates a worst-observed-growth linear screening projection with a 30% documented-capacity reserve. The estimate is explicitly not a measured footprint or capacity guarantee.
 - The tool can return only `blocked` or `eligible_for_manual_trial_review`; it never launches an experiment or changes the hosted workflow scale.
-- Added ten unit tests for current insufficiency, manual-review eligibility with consistent fixtures, capacity mismatch, incomplete observations, duplicate sessions, missing engine versions, invalid host-disk scope, 3M/5M projection ordering, invalid options and the actual published catalogue's blocked state.
+- Added eleven unit tests for current insufficiency, manual-review eligibility with consistent fixtures, capacity mismatch, incomplete observations, duplicate sessions, missing engine versions, invalid host-disk scope, incompatible method metadata, 3M/5M projection ordering, invalid options and the actual published catalogue's blocked state.
 - Added `SCALE_FEASIBILITY.md` and updated runner/README documentation. Corrected the runner guide's stale statement that successful workflow summaries do not publish to the dashboard.
 
 ### Verification boundary
@@ -785,3 +785,5 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - The first Python test run exposed incomplete synthetic fixtures: the new preflight correctly requires host-disk scope, sample count and sampling interval, but the initial test fixture omitted those fields. Six tests consequently treated otherwise complete fixtures as ineligible, and one projection-order test received null projections.
 - Added the missing host-disk provenance fields to the fixtures. This is a test-data correction; production validation was intentionally kept strict.
 - Re-ran the PR workflows on the corrected branch head. Results must be inspected before merge.
+
+- Tightened the preflight after reviewing the comparison contract: storage-observed sessions must now share the same schema, timing boundary, three-repetition policy and one-warm-up policy before their storage growth can be pooled.
