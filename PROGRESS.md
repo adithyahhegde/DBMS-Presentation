@@ -1011,3 +1011,17 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - Run #28 3M preflight: seven independent sessions, one comparable profile, zero blockers, 1,179,009,756 B linear projection. 5M projection: 2,358,019,512 B. No 3M trial dispatched; 5M remains disabled.
 - Updated DESIGN.md, README, PAPER_SOURCE_NOTES.md and SCALE_FEASIBILITY.md to reflect run #28 and the current catalogue. Original publisher full text remains unavailable; the matching Library PDF is a presentation deck with placeholders, as documented in PAPER_SOURCE_NOTES.md.
 - No deployment was performed.
+
+
+## 2026-12-25 — Recorded CSV safety and evidence-source reconciliation
+
+- Re-inspected repository main, latest commits, PR state, benchmark workflow, empirical catalogue, run #27/#28 Actions jobs and run #28 artifact metadata. Main was `908b26c3bf4ba950b83ab2a31cecabb4653df8bb`; no PRs were open.
+- Confirmed run #27 (workflow ID 51794925356) and run #28 (workflow ID 51802603803) both completed successfully at 1M. Both ran the paired PostgreSQL/MySQL benchmark, published validated summaries, generated 3M/5M preflight reports and uploaded non-expired raw artifacts. Run #28 artifact ID 17854653884.
+- Recomputed the current catalogue from `data/recorded-results.json`: 13 paired 1M timing sessions and 7 sessions with both engines' database-storage and host-root-disk observations (#16, #17, #18, #25, #26, #27, #28). The latest published run remains #28; no 3M experiment is present.
+- Verified PR #17's merged CSV formula-injection fix and its final main-branch CI: Python runner/API/live-client job 51817169531 passed; API job 51817169517 passed; static dashboard/Chromium job 51817169516 passed. The browser job installed Chromium and exercised the dashboard successfully.
+- The Pages workflow 51817169469 completed as a workflow but skipped checkout, artifact assembly and deployment because Pages was not enabled. No public dashboard deployment is claimed.
+- Corrected stale run #25 counts in README and BENCHMARK_SPEC. Added one canonical evidence snapshot to README, BENCHMARK_SPEC and SCALE_FEASIBILITY so a regression test can compare documentation to the actual catalogue.
+- Replaced earlier detailed paper-method claims in BENCHMARK_SPEC. The publisher full text was inaccessible during this review; the Library PDF is a presentation deck with placeholders. Hardware topology, original schema, dataset scales, query definitions, repetition/cache policy and memory method are now explicitly marked unverified rather than asserted.
+- Consulted current GitHub Actions workflow-dispatch docs: manual dispatch requires `workflow_dispatch` on the default branch and repository write access; the REST endpoint requires Actions write permission. The linked GitHub connector exposes GET inspection and repository-content writes but no workflow-dispatch action in this run. No 3M dispatch was attempted.
+- Reviewed DBMSBenchmarker documentation on separate client execution/transfer timing and repetition/statistical summaries, plus current anti-slop source files: wpgaurav/design-slop SKILL.md, symptom catalogue and before/after examples; agshinrajabov/no-slop-design SKILL.md; samber/cc-skills frontend-design-deslop SKILL.md and self-audit checklist. No visual changes were justified.
+- No benchmark execution, deployment or empirical catalogue mutation was performed in this documentation/test batch.
