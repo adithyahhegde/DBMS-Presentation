@@ -108,17 +108,14 @@ def assess_catalogue(
     catalogue: dict,
     target_scale: int,
     minimum_sessions: int = 3,
-    documented_runner_free_space_gb: float = 14.0,
-    safety_reserve_fraction: float = 0.30,
+    safety_reserve_bytes: int = 4_200_000_000,
 ) -> dict:
     if target_scale not in (3_000_000, 5_000_000):
         raise ValueError("target_scale must be 3,000,000 or 5,000,000")
     if not isinstance(minimum_sessions, int) or isinstance(minimum_sessions, bool) or minimum_sessions < 2:
         raise ValueError("minimum_sessions must be an integer of at least 2")
-    if not math.isfinite(documented_runner_free_space_gb) or documented_runner_free_space_gb <= 0:
-        raise ValueError("documented_runner_free_space_gb must be positive")
-    if not math.isfinite(safety_reserve_fraction) or not 0 < safety_reserve_fraction < 1:
-        raise ValueError("safety_reserve_fraction must be between 0 and 1")
+    if not _valid_nonnegative_int(safety_reserve_bytes) or safety_reserve_bytes <= 0:
+        raise ValueError("safety_reserve_bytes must be a positive integer")
 
     runs = catalogue.get("runs")
     if not isinstance(runs, list):
@@ -240,19 +237,17 @@ def assess_catalogue(
 
     totals = [item["engines"][engine]["host_total_bytes"] for item in candidates for engine in ENGINES]
     min_free = [item["engines"][engine]["host_minimum_free_bytes"] for item in candidates for engine in ENGINES]
-    documented_free_bytes = int(documented_runner_free_space_gb * 1_000_000_000)
     observed_total_range = [min(totals), max(totals)] if totals else None
 
     ratio = target_scale / BASE_SCALE
     projected_extra = None
     conservative_minimum_free = min(min_free) if min_free else None
-    # Treat the documented 14 GB as a conservative free-space guarantee, not
-    # as the total size of the root filesystem. Actual VM disk totals may vary.
-    conservative_free_basis = (
-        min(documented_free_bytes, conservative_minimum_free)
-        if conservative_minimum_free is not None else None
-    )
-    reserve_bytes = int(documented_free_bytes * safety_reserve_fraction)
+    # GitHub documents 14 GB of SSD capacity, not 14 GB of guaranteed free
+    # space. Use only observed historical minimum free bytes as the screening
+    # basis, and apply a fixed 4.2 GB policy reserve. A live guard is still
+    # mandatory immediately before each destructive preparation.
+    conservative_free_basis = conservative_minimum_free
+    reserve_bytes = safety_reserve_bytes
     if all(growth[engine] is not None for engine in ENGINES):
         projected_extra = sum(growth[engine] * (ratio - 1) for engine in ENGINES)
     if projected_extra is not None and conservative_free_basis is not None:
@@ -282,10 +277,9 @@ def assess_catalogue(
             "method": "worst observed 1M data-volume growth per engine multiplied by the additional scale factor; screening only, not a measured larger-scale result",
             "projected_additional_combined_volume_bytes": projected_extra,
             "observed_minimum_host_free_bytes_across_sessions": conservative_minimum_free,
-            "documented_runner_free_space_guarantee_bytes": documented_free_bytes,
             "conservative_free_space_basis_bytes": conservative_free_basis,
             "observed_root_filesystem_total_range_bytes": observed_total_range,
-            "safety_reserve_fraction": safety_reserve_fraction,
+            "safety_reserve_policy": "fixed 4,200,000,000-byte operational reserve; not derived from GitHub's 14 GB SSD capacity",
             "safety_reserve_bytes": reserve_bytes,
         },
         "decision": "eligible_for_manual_trial_review" if not blockers else "blocked",
@@ -299,15 +293,14 @@ def main() -> int:
     parser.add_argument("--catalogue", type=Path, default=Path("data/recorded-results.json"))
     parser.add_argument("--target-scale", type=int, choices=(3_000_000, 5_000_000), required=True)
     parser.add_argument("--minimum-sessions", type=int, default=3)
-    parser.add_argument("--documented-runner-free-space-gb", type=float, default=14.0)
-    parser.add_argument("--safety-reserve-fraction", type=float, default=0.30)
+    parser.add_argument("--safety-reserve-bytes", type=int, default=4_200_000_000)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     try:
         catalogue = json.loads(args.catalogue.read_text(encoding="utf-8"))
         report = assess_catalogue(
             catalogue, args.target_scale, args.minimum_sessions,
-            args.documented_runner_free_space_gb, args.safety_reserve_fraction,
+            args.safety_reserve_bytes,
         )
     except (OSError, json.JSONDecodeError, ValueError) as exc:
         print(f"Preflight failed: {exc}", file=sys.stderr)

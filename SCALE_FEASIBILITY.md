@@ -37,15 +37,15 @@ The calculation multiplies each engine's worst observed 1M data-volume growth by
 | 3M | 1,179,009,756 B |
 | 5M | 2,358,019,512 B |
 
-The screen uses the documented 14,000,000,000-byte free-space guarantee as a conservative basis, capped by the lowest observed free space in the qualifying sessions. It retains a 30% reserve (4,200,000,000 B). The live workflow guard separately requires projected growth for the remaining engine or engines plus the same reserve to fit within the currently observed root free space.
+The screen uses the lowest observed root-filesystem free-space value across qualifying sessions as its historical basis. It retains a fixed 4,200,000,000-byte operational reserve. GitHub documents 14 GB SSD capacity for standard public Linux runners; that is storage capacity, not a guarantee of 14 GB free space. The live workflow guard separately requires projected growth for the remaining engine or engines plus the same reserve to fit within the currently observed root free space.
 
 A result of `eligible_for_manual_trial_review` means only that the historical evidence screen passed. It is not a capacity guarantee. The runner may have less free space at dispatch time, and database growth may be nonlinear.
 
 ## Current decision
 
-**Eligible for manual trial review — not authorization to execute.**
+**Not currently reviewable — the previous report is superseded and must be regenerated.**
 
-The latest generated assessment represented in the run #28 artifact reports seven independent storage-observed sessions, one comparable runner profile and zero blockers. The 3M projection is 1,179,009,756 B. This does not mean a 3M experiment has run.
+The run #28 assessment was generated under the superseded 14 GB free-space assumption and must not be used to authorize a trial. Regenerate the report with the corrected assessor and inspect its actual decision; the 3M projection remains a linear estimate, not a measured footprint. This does not mean a 3M experiment has run.
 
 No 3M empirical result is currently published. The workflow requires the operator to choose 3M, explicitly confirm the disposable database preparation, and dispatch on `main`. Both live guard reports are retained in the resulting artifact. A failed guard stops the workflow before the corresponding destructive preparation.
 

@@ -41,6 +41,10 @@ class DocumentationEvidenceTests(unittest.TestCase):
     def test_scale_report_uses_current_catalogue_and_projection(self):
         report = (ROOT / "SCALE_FEASIBILITY.md").read_text()
         self.assertIn(self.snapshot, report)
+        self.assertIn("fixed 4,200,000,000-byte operational reserve", report)
+        self.assertIn("14 GB SSD capacity", report)
+        self.assertNotIn("14 GB free-space guarantee", report)
+        self.assertIn("run #28 assessment was generated under the superseded 14 GB free-space assumption", report)
         self.assertIn("1,179,009,756 B", report)
         self.assertIn("2,358,019,512 B", report)
         self.assertIn("15,982–15,983 MiB", report)
@@ -62,6 +66,18 @@ class DocumentationEvidenceTests(unittest.TestCase):
         self.assertNotIn("The ScienceDirect article page was re-opened for this iteration.", spec)
         self.assertNotIn("three cold-start runs, no warm-up", spec)
         self.assertNotIn("grocery-store schema normalized to 3NF", spec)
+
+    def test_runner_ssd_capacity_is_not_misrepresented_as_free_space(self):
+        for filename in ("README.md", "BENCHMARK_RUNNER.md", "SCALE_FEASIBILITY.md"):
+            content = (ROOT / filename).read_text()
+            self.assertNotIn("14 GB guaranteed-free-space baseline", content)
+            self.assertNotIn("14 GB free guaranteed", content)
+        report = (ROOT / "SCALE_FEASIBILITY.md").read_text()
+        self.assertIn("Not currently reviewable", report)
+        self.assertIn("previous report is superseded", report)
+        progress = (ROOT / "PROGRESS.md").read_text()
+        self.assertIn("Correct runner SSD-capacity interpretation", progress)
+        self.assertIn("not a valid current assumption", progress)
 
     def test_catalogue_contains_only_1m_timing_sessions(self):
         self.assertTrue(self.runs)

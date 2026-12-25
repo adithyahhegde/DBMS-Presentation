@@ -1025,3 +1025,12 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - Consulted current GitHub Actions workflow-dispatch docs: manual dispatch requires `workflow_dispatch` on the default branch and repository write access; the REST endpoint requires Actions write permission. The linked GitHub connector exposes GET inspection and repository-content writes but no workflow-dispatch action in this run. No 3M dispatch was attempted.
 - Reviewed DBMSBenchmarker documentation on separate client execution/transfer timing and repetition/statistical summaries, plus current anti-slop source files: wpgaurav/design-slop SKILL.md, symptom catalogue and before/after examples; agshinrajabov/no-slop-design SKILL.md; samber/cc-skills frontend-design-deslop SKILL.md and self-audit checklist. No visual changes were justified.
 - No benchmark execution, deployment or empirical catalogue mutation was performed in this documentation/test batch.
+
+
+## 2026-12-26 — Correct runner SSD-capacity interpretation
+
+A fresh review of the current official GitHub-hosted runner documentation found that the standard public Linux runner specification lists **14 GB SSD capacity**. It does not state that 14 GB is guaranteed free at job start. Earlier progress entries describing this as a guaranteed-free-space floor were incorrect and are historical notes, not a valid current assumption.
+
+The scale assessor now uses the lowest observed root-filesystem free-space value from qualifying historical sessions as its screening basis and applies a fixed 4,200,000,000-byte operational reserve. The reserve is an explicit policy value, not 30% of a promised free-space guarantee. The live guard remains mandatory immediately before each destructive engine preparation. The run #28 preflight was produced under the superseded assumption and must not be used to authorize a 3M trial; regenerate it using the corrected assessor. No 3M run was started by this change. 5M remains disabled.
+
+Official source checked 2026-12-26: https://docs.github.com/en/actions/how-tos/write-workflows/choose-where-workflows-run/choose-the-runner-for-a-job
