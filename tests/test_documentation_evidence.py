@@ -70,7 +70,8 @@ class DocumentationEvidenceTests(unittest.TestCase):
         self.assertIn("Oracle Database 19c", notes)
         self.assertIn("13,550,551", notes)
         self.assertIn("Python process restart alone does not establish", notes)
-        self.assertIn("exact memory API, units and attribution method are not specified", notes)
+        self.assertIn("does not precisely identify the memory API", notes)
+        self.assertIn("units, or per-query attribution procedure", notes)
         self.assertIn("ScienceDirect full text was reviewed on 26 December 2026", readme)
         self.assertNotIn("publisher's full text was not accessible", spec)
 
