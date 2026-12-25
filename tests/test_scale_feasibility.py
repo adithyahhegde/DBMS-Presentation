@@ -71,6 +71,21 @@ class ScaleFeasibilityTests(unittest.TestCase):
             three["screening_projection"]["projected_additional_combined_volume_bytes"],
         )
 
+
+    def test_missing_engine_version_blocks_review(self):
+        runs = [make_run("16"), make_run("17"), make_run("18")]
+        runs[1]["engines"]["mysql"]["version"] = ""
+        report = assess_catalogue({"runs": runs}, 3_000_000)
+        self.assertEqual(report["decision"], "blocked")
+        self.assertTrue(any("mysql: exact engine version" in item for item in report["blockers"]))
+
+    def test_invalid_host_disk_scope_is_not_counted(self):
+        runs = [make_run("16"), make_run("17"), make_run("18")]
+        runs[0]["engines"]["mysql"]["host_disk_observation"]["scope"] = "unknown"
+        report = assess_catalogue({"runs": runs}, 3_000_000)
+        self.assertEqual(report["independent_storage_sessions"], 2)
+        self.assertEqual(report["decision"], "blocked")
+
     def test_rejects_invalid_scale_and_reserve(self):
         with self.assertRaises(ValueError):
             assess_catalogue({"runs": []}, 2_000_000)
