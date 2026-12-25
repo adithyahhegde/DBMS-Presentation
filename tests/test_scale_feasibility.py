@@ -1,4 +1,6 @@
+import json
 import unittest
+from pathlib import Path
 from scripts.assess_scale_feasibility import assess_catalogue
 
 
@@ -85,6 +87,15 @@ class ScaleFeasibilityTests(unittest.TestCase):
         report = assess_catalogue({"runs": runs}, 3_000_000)
         self.assertEqual(report["independent_storage_sessions"], 2)
         self.assertEqual(report["decision"], "blocked")
+
+
+    def test_repository_catalogue_is_not_ready_for_larger_scale(self):
+        path = Path(__file__).resolve().parents[1] / "data" / "recorded-results.json"
+        catalogue = json.loads(path.read_text(encoding="utf-8"))
+        report = assess_catalogue(catalogue, 3_000_000)
+        self.assertEqual(report["decision"], "blocked")
+        self.assertGreaterEqual(report["independent_storage_sessions"], 1)
+        self.assertTrue(any("do not reconcile" in item for item in report["blockers"]))
 
     def test_rejects_invalid_scale_and_reserve(self):
         with self.assertRaises(ValueError):
