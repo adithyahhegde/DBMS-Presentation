@@ -30,6 +30,13 @@ class PublishSummaryTests(unittest.TestCase):
         self.data = {"record_type": "paired_run_summary", "result_type": "empirical_client_observation_summary",
             "workflow_run_id": "123", "workflow_run_number": 7, "source_revision": "abc123",
             "scale_rows": 1_000_000, "claim_boundary": "descriptive", "method": {"repetitions": 3},
+            "runner_profile": {
+                "provider": "GitHub-hosted Actions runner", "os": "Linux test", "architecture": "x86_64",
+                "logical_cpu_count": 4, "host_memory_mib": 16000,
+                "runner_image_os": "ubuntu24", "runner_image_version": "20261201.1",
+                "workspace_filesystem_total_bytes": 14000000000,
+                "container_limits": {"cpu_limit_cores": 2.0, "memory_limit_bytes": 8000000}
+            },
             "engines": engines, "workload_summary": workload_summary, "paired_descriptive_comparison": []}
         self.summary.write_text(json.dumps(self.data))
 
@@ -103,3 +110,13 @@ class PublishSummaryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_publishes_runner_profile_for_environment_comparison(self):
+        result = publish(self.summary, self.manifest, "https://example.test/run", "https://example.test/artifact")
+        self.assertEqual(result["runs"][0]["runner_profile"]["runner_image_version"], "20261201.1")
+
+    def test_rejects_missing_runner_profile(self):
+        self.data.pop("runner_profile")
+        self.summary.write_text(json.dumps(self.data))
+        with self.assertRaisesRegex(ValueError, "Missing normalized runner profile"):
+            publish(self.summary, self.manifest, "https://example.test/run", "https://example.test/artifact")
