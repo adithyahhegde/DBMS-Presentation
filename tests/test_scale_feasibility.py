@@ -77,14 +77,25 @@ class ScaleFeasibilityTests(unittest.TestCase):
         self.assertEqual(report["screening_projection"]["projected_additional_combined_volume_bytes"], 1_160_000_000)
         self.assertIn("never starts a benchmark", report["claim_boundary"])
 
-    def test_large_root_filesystem_total_does_not_conflict_with_free_space_guarantee(self):
+    def test_large_root_filesystem_uses_observed_free_space_not_documented_ssd_capacity(self):
         runs = [make_run("16", total=154_993_672_192, free=89_000_000_000),
                 make_run("17", total=154_993_672_192, free=89_000_000_000),
                 make_run("18", total=154_993_672_192, free=89_000_000_000)]
         report = assess_catalogue({"runs": runs}, 3_000_000)
         self.assertEqual(report["decision"], "eligible_for_manual_trial_review")
-        self.assertEqual(report["screening_projection"]["documented_runner_free_space_guarantee_bytes"], 14_000_000_000)
-        self.assertEqual(report["screening_projection"]["conservative_free_space_basis_bytes"], 14_000_000_000)
+        self.assertEqual(report["screening_projection"]["conservative_free_space_basis_bytes"], 88_900_000_000)
+        self.assertEqual(report["screening_projection"]["safety_reserve_bytes"], 4_200_000_000)
+        self.assertNotIn("documented_runner_free_space_guarantee_bytes", report["screening_projection"])
+
+    def test_low_historical_observed_free_space_blocks_after_fixed_reserve(self):
+        runs = [make_run("16", total=154_993_672_192, free=5_000_000_000),
+                make_run("17", total=154_993_672_192, free=5_000_000_000),
+                make_run("18", total=154_993_672_192, free=5_000_000_000)]
+        report = assess_catalogue({"runs": runs}, 3_000_000)
+        self.assertEqual(report["screening_projection"]["conservative_free_space_basis_bytes"], 4_900_000_000)
+        self.assertEqual(report["screening_projection"]["safety_reserve_bytes"], 4_200_000_000)
+        self.assertEqual(report["decision"], "blocked")
+        self.assertTrue(any("safety reserve" in blocker for blocker in report["blockers"]))
 
     def test_missing_engine_storage_observation_does_not_count(self):
         run = make_run("16")
@@ -179,7 +190,7 @@ class ScaleFeasibilityTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             assess_catalogue({"runs": []}, 2_000_000)
         with self.assertRaises(ValueError):
-            assess_catalogue({"runs": []}, 3_000_000, safety_reserve_fraction=1.0)
+            assess_catalogue({"runs": []}, 3_000_000, safety_reserve_bytes=0)
         with self.assertRaises(ValueError):
             assess_catalogue({"runs": []}, 3_000_000, minimum_sessions=True)
 
