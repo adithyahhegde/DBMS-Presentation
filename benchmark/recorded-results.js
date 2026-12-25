@@ -62,8 +62,8 @@ function csvCell(value){
  const raw=String(value??"");
  // CSV quoting alone does not stop spreadsheet applications evaluating formula cells.
  // Prefix untrusted text cells with an apostrophe; leave numeric measurements numeric.
- const safe=typeof value==="string"&&/^(?:[\\t\\r\\n]|[ \\u00a0]*[=+\\-@])/.test(raw)?"'"+raw:raw;
- return /[",\\r\\n]/.test(safe)?'"'+safe.replace(/"/g,'""')+'"':safe;
+ const safe=typeof value==="string"&&/^(?:[\t\r\n]|[ \u00a0]*[=+\-@])/.test(raw)?"'"+raw:raw;
+ return /[",\r\n]/.test(safe)?'"'+safe.replace(/"/g,'""')+'"':safe;
 }
 function buildSessionCsv(runs){
  const cohort=compatibleSessionCohort(runs);
