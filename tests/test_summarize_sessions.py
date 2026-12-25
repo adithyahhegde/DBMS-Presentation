@@ -1,8 +1,9 @@
 import json
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
-from scripts.summarize_sessions import aggregate, resource_rows, write_resource_csv
+from scripts.summarize_sessions import aggregate, main, resource_rows, write_resource_csv
 
 
 class MultiSessionTests(unittest.TestCase):
@@ -151,6 +152,21 @@ class MultiSessionTests(unittest.TestCase):
         self.assertIn("batch_memory", content)
         self.assertIn("101", content)
         self.assertIn("102", content)
+
+    def test_cli_writes_all_three_outputs(self):
+        output = self.root / "cli-output"
+        with patch("sys.argv", ["summarize_sessions.py", *(str(path) for path in self.paths),
+                                "--output-dir", str(output)]):
+            self.assertEqual(main(), 0)
+        summary_path = output / "multi-session-summary.json"
+        timing_path = output / "multi-session-summary.csv"
+        resource_path = output / "multi-session-resources.csv"
+        self.assertTrue(summary_path.is_file())
+        self.assertTrue(timing_path.is_file())
+        self.assertTrue(resource_path.is_file())
+        summary = json.loads(summary_path.read_text(encoding="utf-8"))
+        self.assertEqual(summary["independent_sessions"], 2)
+        self.assertEqual(len(resource_path.read_text(encoding="utf-8").splitlines()), 9)
 
     def test_resource_csv_preserves_legacy_sessions_without_disk(self):
         data = self.session("102")
