@@ -879,3 +879,28 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - PR #8 is awaiting CI. The current main branch still contains the run #17 artifact and the previous successful workflows.
 - The automatic preflight report step will be exercised by the next successful main-branch benchmark after merge; no reports from PR #8 have been produced yet.
 - No 3M/5M benchmark or public deployment is claimed.
+
+
+## 2026-12-25 — Third storage session and guarded 3M trial path
+
+### Verified new empirical evidence
+- Inspected main commit `b457d49e165d92d86fef7a064b0a585f5f51f35e`, the completed workflow #18 jobs and its raw artifact `17832158944`.
+- Workflow #18 completed real PostgreSQL 17.12 and MySQL 8.4.13 1M runs, paired validation, catalogue publication, 3M/5M preflight generation and artifact upload.
+- The artifact contains six operations × three measured repetitions per engine, one untimed warm-up, batch memory observations, database-volume boundary observations, host-disk samples and runner diagnostics.
+- Run #18 database-volume growth: PostgreSQL 412,923,044 B; MySQL 159,804,618 B. Peak batch memory: PostgreSQL 152,882,380 B; MySQL 598,107,750 B. These are separate metrics with different scopes.
+- The #18 preflight reports three independent storage-observed sessions (#16–#18), one comparable runner profile, exact engine versions and matching method signatures. Both 3M and 5M are `eligible_for_manual_trial_review`; these are linear storage screens, not capacity guarantees.
+- 3M projection: 1,179,009,756 B additional combined database data volume. 5M projection: 2,358,019,512 B. The 4.2 GB reserve is retained.
+
+### Implementation in feature/guarded-3m-trial
+- Added `scripts/guard_scale_trial.py`, a fail-closed live free-space check for 3M only. It requires a fresh eligible preflight, at least three independent storage sessions, no blockers, a valid projection and live root-filesystem free bytes sufficient for projected volume plus a 4.2 GB reserve.
+- Added nine unit tests for pass/block boundaries, wrong scale, stale/mismatched preflight, evidence count, invalid projection, reserve and boolean byte-count handling.
+- Extended the CI runner wrapper to accept 3M.
+- Added manual workflow inputs for 1M/3M and a separate boolean confirmation. Automatic push runs remain 1M. A 3M dispatch must run on main, pass a freshly generated preflight and pass the live disk guard before destructive preparation.
+- 3M artifacts are not published into the 1M dashboard catalogue. 5M is not exposed for execution.
+- Updated the repository-scale test to expect the three actual storage-observed workflow IDs. Moved four previously misplaced test methods back into the test class so they are discovered by the normal test runner.
+- Updated SCALE_FEASIBILITY.md, BENCHMARK_SPEC.md, BENCHMARK_RUNNER.md, README.md and added GUARDED_3M_TRIAL.md.
+
+### Verification boundary
+- Run #18's real benchmark, paired summary, publication, preflight reports and artifact upload were verified from the completed Actions job and downloaded artifact.
+- Main-branch Python/Node, API and browser workflows all reported success for commit `b457d49e165d92d86fef7a064b0a585f5f51f35e`; the Pages workflow status was also checked separately.
+- The new guarded 3M branch has not yet completed CI. No 3M benchmark has been launched. No 3M result or deployment is claimed.
