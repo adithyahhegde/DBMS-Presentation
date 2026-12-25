@@ -141,15 +141,14 @@ class ScaleFeasibilityTests(unittest.TestCase):
         self.assertEqual(report["decision"], "blocked")
         self.assertTrue(any("different schema, timing-boundary" in item for item in report["blockers"]))
 
-    def test_repository_catalogue_is_not_ready_for_larger_scale(self):
-        path = Path(__file__).resolve().parents[1] / "data" / "recorded-results.json"
-        catalogue = json.loads(path.read_text(encoding="utf-8"))
-        report = assess_catalogue(catalogue, 3_000_000)
+    def test_three_complete_storage_sessions_allow_manual_review(self):
+        runs = [make_run("51744031925"), make_run("51742578847"), make_run("51711508757")]
+        report = assess_catalogue({"runs": runs}, 3_000_000)
         self.assertEqual(report["decision"], "eligible_for_manual_trial_review")
         self.assertEqual(report["independent_storage_sessions"], 3)
+        self.assertEqual(report["workflow_run_ids"], ["51744031925", "51742578847", "51711508757"])
         self.assertEqual(report["comparable_runner_profile_count"], 1)
         self.assertEqual(report["runner_profile"]["runner_image_version"], "20261214.36.1")
-        self.assertEqual(report["workflow_run_ids"], ["51744031925", "51742578847", "51711508757"])
 
     def test_invalid_storage_source_is_not_counted(self):
         runs = [make_run("16"), make_run("17"), make_run("18")]
