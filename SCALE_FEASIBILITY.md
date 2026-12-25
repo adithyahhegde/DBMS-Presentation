@@ -74,4 +74,4 @@ Only 3M is exposed as a manually dispatched trial in the guarded workflow. It re
 
 ## Claim boundary
 
-This tool supports cautious planning only. It does not add 3M or 5M results, alter the empirical catalogue, rank engines, or change the 1M-only hosted workflow. The project remains a focused partial replication of the 2025 paper.
+This tool supports cautious planning only. It does not add 3M or 5M results, alter the empirical catalogue or rank engines. A separately guarded manual 3M trial path now exists, but no 3M result has been produced; 5M remains unavailable. The project remains a focused partial replication of the 2025 paper.
