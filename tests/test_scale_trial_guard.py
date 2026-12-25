@@ -7,6 +7,8 @@ def eligible_preflight():
     return {
         "record_type": "scale_feasibility_preflight",
         "target_scale_rows": 3_000_000,
+        "base_scale_rows": 1_000_000,
+        "worst_observed_1m_volume_growth_bytes": {"mysql": 176_581_834, "postgresql": 412_923_044},
         "decision": "eligible_for_manual_trial_review",
         "independent_storage_sessions": 3,
         "required_independent_storage_sessions": 3,
@@ -22,6 +24,17 @@ class ScaleTrialGuardTests(unittest.TestCase):
         report = evaluate_guard(eligible_preflight(), 3_000_000, 6_000_000_000)
         self.assertEqual(report["decision"], "guard_passed_manual_confirmation_already_required")
         self.assertEqual(report["required_live_free_bytes"], 5_379_009_756)
+        self.assertEqual(report["remaining_engines"], ["mysql", "postgresql"])
+
+
+    def test_remaining_engine_recheck_uses_only_that_engines_projection(self):
+        report = evaluate_guard(
+            eligible_preflight(), 3_000_000, 5_000_000_000,
+            remaining_engines=("mysql",),
+        )
+        self.assertEqual(report["projected_additional_volume_bytes_for_remaining_engines"], 353_163_668)
+        self.assertEqual(report["required_live_free_bytes"], 4_553_163_668)
+        self.assertEqual(report["remaining_engines"], ["mysql"])
 
     def test_blocks_when_live_free_space_is_below_required(self):
         report = evaluate_guard(eligible_preflight(), 3_000_000, 5_379_009_755)
