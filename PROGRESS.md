@@ -719,3 +719,34 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - Rechecked DBMSBenchmarker documentation: it separates connection, execution and transfer timing; supports warm-up and repeated runs; and offers mean, median, spread and result-set comparison. This reinforces explicit timing boundaries and descriptive session-level aggregation.
 - Re-read wpgaurav/design-slop SKILL.md, symptom catalogue and before/after examples; agshinrajabov/no-slop-design SKILL.md; and samber/cc-skills frontend-design-deslop SKILL.md. The current dashboard design was left unchanged because this milestone addresses evidence consistency, not presentation styling.
 - No benchmark was triggered. No new empirical measurements are claimed. 3M/5M remain disabled pending database-specific volume accounting and a controlled capacity trial. GitHub Pages and the API remain undeployed.
+
+
+## 2026-12-25 — Database-specific storage footprint instrumentation
+
+### Implemented on feature branch
+- Inspected the latest main commits, current benchmark runner, service-container workflow, paired summarizer, publisher, tests and current benchmark specification before implementation.
+- Added Docker inspection of each engine's exact data mount: PostgreSQL `/var/lib/postgresql/data` and MySQL `/var/lib/mysql`. The wrapper resolves the mount source from container metadata and measures that source with host-side `sudo du -sb` (required because Docker volume directories may be root-owned); it also records Docker's container writable-layer size.
+- Captures only two snapshots per engine: immediately before destructive preparation and immediately after all workloads. Records start/end bytes and deltas for the database volume and writable layer. This avoids repeated recursive disk scans during timed workloads.
+- Fails closed if the expected database data mount cannot be identified or measured; shared root-filesystem free space is never substituted for database storage.
+- Propagates the storage observation through resource JSON, paired-summary validation and the published catalogue. The publisher rejects missing or inconsistent database-specific storage metadata.
+- Added unit tests for exact mount resolution, missing-mount rejection, boundary growth calculation, paired resource consistency and publisher rejection.
+- Updated runner/specification documentation and README to define this as scale-feasibility evidence only, not a query-performance metric or peak disk measurement.
+
+### Verification boundary
+- Branch: `feature/database-volume-accounting`.
+- Latest branch head at PR creation: `aedac2c2f8e14c4c993d02dcc003fb081643e533`.
+- Corrected-head PR workflow run 51711373377 passed the Python suite (74 tests, 9 browser-only skips), runner CLI check, API import/OpenAPI check, and Node live-client job. Separate API run 51711373416 passed 11/11 tests. The Chromium workflow 51711373351 completed successfully: static dashboard validation passed and the real Chromium browser suite passed 9/9, including catalogue rendering, independent-session CSV export and the 375 px overflow check.
+- No database benchmark was triggered and no empirical catalogue values were changed. Existing historical sessions do not contain database-volume measurements and are not backfilled.
+- No 3M/5M capacity claim is made. Boundary growth from repeated 1M runs and an explicit safety margin are still required before a larger trial.
+- No Pages/API deployment was performed.
+
+### Current external checks
+- GitHub's current documentation lists standard public Linux runners as 4 vCPU, 16 GB RAM and 14 GB SSD; public-repository standard runner use is free and unlimited. Larger runners are separately documented and are not assumed to be included in the no-cost baseline.
+- The 2025 reference paper describes a four-engine, 1M–5M comparison; this implementation remains a two-engine, simplified-schema partial replication.
+- DBMSBenchmarker separates connection, execution and result-transfer timers and supports repeated runs and aggregation. Our existing client-fetch boundary remains explicitly documented.
+- Re-read wpgaurav/design-slop `SKILL.md`, symptom catalogue and before/after examples; agshinrajabov/no-slop-design `SKILL.md`; and samber/cc-skills frontend-design-deslop `SKILL.md`. The existing `DESIGN.md` already answers audience, hierarchy and product-state needs; no cosmetic UI change was warranted for this instrumentation milestone.
+
+
+### CI failure inspected and corrected
+- First PR validation run: Python test job failed during import of `tests/test_ci_summary.py`; the log identified an unmatched closing brace in the new metadata fixture. The seven new runner-level storage tests had already passed before test discovery reached that syntax error.
+- Corrected the fixture's closing braces in commit `27ce3b9964a75a25aab6ff02d23bc884c3be55d4`. The API workflow passed 11/11, and the live-client Node workflow passed. The Python and Chromium jobs from the first attempt were not successful evidence for the final branch head; rerun CI on the corrected head before merge.

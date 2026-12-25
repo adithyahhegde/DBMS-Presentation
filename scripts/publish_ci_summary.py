@@ -46,6 +46,23 @@ def publish(summary_path: Path, manifest_path: Path, run_url: str, artifact_url:
             raise ValueError(f"Invalid host disk sample count for {engine}")
         if "runner root filesystem" not in str(disk.get("scope", "")) or not isinstance(disk.get("sample_interval_seconds"), (int, float)) or isinstance(disk.get("sample_interval_seconds"), bool) or disk["sample_interval_seconds"] < 0.5:
             raise ValueError(f"Invalid host disk scope or sample interval for {engine}")
+        storage = summary["engines"][engine].get("database_storage_observation")
+        if not isinstance(storage, dict) or storage.get("metric") != "database_data_volume_bytes" or storage.get("engine") != engine:
+            raise ValueError(f"Missing database-specific storage observation for {engine}")
+        expected_directory = "/var/lib/postgresql/data" if engine == "postgresql" else "/var/lib/mysql"
+        if storage.get("data_directory") != expected_directory or storage.get("mount_type") != "volume":
+            raise ValueError(f"Unexpected database data mount for {engine}")
+        for key in ("volume_bytes_at_start", "volume_bytes_at_end", "volume_growth_bytes",
+                    "container_writable_layer_bytes_at_start", "container_writable_layer_bytes_at_end",
+                    "container_writable_layer_growth_bytes"):
+            if not isinstance(storage.get(key), int) or isinstance(storage.get(key), bool):
+                raise ValueError(f"Invalid database storage byte observation for {engine}")
+        if storage["volume_growth_bytes"] != storage["volume_bytes_at_end"] - storage["volume_bytes_at_start"]:
+            raise ValueError(f"Inconsistent database volume growth for {engine}")
+        if storage["container_writable_layer_growth_bytes"] != storage["container_writable_layer_bytes_at_end"] - storage["container_writable_layer_bytes_at_start"]:
+            raise ValueError(f"Inconsistent writable-layer growth for {engine}")
+        if storage.get("sampling_method") != "two boundary snapshots only; not a peak or time-series measurement":
+            raise ValueError(f"Unclear database storage measurement boundary for {engine}")
     manifest = {"schema_version": 1, "result_type": "empirical_client_observation_catalogue", "runs": []}
     if manifest_path.exists():
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))

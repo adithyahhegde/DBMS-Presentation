@@ -113,6 +113,26 @@ def validate_engine(directory: Path, engine: str, scale: int) -> tuple[dict, lis
         raise ValueError(f"{engine}: invalid host disk sample interval")
     if resources.get("host_disk_observation") != disk:
         raise ValueError(f"{engine}: resource summary host disk observation does not match run metadata")
+    storage = metadata.get("database_storage_observation")
+    if not isinstance(storage, dict) or storage.get("metric") != "database_data_volume_bytes" or storage.get("engine") != engine:
+        raise ValueError(f"{engine}: valid database-specific storage observation is required")
+    if storage.get("data_directory") != ("/var/lib/postgresql/data" if engine == "postgresql" else "/var/lib/mysql"):
+        raise ValueError(f"{engine}: database storage data-directory identity mismatch")
+    byte_fields = ("volume_bytes_at_start", "volume_bytes_at_end", "volume_growth_bytes",
+                   "container_writable_layer_bytes_at_start", "container_writable_layer_bytes_at_end",
+                   "container_writable_layer_growth_bytes")
+    if any(not isinstance(storage.get(key), int) or isinstance(storage.get(key), bool) for key in byte_fields):
+        raise ValueError(f"{engine}: database storage byte observations must be integers")
+    if storage["volume_bytes_at_start"] < 0 or storage["volume_bytes_at_end"] < 0 or storage["container_writable_layer_bytes_at_start"] < 0 or storage["container_writable_layer_bytes_at_end"] < 0:
+        raise ValueError(f"{engine}: database storage byte observations cannot be negative")
+    if storage["volume_growth_bytes"] != storage["volume_bytes_at_end"] - storage["volume_bytes_at_start"]:
+        raise ValueError(f"{engine}: database volume growth does not match boundary observations")
+    if storage["container_writable_layer_growth_bytes"] != storage["container_writable_layer_bytes_at_end"] - storage["container_writable_layer_bytes_at_start"]:
+        raise ValueError(f"{engine}: writable-layer growth does not match boundary observations")
+    if storage.get("sampling_method") != "two boundary snapshots only; not a peak or time-series measurement":
+        raise ValueError(f"{engine}: database storage measurement boundary is unclear")
+    if resources.get("database_storage_observation") != storage:
+        raise ValueError(f"{engine}: resource summary database storage observation does not match run metadata")
     return metadata, rows, resources
 
 
@@ -163,7 +183,7 @@ def summarize(directory: Path, scale: int) -> tuple[dict, list[dict]]:
         "workflow_run_number": mysql_meta["workflow_run_number"],
         "source_revision": mysql_meta["source_revision"],
         "scale_rows": scale,
-        "engines": {engine: {"version": runs[engine][0]["engine_version"], "driver_version": runs[engine][0]["driver_version"], "run_id": runs[engine][0]["run_id"], "engine_order": runs[engine][0]["engine_order"], "batch_memory": runs[engine][2], "host_disk_observation": runs[engine][0]["host_disk_observation"]} for engine in EXPECTED_ENGINES},
+        "engines": {engine: {"version": runs[engine][0]["engine_version"], "driver_version": runs[engine][0]["driver_version"], "run_id": runs[engine][0]["run_id"], "engine_order": runs[engine][0]["engine_order"], "batch_memory": runs[engine][2], "host_disk_observation": runs[engine][0]["host_disk_observation"], "database_storage_observation": runs[engine][0]["database_storage_observation"]} for engine in EXPECTED_ENGINES},
         "method": {"repetitions": EXPECTED_REPETITIONS, "warmups": 1, "timing_boundary": mysql_meta["timing_boundary"], "cache_policy": mysql_meta["cache_policy"], "schema": "simplified customer/sales_order/write_probe", "memory_scope": "Peak database-container memory across the entire engine batch; not attributable to individual workloads."},
         "workload_summary": by_engine,
         "paired_descriptive_comparison": comparisons,

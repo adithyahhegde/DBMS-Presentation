@@ -56,6 +56,61 @@ def disk_capacity_snapshot(path: str = "/") -> dict:
     return {"total_bytes": usage.total, "used_bytes": usage.used, "free_bytes": usage.free}
 
 
+def docker_storage_snapshot(container_id: str, engine: str) -> dict:
+    """Measure the engine data mount and container writable layer at one boundary."""
+    data_directory = {
+        "postgresql": "/var/lib/postgresql/data",
+        "mysql": "/var/lib/mysql",
+    }[engine]
+    result = subprocess.run(
+        ["docker", "inspect", "--size", "--format", "{{json .}}", container_id],
+        check=True, capture_output=True, text=True,
+    )
+    inspected = json.loads(result.stdout)
+    mounts = inspected.get("Mounts") or []
+    mount = next((item for item in mounts if item.get("Destination") == data_directory), None)
+    if not mount or not mount.get("Source"):
+        raise RuntimeError(f"Expected database data mount {data_directory} was not found; refusing to report host disk as database storage.")
+    du = subprocess.run(
+        ["sudo", "du", "-sb", "--", mount["Source"]],
+        check=True, capture_output=True, text=True,
+    )
+    try:
+        volume_bytes = int(du.stdout.split()[0])
+    except (ValueError, IndexError) as exc:
+        raise RuntimeError("Could not parse database data-mount size from du -sb.") from exc
+    writable_layer_bytes = inspected.get("SizeRw")
+    if not isinstance(writable_layer_bytes, int) or writable_layer_bytes < 0:
+        raise RuntimeError("Docker did not return a valid container writable-layer size.")
+    return {
+        "data_directory": data_directory,
+        "mount_type": mount.get("Type"),
+        "volume_bytes": volume_bytes,
+        "container_writable_layer_bytes": writable_layer_bytes,
+    }
+
+
+def storage_observation(start: dict, end: dict, engine: str) -> dict:
+    if start["data_directory"] != end["data_directory"] or start["mount_type"] != end["mount_type"]:
+        raise RuntimeError("Database storage mount identity changed during the benchmark batch.")
+    return {
+        "metric": "database_data_volume_bytes",
+        "scope": "database data mount size measured at engine-batch boundaries; excludes transient peak usage and shared host filesystem overhead",
+        "source": "sudo du -sb of the exact Docker mount source identified by docker inspect; Docker SizeRw for the container writable layer",
+        "engine": engine,
+        "data_directory": start["data_directory"],
+        "mount_type": start["mount_type"],
+        "measurement_boundary": "immediately before data preparation and immediately after all benchmark workloads",
+        "sampling_method": "two boundary snapshots only; not a peak or time-series measurement",
+        "volume_bytes_at_start": start["volume_bytes"],
+        "volume_bytes_at_end": end["volume_bytes"],
+        "volume_growth_bytes": end["volume_bytes"] - start["volume_bytes"],
+        "container_writable_layer_bytes_at_start": start["container_writable_layer_bytes"],
+        "container_writable_layer_bytes_at_end": end["container_writable_layer_bytes"],
+        "container_writable_layer_growth_bytes": end["container_writable_layer_bytes"] - start["container_writable_layer_bytes"],
+    }
+
+
 def docker_stats(container_id: str) -> tuple[int, int]:
     result = subprocess.run(
         ["docker", "stats", "--no-stream", "--format", "{{.MemUsage}}", container_id],
@@ -98,6 +153,7 @@ def main() -> int:
     workspace_disk = shutil.disk_usage(output.parent)
     samples = []
     disk_samples = [disk_capacity_snapshot("/")]
+    storage_start = docker_storage_snapshot(args.container_id, args.engine)
     run_started_at = datetime.now(timezone.utc).isoformat()
 
     command = [
@@ -136,6 +192,8 @@ def main() -> int:
 
     if not samples:
         raise RuntimeError("No Docker memory samples were collected.")
+    storage_end = docker_storage_snapshot(args.container_id, args.engine)
+    storage = storage_observation(storage_start, storage_end, args.engine)
     peak = max(samples, key=lambda item: item["usage_bytes"])
     memory = {
         "metric": "peak_database_container_memory_bytes",
@@ -176,11 +234,13 @@ def main() -> int:
         "free_bytes_at_end": disk_samples[-1]["free_bytes"],
     }
     metadata["memory_measurement"] = memory
+    metadata["database_storage_observation"] = storage
     metadata["memory_metric"] = memory["metric"]
     metadata_path.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
-    resource_path.write_text(json.dumps({"engine": args.engine, "scale_rows": args.scale, **memory, "host_disk_observation": metadata["host_disk_observation"]}, indent=2), encoding="utf-8")
+    resource_path.write_text(json.dumps({"engine": args.engine, "scale_rows": args.scale, **memory, "host_disk_observation": metadata["host_disk_observation"], "database_storage_observation": storage}, indent=2), encoding="utf-8")
     print("Peak database-container memory: %s bytes (%s samples)" % (memory["peak_usage_bytes"], len(samples)))
     print("Minimum host root-filesystem free space: %s bytes (%s samples)" % (metadata["host_disk_observation"]["minimum_free_bytes_observed"], len(disk_samples)))
+    print("Database data-volume growth: %s bytes; writable-layer growth: %s bytes" % (storage["volume_growth_bytes"], storage["container_writable_layer_growth_bytes"]))
     return 0
 
 
