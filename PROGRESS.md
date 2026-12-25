@@ -988,3 +988,26 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - Updated README, BENCHMARK_RUNNER.md and SCALE_FEASIBILITY.md with run #27 and the stronger artifact-validation contract. No UI redesign or deployment.
 - Current official GitHub documentation lists standard public Linux runners as 4 vCPU, 16 GB RAM and 14 GB SSD; larger runners are separate. DBMSBenchmarker docs distinguish execution and transfer timing and support repeated runs/statistical summaries. The indexed paper describes four engines and 1M–5M; this project remains a two-engine focused partial replication.
 - The GitHub connector exposes no workflow-dispatch write action in this run. No 3M benchmark or deployment is claimed.
+
+
+## 2026-12-25 — Paper source and current design record reconciliation
+
+- Inspected the Library search results for the exact paper title and DOI. The matching 855,669-byte Library PDF is a ten-slide PES research presentation, not the original publisher article. Its slides explicitly retain placeholders for engine versions, dataset sizes, hardware/OS, configuration and published result values. The original DOI URL was inaccessible via the web tool; the indexed record provides bibliographic metadata only. No missing paper method values were invented.
+- Created PAPER_SOURCE_NOTES.md to distinguish verified bibliographic facts, what the slide deck states, and unresolved original-paper method details. Updated BENCHMARK_SPEC.md with this source-access limitation and README with a direct source-note link.
+- Reconciled DESIGN.md's outdated simulation-only and empty-catalogue statements with the current three evidence paths: deterministic illustrative model, validated recorded empirical Actions catalogue, and optional API-backed live mode. Clarified context-sensitive primary action labels and exact memory scope.
+- Current main evidence remains run #27: twelve paired 1M timing sessions, six storage-observed sessions; 3M preflight eligible for manual review only; no 3M execution; 5M disabled.
+- Reviewed current GitHub standard public runner documentation, DBMSBenchmarker repeated-measurement/timing practices, and anti-slop references from wpgaurav/design-slop (SKILL.md, symptom catalogue, before/after examples), agshinrajabov/no-slop-design and samber/cc-skills frontend-design-deslop. No visual changes were justified.
+- No benchmark or deployment was run as part of this documentation/source-integrity change.
+
+
+## 2026-12-25 — Main run #28 published after PR #14
+
+- Inspected the post-merge main branch and confirmed the PR #14 result-artifact validator is in the merged revision.
+- Main-branch benchmark run #28 completed successfully at 1M. Both real PostgreSQL 17.12 and MySQL 8.4.13 executed all six statements with three measured repetitions; paired validation, catalogue publication, scale preflight generation and artifact upload passed.
+- Artifact ID 17854653884 (SHA-256 ce29cbd15e0feb1a85d2009db9523c148df98e0fd38b2997dd91855a02fc3d8f) was downloaded and inspected.
+- Catalogue now contains 13 paired 1M timing sessions and seven complete storage-observed sessions (#16, #17, #18, #25, #26, #27, #28).
+- Run #28 mean timings (ms), PostgreSQL/MySQL: SELECT 694.934/1825.119; JOIN 806.246/1719.621; COUNT 34.569/60.416; SUM 60.384/112.108; INSERT 335.483/68.487; UPDATE 30.073/41.294. Variation is material for some operations (e.g. PostgreSQL COUNT CV 39.00%, INSERT 44.84%; MySQL UPDATE 35.48%); treat these as descriptive observations.
+- Whole-batch peak memory: PostgreSQL 155,608,678 B; MySQL 600,100,044 B. Data-volume growth: 412,737,536 B / 159,804,618 B; writable-layer growth zero for both. Memory spans preparation/warm-up/all workloads, and storage is two-boundary only.
+- Run #28 3M preflight: seven independent sessions, one comparable profile, zero blockers, 1,179,009,756 B linear projection. 5M projection: 2,358,019,512 B. No 3M trial dispatched; 5M remains disabled.
+- Updated DESIGN.md, README, PAPER_SOURCE_NOTES.md and SCALE_FEASIBILITY.md to reflect run #28 and the current catalogue. Original publisher full text remains unavailable; the matching Library PDF is a presentation deck with placeholders, as documented in PAPER_SOURCE_NOTES.md.
+- No deployment was performed.
