@@ -75,3 +75,8 @@ Run:
     python scripts/assess_scale_feasibility.py --target-scale 5000000
 
 The tool reads data/recorded-results.json, requires at least three independent 1M paired sessions with database data-volume, host-disk and normalized runner-profile observations for both engines, and checks exact engine versions, schema/timing/repetition method and runner image/OS/CPU/RAM/container-limit consistency. It caps observed minimum free space at the documented 14 GB guarantee and retains a 30% reserve; root filesystem total is diagnostic context, not compared with free space. The benchmark workflow now generates 3M and 5M preflight JSON reports after publication and includes them in the same 90-day artifact. The linear projection is not a measured larger-scale footprint. A passing result is only eligible for manual trial review; the tool never starts a benchmark or enables a scale. See SCALE_FEASIBILITY.md for assumptions and current blockers.
+
+
+## Guarded 3M hosted trial
+
+The Actions workflow defaults to 1M. A manual 3M dispatch requires the 3000000 scale choice and explicit confirmation. Before execution, it recomputes the 3M evidence preflight from the published 1M catalogue and checks current root-filesystem free space against projected additional database-volume growth plus a 4.2 GB reserve. After the first engine completes, it repeats the live check for the remaining engine. A failed check stops the job. A passing check is not a capacity guarantee; the 3M artifact is kept separate from the 1M catalogue. 5M is not enabled.
