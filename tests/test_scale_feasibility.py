@@ -184,9 +184,7 @@ class ScaleFeasibilityTests(unittest.TestCase):
             assess_catalogue({"runs": []}, 3_000_000, minimum_sessions=True)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
+class AdditionalRunnerProfileValidationTests(unittest.TestCase):
     def test_sessions_with_different_runner_profiles_block_review(self):
         runs = [make_run("16"), make_run("17"), make_run("18")]
         runs[2]["runner_profile"]["runner_image_version"] = "different-image"
@@ -215,3 +213,7 @@ if __name__ == "__main__":
         report = assess_catalogue({"runs": runs}, 3_000_000)
         self.assertEqual(report["independent_storage_sessions"], 2)
         self.assertEqual(report["decision"], "blocked")
+
+
+if __name__ == "__main__":
+    unittest.main()
