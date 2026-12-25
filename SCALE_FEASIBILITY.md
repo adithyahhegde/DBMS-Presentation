@@ -51,7 +51,7 @@ The host root filesystem total recorded in both engine batches was 154,993,672,1
 
 These are real boundary observations from one paired session. They are not peak disk measurements. The current catalogue has seven empirical 1M timing sessions, but only one session with database-specific storage observations. The default three-session evidence requirement is therefore not met.
 
-There is also an unresolved capacity-basis discrepancy: GitHub's current standard public Linux runner documentation lists 14 GB SSD, while this run's root filesystem observation reports approximately 155 GB total. The preflight intentionally refuses to treat the larger root-filesystem reading as a confirmed capacity basis. This discrepancy must be understood before using shared host free-space readings to authorize a larger trial.
+There is also an unresolved capacity-basis discrepancy: GitHub's current standard public Linux runner documentation lists 14 GB SSD, while this run's root filesystem observation reports approximately 155 GB total. The preflight intentionally refuses to treat the larger root-filesystem reading as a confirmed capacity basis. New benchmark artifacts now include a separate runner filesystem diagnostic (findmnt, df and lsblk) so the backing mount and block-device topology can be inspected. This diagnostic is not yet part of the published catalogue or the preflight evidence count. This discrepancy must be understood before using shared host free-space readings to authorize a larger trial.
 
 **Current decision: 3M and 5M remain blocked.** The preliminary linear projections from this single observation are not sufficient evidence and must not be presented as measured larger-scale requirements.
 
