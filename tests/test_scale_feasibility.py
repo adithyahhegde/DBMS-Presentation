@@ -141,7 +141,7 @@ class ScaleFeasibilityTests(unittest.TestCase):
         self.assertEqual(report["decision"], "blocked")
         self.assertTrue(any("different schema, timing-boundary" in item for item in report["blockers"]))
 
-    def test_repository_catalogue_is_not_ready_for_larger_scale(self):
+    def test_repository_catalogue_is_eligible_for_manual_review_after_run_18(self):
         path = Path(__file__).resolve().parents[1] / "data" / "recorded-results.json"
         catalogue = json.loads(path.read_text(encoding="utf-8"))
         report = assess_catalogue(catalogue, 3_000_000)
