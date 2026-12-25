@@ -32,7 +32,12 @@ def make_run(run_id, growth_pg=400_000_000, growth_mysql=180_000_000, total=14_0
                 "free_bytes_at_end": free - 50_000_000,
             },
         }
-    return {"workflow_run_id": str(run_id), "scale_rows": 1_000_000, "engines": engines}
+    return {
+        "workflow_run_id": str(run_id), "scale_rows": 1_000_000,
+        "method": {"schema": "customer/sales_order/write_probe", "timing_boundary": "client fetch and commit",
+                   "repetitions": 3, "warmups": 1},
+        "engines": engines,
+    }
 
 
 class ScaleFeasibilityTests(unittest.TestCase):
@@ -91,6 +96,14 @@ class ScaleFeasibilityTests(unittest.TestCase):
         self.assertEqual(report["independent_storage_sessions"], 2)
         self.assertEqual(report["decision"], "blocked")
 
+
+
+    def test_different_measurement_methods_block_review(self):
+        runs = [make_run("16"), make_run("17"), make_run("18")]
+        runs[2]["method"]["timing_boundary"] = "server execution only"
+        report = assess_catalogue({"runs": runs}, 3_000_000)
+        self.assertEqual(report["decision"], "blocked")
+        self.assertTrue(any("different schema, timing-boundary" in item for item in report["blockers"]))
 
     def test_repository_catalogue_is_not_ready_for_larger_scale(self):
         path = Path(__file__).resolve().parents[1] / "data" / "recorded-results.json"
