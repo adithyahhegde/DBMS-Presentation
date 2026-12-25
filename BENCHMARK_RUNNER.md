@@ -87,3 +87,8 @@ The Actions workflow defaults to 1M. A manual 3M dispatch on main requires the 3
 A manual 3M dispatch is permitted only on `main` with the explicit confirmation input. The workflow recomputes the evidence preflight before loading data. It then invokes `scripts/guard_scale_trial.py` immediately before the first engine's destructive preparation, passing both engines in the actual alternating execution order. After the first engine completes and its container is stopped, it invokes the guard again for the remaining engine only, before that engine's preparation. Both JSON decisions are retained in the uploaded `results/` artifact. A failed guard exits before the corresponding runner invocation. Automatic triggers continue to resolve to 1M; 5M is not an execution option.
 
 The workflow concurrency group uses GitHub Actions queue mode so additional benchmark runs wait rather than silently replacing an already-pending run. GitHub documents a maximum of 100 queued runs per concurrency group; a full queue rejects additional runs. This is operational protection, not a guarantee of runner availability.
+
+
+## 3M paired-summary guard validation
+
+For a 3M run, the paired summarizer additionally requires the fresh eligible preflight and both successful live guard reports. It verifies unique independent workflow IDs, one comparable runner profile and the 1 MiB host-memory tolerance, the preflight projection, the first guard's actual two-engine order, the second guard's remaining-engine-only projection, reserve arithmetic, and observed free space. A 3M paired summary is not written unless all evidence is present and internally consistent. A passing guard remains a safeguard, not a capacity guarantee.

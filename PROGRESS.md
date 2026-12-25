@@ -976,3 +976,15 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - Tightened the runner host-memory profile tolerance from 16 MiB to 1 MiB. The only observed mismatch is exactly 1 MiB; a wider tolerance was not supported by evidence and could mask a real runner change.
 - Updated regression coverage so a 1 MiB difference remains comparable while a 2 MiB difference blocks. Raw observations remain preserved.
 - This is still a profile-comparability rule, not a claim that host hardware was identical in every respect. The fresh preflight must be regenerated and inspected before any 3M dispatch.
+
+
+## 2026-12-25 — Run #27 and 3M artifact-integrity follow-up
+
+- Inspected main at `13700ab909e103166b8a370b860f8b7c29467905`, benchmark workflow, scale assessor, live guard, summarizer, tests, documentation and PR state. PR #13 is merged; no PRs were open.
+- Main benchmark run #27 completed both real engines at 1M, 18 measurements per engine (six statements × three repetitions), paired validation, publication, 3M/5M preflight generation and raw artifact upload. Artifact 17852940142 was downloaded and inspected.
+- Catalogue: 12 paired 1M sessions and six storage-observed sessions (#16, #17, #18, #25, #26, #27). Run #27 PostgreSQL/MySQL data-volume growth: 412,832,932 B / 159,804,618 B; batch-memory peaks: 152,882,380 B / 597,583,462 B; writable-layer growth: zero for both.
+- Run #27 3M preflight: six independent sessions, one comparable profile, host-memory range [15982, 15983] MiB within the 1 MiB rule, zero blockers and 1,179,009,756 B linear additional-volume projection. This is review eligibility only; no 3M dispatch occurred.
+- Added paired-summary validation requiring a valid 3M preflight and both passing live guard reports in actual engine order. It checks unique workflow IDs, one-profile/1 MiB rule, per-engine projection, first/second guard scope, reserve arithmetic and observed free-space sufficiency. Added twelve focused regression tests.
+- Updated README, BENCHMARK_RUNNER.md and SCALE_FEASIBILITY.md with run #27 and the stronger artifact-validation contract. No UI redesign or deployment.
+- Current official GitHub documentation lists standard public Linux runners as 4 vCPU, 16 GB RAM and 14 GB SSD; larger runners are separate. DBMSBenchmarker docs distinguish execution and transfer timing and support repeated runs/statistical summaries. The indexed paper describes four engines and 1M–5M; this project remains a two-engine focused partial replication.
+- The GitHub connector exposes no workflow-dispatch write action in this run. No 3M benchmark or deployment is claimed.

@@ -92,3 +92,12 @@ The updated regression suite checks the actual current catalogue and requires on
 ## Claim boundary
 
 This tool supports cautious planning only. It does not add 3M or 5M results or rank engines. The manual 3M path is separate from the 1M catalogue and must pass a fresh evidence preflight plus live disk checks before each engine. 5M remains unavailable for execution. The project remains a focused partial replication of the 2025 paper.
+
+
+## Latest inspected main-branch evidence — run #27 (25 December 2026)
+
+The latest successful main-branch 1M workflow is [run #27](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51794925356). Its raw artifact (ID `17852940142`, SHA-256 `c0dbd4ee4bb51bca8ad585071fcbcb02a47f06714047d266e674d66f98ab4149`) was downloaded and inspected. The catalogue contains twelve paired 1M timing sessions; six sessions have complete database-specific storage observations (#16, #17, #18, #25, #26 and #27).
+
+Run #27 used PostgreSQL 17.12 and MySQL 8.4.13. Database data-volume growth was 412,832,932 B for PostgreSQL and 159,804,618 B for MySQL. Whole-engine-batch peak container memory was 152,882,380 B for PostgreSQL and 597,583,462 B for MySQL. These memory values include preparation, warm-up and all measured operations; they are not per-query measurements. Writable-layer growth was zero for both engines.
+
+The generated 3M preflight reports six independent storage-observed sessions, one comparable runner profile, a 15,982–15,983 MiB host-memory range under the 1 MiB tolerance, zero blockers and a linear projected additional combined data-volume of 1,179,009,756 B. The 5M projection is 2,358,019,512 B. Both are eligible for manual review only; neither is a measured larger-scale footprint or capacity guarantee. No 3M run has been dispatched.
