@@ -13,7 +13,7 @@ ENGINES = ("mysql", "postgresql")
 STORAGE_METHOD = "two boundary snapshots only; not a peak or time-series measurement"
 STORAGE_BOUNDARY = "immediately before data preparation and immediately after all benchmark workloads"
 # Preserve raw host-memory readings while tolerating small VM metadata fluctuations.
-HOST_MEMORY_PROFILE_TOLERANCE_MIB = 16
+HOST_MEMORY_PROFILE_TOLERANCE_MIB = 1
 EXPECTED_DIRECTORIES = {
     "mysql": "/var/lib/mysql",
     "postgresql": "/var/lib/postgresql/data",
