@@ -725,7 +725,7 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 
 ### Implemented on feature branch
 - Inspected the latest main commits, current benchmark runner, service-container workflow, paired summarizer, publisher, tests and current benchmark specification before implementation.
-- Added Docker inspection of each engine's exact data mount: PostgreSQL `/var/lib/postgresql/data` and MySQL `/var/lib/mysql`. The wrapper resolves the mount source from container metadata and measures that source with host-side `du -sb`; it also records Docker's container writable-layer size.
+- Added Docker inspection of each engine's exact data mount: PostgreSQL `/var/lib/postgresql/data` and MySQL `/var/lib/mysql`. The wrapper resolves the mount source from container metadata and measures that source with host-side `sudo du -sb` (required because Docker volume directories may be root-owned); it also records Docker's container writable-layer size.
 - Captures only two snapshots per engine: immediately before destructive preparation and immediately after all workloads. Records start/end bytes and deltas for the database volume and writable layer. This avoids repeated recursive disk scans during timed workloads.
 - Fails closed if the expected database data mount cannot be identified or measured; shared root-filesystem free space is never substituted for database storage.
 - Propagates the storage observation through resource JSON, paired-summary validation and the published catalogue. The publisher rejects missing or inconsistent database-specific storage metadata.
@@ -734,7 +734,7 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 
 ### Verification boundary
 - Branch: `feature/database-volume-accounting`.
-- Latest branch commit: `53691638fe07a330da9f1e3bf1435f62665d76cb` before the final test/documentation corrections; current branch head must be read from GitHub.
+- Latest branch head at PR creation: `aedac2c2f8e14c4c993d02dcc003fb081643e533`.
 - Changes are committed but CI has not yet been run against the final branch head. No Python, API or browser test pass is claimed.
 - No database benchmark was triggered and no empirical catalogue values were changed. Existing historical sessions do not contain database-volume measurements and are not backfilled.
 - No 3M/5M capacity claim is made. Boundary growth from repeated 1M runs and an explicit safety margin are still required before a larger trial.
