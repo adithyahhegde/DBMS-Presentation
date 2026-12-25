@@ -80,3 +80,10 @@ The tool reads data/recorded-results.json, requires at least three independent 1
 ## Guarded 3M hosted trial
 
 The Actions workflow defaults to 1M. A manual 3M dispatch on main requires the 3000000 scale choice and explicit confirmation. Before execution, it recomputes the 3M evidence preflight from the published 1M catalogue and checks current root-filesystem free space against projected additional database-volume growth plus a 4.2 GB reserve. After the first engine completes, it repeats the live check for the remaining engine. A failed check stops the job. A passing check is not a capacity guarantee; the 3M artifact is kept separate from the 1M catalogue. 5M is not enabled.
+
+
+## Guarded 3M workflow integrity
+
+A manual 3M dispatch is permitted only on `main` with the explicit confirmation input. The workflow recomputes the evidence preflight before loading data. It then invokes `scripts/guard_scale_trial.py` immediately before the first engine's destructive preparation, passing both engines in the actual alternating execution order. After the first engine completes and its container is stopped, it invokes the guard again for the remaining engine only, before that engine's preparation. Both JSON decisions are retained in the uploaded `results/` artifact. A failed guard exits before the corresponding runner invocation. Automatic triggers continue to resolve to 1M; 5M is not an execution option.
+
+The workflow concurrency group uses GitHub Actions queue mode so additional benchmark runs wait rather than silently replacing an already-pending run. GitHub documents a maximum of 100 queued runs per concurrency group; a full queue rejects additional runs. This is operational protection, not a guarantee of runner availability.

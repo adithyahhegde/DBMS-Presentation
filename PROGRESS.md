@@ -914,3 +914,31 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - The merged workflow keeps automatic runs at 1M and exposes a main-only manual 3M dispatch requiring explicit confirmation, fresh preflight eligibility, and two live disk guards. Both guard reports are retained in the raw artifact. The 3M paired summary is not published to the 1M catalogue; 5M remains disabled.
 - Main push triggered automatic 1M workflow #25 (run 51758249876) to exercise the merged workflow's default path. It was queued at this update; no result is claimed yet.
 - No 3M benchmark was dispatched and no deployment was performed.
+
+
+## 2026-12-25 — Enforce 3M live guards and preserve queued benchmark runs
+
+### Main-branch inspection and defect found
+- Re-inspected latest main commit `a3f57d7674a2e71a22bbcb3aa687486627372da9`, the current benchmark workflow, guard implementation, scale-feasibility report, tests and open PRs.
+- Main workflow run #25 (`51758249876`) completed successfully: both real database engines ran at 1M, paired validation passed, catalogue publication passed, preflight reports were generated and the raw artifact was uploaded. Artifact ID `17838047228` was downloaded and inspected.
+- The run #25 catalogue contains ten paired timing sessions and four complete independent storage-observed sessions (#16, #17, #18, #25). Its 3M preflight JSON reports four sessions, zero blockers and a linear additional-volume screen of 1,179,009,756 B. This remains review eligibility, not a capacity guarantee.
+- Critical defect found: although the workflow and README claimed live guards before each 3M engine, the actual main workflow only ran the evidence preflight and then invoked both engines. It did not call `guard_scale_trial.py` at either destructive-preparation boundary.
+
+### Implemented on PR #11 branch
+- Added the combined live free-space guard immediately before the first engine, using the actual alternating engine order and recording `scale-guard-before-first.json`.
+- Added the second live guard after the first engine stops and immediately before the second engine, checking only the remaining engine's projected growth and recording `scale-guard-before-second.json`.
+- Both reports live under `results/`, which is uploaded as the raw artifact.
+- Added workflow regression tests that verify the two guard invocations bracket the engine runner calls, automatic runs remain at 1M, 5M is not an execution choice, and concurrency is queued.
+- Changed the Actions concurrency group to `queue: max` with `cancel-in-progress: false`, so new benchmark runs do not replace an already pending run. GitHub documents a maximum of 100 pending runs in this mode.
+- Updated README, BENCHMARK_RUNNER.md and SCALE_FEASIBILITY.md. The scale document records run #25 and the fourth storage-observed session.
+
+### CI failure inspected
+- PR #11 Python workflow initially failed one existing catalogue test: it asserted exactly three independent storage sessions after run #18. The actual main catalogue now contains four after successful run #25. Updated the test to require at least three qualifying sessions, preserving the intended gate while allowing future evidence additions.
+- The first PR #11 CI cycle: Node live-client tests passed; API contract tests passed; static/live dashboard checks passed; Chromium installation was still running. Python suite had one stale-count failure. Corrected test is committed; fresh CI is pending.
+
+### Evidence and claim boundary
+- No 3M experiment was dispatched. No larger-scale empirical result is claimed.
+- Run #25 is a genuine 1M PostgreSQL/MySQL paired experiment and the current 3M preflight evidence source.
+- PR #11 corrects the mismatch between documented and actual workflow behavior. It must pass fresh CI and be merged before any 3M trial is considered.
+- The original 3M path remains unverified until a manual main-branch dispatch produces an artifact containing both live guard reports and actual 3M engine results.
+- No public deployment was performed.

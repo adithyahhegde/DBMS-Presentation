@@ -33,6 +33,7 @@ permissions:
 concurrency:
   group: db-performance-lab-recorded-results
   cancel-in-progress: false
+  queue: max
 jobs:
   paired-engine-run:
     runs-on: ubuntu-latest
@@ -133,10 +134,12 @@ jobs:
             docker stop "$container_id"
           }
           if [ "$SCALE_ROWS" = "3000000" ]; then
-            python scripts/guard_scale_trial.py --preflight results/scale-feasibility-3m.json --remaining-engines postgresql mysql --output results/scale-guard-before-first.json
+            echo "Checking live root free space before any destructive preparation."
+            python scripts/guard_scale_trial.py --preflight results/scale-feasibility-3m.json --remaining-engines "$FIRST_ENGINE" "$SECOND_ENGINE" --output results/scale-guard-before-first.json
           fi
           run_engine "$FIRST_ENGINE"
           if [ "$SCALE_ROWS" = "3000000" ]; then
+            echo "Rechecking live root free space for the remaining engine before its destructive preparation."
             python scripts/guard_scale_trial.py --preflight results/scale-feasibility-3m.json --remaining-engines "$SECOND_ENGINE" --output results/scale-guard-before-second.json
           fi
           run_engine "$SECOND_ENGINE"
