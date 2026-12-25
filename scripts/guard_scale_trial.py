@@ -10,11 +10,13 @@ import sys
 from pathlib import Path
 
 SUPPORTED_SCALE = 3_000_000
+ENGINES = ("mysql", "postgresql")
 REQUIRED_RESERVE_BYTES = 4_200_000_000  # 30% of the documented 14 GB free-space floor
 
 
 def evaluate_guard(preflight: dict, target_scale: int, live_free_bytes: int,
-                   reserve_bytes: int = REQUIRED_RESERVE_BYTES) -> dict:
+                   reserve_bytes: int = REQUIRED_RESERVE_BYTES,
+                   remaining_engines: tuple[str, ...] = ENGINES) -> dict:
     if target_scale != SUPPORTED_SCALE:
         raise ValueError("Only the manually reviewed 3M trial is supported by this guard.")
     if not isinstance(live_free_bytes, int) or isinstance(live_free_bytes, bool) or live_free_bytes < 0:
@@ -33,7 +35,24 @@ def evaluate_guard(preflight: dict, target_scale: int, live_free_bytes: int,
     required = preflight.get("required_independent_storage_sessions")
     if not isinstance(sessions, int) or not isinstance(required, int) or sessions < required or required < 3:
         raise ValueError("Preflight does not contain the required independent storage evidence.")
-    projection = (preflight.get("screening_projection") or {}).get("projected_additional_combined_volume_bytes")
+    if not remaining_engines or len(set(remaining_engines)) != len(remaining_engines) or any(engine not in ENGINES for engine in remaining_engines):
+        raise ValueError("remaining_engines must contain unique supported engines.")
+    if set(remaining_engines) == set(ENGINES):
+        projection = (preflight.get("screening_projection") or {}).get("projected_additional_combined_volume_bytes")
+    else:
+        growth = preflight.get("worst_observed_1m_volume_growth_bytes")
+        if not isinstance(growth, dict):
+            raise ValueError("Per-engine storage growth is required for a remaining-engine recheck.")
+        factor = target_scale / int(preflight.get("base_scale_rows", 0) or 0)
+        if not math.isfinite(factor) or factor <= 1:
+            raise ValueError("Preflight base scale is missing or invalid.")
+        values = []
+        for engine in remaining_engines:
+            value = growth.get(engine)
+            if not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(value) or value < 0:
+                raise ValueError("Per-engine projected storage growth is missing or invalid.")
+            values.append(value * (factor - 1))
+        projection = sum(values)
     if not isinstance(projection, (int, float)) or isinstance(projection, bool) or not math.isfinite(projection) or projection < 0:
         raise ValueError("Preflight projected storage requirement is missing or invalid.")
     projected_bytes = math.ceil(projection)
@@ -45,7 +64,8 @@ def evaluate_guard(preflight: dict, target_scale: int, live_free_bytes: int,
         "target_scale_rows": target_scale,
         "preflight_decision": preflight["decision"],
         "independent_storage_sessions": sessions,
-        "projected_additional_combined_volume_bytes": projected_bytes,
+        "projected_additional_volume_bytes_for_remaining_engines": projected_bytes,
+        "remaining_engines": list(remaining_engines),
         "required_reserve_bytes": reserve_bytes,
         "required_live_free_bytes": required_free_bytes,
         "live_root_filesystem_free_bytes": live_free_bytes,
@@ -58,11 +78,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--preflight", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--remaining-engines", nargs="+", choices=ENGINES, default=list(ENGINES))
     args = parser.parse_args()
     try:
         preflight = json.loads(args.preflight.read_text(encoding="utf-8"))
         live_free = shutil.disk_usage("/").free
-        report = evaluate_guard(preflight, SUPPORTED_SCALE, live_free)
+        report = evaluate_guard(preflight, SUPPORTED_SCALE, live_free, remaining_engines=tuple(args.remaining_engines))
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(report, indent=2), encoding="utf-8")
         print(json.dumps(report, indent=2))
