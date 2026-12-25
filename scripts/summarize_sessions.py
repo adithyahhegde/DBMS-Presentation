@@ -142,6 +142,36 @@ def aggregate(paths: list[Path]) -> tuple[dict, list[dict]]:
     return output, rows
 
 
+
+def resource_rows(result: dict) -> list[dict]:
+    """Return separately scoped resource observations for a companion CSV."""
+    rows = []
+    for engine in ENGINES:
+        for item in result.get("batch_memory_observations", {}).get(engine, []):
+            rows.append({"record_type": "batch_memory", "workflow_run_id": str(item["workflow_run_id"]),
+                "engine": engine, "metric": "peak_database_container_memory_bytes",
+                "value": item["peak_usage_bytes"], "unit": "bytes", "sample_count": item["sample_count"],
+                "sample_interval_seconds": "", "scope": item["scope"]})
+        for item in result.get("host_disk_observations", {}).get(engine, []):
+            rows.append({"record_type": "host_disk_headroom", "workflow_run_id": str(item["workflow_run_id"]),
+                "engine": engine, "metric": item["metric"], "value": item["minimum_free_bytes_observed"],
+                "unit": "bytes", "sample_count": item["sample_count"],
+                "sample_interval_seconds": item["sample_interval_seconds"], "scope": item["scope"]})
+    return rows
+
+
+def write_resource_csv(result: dict, path: Path) -> int:
+    """Write memory and host-disk observations without mixing their scopes."""
+    rows = resource_rows(result)
+    fields = ("record_type", "workflow_run_id", "engine", "metric", "value",
+              "unit", "sample_count", "sample_interval_seconds", "scope")
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(rows)
+    return len(rows)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("summaries", nargs="+", help="Paths to paired-summary.json files from separate workflow runs")
@@ -155,8 +185,9 @@ def main() -> int:
         writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
+    resource_count = write_resource_csv(result, output / "multi-session-resources.csv")
     print(f"Aggregated {result['independent_sessions']} independent paired sessions at {result['scale_rows']:,} rows.")
-    print("Wrote multi-session-summary.json and multi-session-summary.csv")
+    print(f"Wrote multi-session-summary.json, multi-session-summary.csv and {resource_count} resource rows to multi-session-resources.csv")
     return 0
 
 

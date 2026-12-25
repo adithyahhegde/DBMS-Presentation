@@ -155,7 +155,9 @@ class DashboardBrowserTests(unittest.TestCase):
     def test_repository_catalogue_shows_cross_session_summary(self):
         self.page.goto(self.base_url, wait_until="domcontentloaded")
         self.page.locator("#recorded-session-meta").wait_for()
-        self.assertIn("5 INDEPENDENT SESSIONS", self.page.locator("#recorded-session-meta").inner_text())
+        catalogue = json.loads((ROOT / "data" / "recorded-results.json").read_text(encoding="utf-8"))
+        expected_sessions = len(catalogue.get("runs", []))
+        self.assertIn(f"{expected_sessions} INDEPENDENT SESSIONS", self.page.locator("#recorded-session-meta").inner_text())
         self.assertEqual(self.page.locator("#recorded-session-body tr").count(), 6)
         self.assertIn("SD", self.page.locator("#recorded-session-body").inner_text())
         self.assertIn("Run #6", self.page.locator("#recorded-memory-history").inner_text())
