@@ -16,7 +16,15 @@ class PublishSummaryTests(unittest.TestCase):
                 "batch_memory": {"metric": "peak_database_container_memory_bytes", "peak_usage_bytes": 4096, "sample_count": 10, "scope": "entire engine batch"},
                 "host_disk_observation": {"metric": "host_root_filesystem_free_bytes", "scope": "runner root filesystem; shared host capacity",
                     "total_bytes_at_start": 10000, "free_bytes_at_start": 8000, "minimum_free_bytes_observed": 7000,
-                    "free_bytes_at_end": 7500, "sample_count": 10, "sample_interval_seconds": 1.0}
+                    "free_bytes_at_end": 7500, "sample_count": 10, "sample_interval_seconds": 1.0},
+                "database_storage_observation": {"metric": "database_data_volume_bytes", "scope": "database data mount at batch boundaries",
+                    "source": "du -sb and docker inspect", "engine": engine,
+                    "data_directory": "/var/lib/mysql" if engine == "mysql" else "/var/lib/postgresql/data",
+                    "mount_type": "volume", "measurement_boundary": "before and after engine batch",
+                    "sampling_method": "two boundary snapshots only; not a peak or time-series measurement",
+                    "volume_bytes_at_start": 100, "volume_bytes_at_end": 900, "volume_growth_bytes": 800,
+                    "container_writable_layer_bytes_at_start": 20, "container_writable_layer_bytes_at_end": 35,
+                    "container_writable_layer_growth_bytes": 15}
             }
             workload_summary[engine] = {w: {"mean_ms": 10.0} for w in ("select", "join", "count", "sum", "insert", "update")}
         self.data = {"record_type": "paired_run_summary", "result_type": "empirical_client_observation_summary",
@@ -59,6 +67,12 @@ class PublishSummaryTests(unittest.TestCase):
         self.data["result_type"] = "illustrative_simulation"
         self.summary.write_text(json.dumps(self.data))
         with self.assertRaisesRegex(ValueError, "Only validated empirical"):
+            publish(self.summary, self.manifest, "https://example.test/run", "https://example.test/artifact")
+
+    def test_rejects_inconsistent_database_storage_observation(self):
+        self.data["engines"]["mysql"]["database_storage_observation"]["volume_growth_bytes"] = 700
+        self.summary.write_text(json.dumps(self.data))
+        with self.assertRaisesRegex(ValueError, "Inconsistent database volume growth"):
             publish(self.summary, self.manifest, "https://example.test/run", "https://example.test/artifact")
 
     def test_rejects_invalid_host_disk_observation(self):
