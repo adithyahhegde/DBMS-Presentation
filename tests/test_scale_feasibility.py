@@ -45,6 +45,13 @@ def make_run(run_id, growth_pg=400_000_000, growth_mysql=180_000_000,
     return {
         "workflow_run_id": str(run_id),
         "source_revision": "a" * 40,
+        "runner_profile": {
+            "provider": "GitHub-hosted Actions runner", "os": "Linux-7.0.0-test", "architecture": "x86_64",
+            "logical_cpu_count": 4, "host_memory_mib": 15983,
+            "runner_image_os": "ubuntu26", "runner_image_version": "20261214.36.1",
+            "workspace_filesystem_total_bytes": 154_993_672_192,
+            "container_limits": {"cpu_limit_cores": 2.0, "memory_limit_bytes": 8_589_934_592},
+        },
         "scale_rows": 1_000_000,
         "method": {
             "schema": "customer/sales_order/write_probe",
@@ -177,3 +184,18 @@ class ScaleFeasibilityTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_sessions_with_different_runner_profiles_block_review(self):
+        runs = [make_run("16"), make_run("17"), make_run("18")]
+        runs[2]["runner_profile"]["runner_image_version"] = "different-image"
+        report = assess_catalogue({"runs": runs}, 3_000_000)
+        self.assertEqual(report["independent_storage_sessions"], 3)
+        self.assertEqual(report["decision"], "blocked")
+        self.assertTrue(any("different runner image" in item for item in report["blockers"]))
+
+    def test_session_without_runner_profile_is_not_counted(self):
+        run = make_run("16")
+        run.pop("runner_profile")
+        report = assess_catalogue({"runs": [run, make_run("17"), make_run("18")]}, 3_000_000)
+        self.assertEqual(report["independent_storage_sessions"], 2)
+        self.assertEqual(report["decision"], "blocked")
