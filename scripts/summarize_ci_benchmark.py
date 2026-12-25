@@ -19,7 +19,7 @@ def read_json(path: Path) -> dict:
     return value
 
 
-def normalize_runner_profile(hosted_runner: object) -> dict:
+def normalize_runner_profile(hosted_runner: object, root_filesystem_total_bytes: object) -> dict:
     """Normalize stable runner identity; exclude changing free-space samples."""
     if not isinstance(hosted_runner, dict):
         raise ValueError("Runner environment metadata is required")
@@ -29,6 +29,8 @@ def normalize_runner_profile(hosted_runner: object) -> dict:
     integers = ("logical_cpu_count", "host_memory_total_bytes", "workspace_filesystem_total_bytes")
     if any(not isinstance(hosted_runner.get(key), int) or isinstance(hosted_runner.get(key), bool) or hosted_runner[key] <= 0 for key in integers):
         raise ValueError("Runner environment resource metadata is invalid")
+    if not isinstance(root_filesystem_total_bytes, int) or isinstance(root_filesystem_total_bytes, bool) or root_filesystem_total_bytes <= 0:
+        raise ValueError("Runner root filesystem capacity is invalid")
     limits = hosted_runner.get("container_limits")
     if not isinstance(limits, dict) or not isinstance(limits.get("cpu_limit_cores"), (int, float)) or limits["cpu_limit_cores"] <= 0 or not isinstance(limits.get("memory_limit_bytes"), int) or limits["memory_limit_bytes"] <= 0:
         raise ValueError("Runner database-container limits are invalid")
@@ -41,6 +43,7 @@ def normalize_runner_profile(hosted_runner: object) -> dict:
         "runner_image_os": hosted_runner["runner_image_os"],
         "runner_image_version": hosted_runner["runner_image_version"],
         "workspace_filesystem_total_bytes": hosted_runner["workspace_filesystem_total_bytes"],
+        "root_filesystem_total_bytes": root_filesystem_total_bytes,
         "container_limits": limits,
     }
 
@@ -70,7 +73,7 @@ def validate_engine(directory: Path, engine: str, scale: int) -> tuple[dict, lis
         raise ValueError(f"{engine}: write-probe baseline does not match metadata")
     if not metadata.get("source_revision") or not metadata.get("workflow_run_id"):
         raise ValueError(f"{engine}: source revision and workflow run ID are required")
-    normalize_runner_profile(metadata.get("hosted_runner"))
+    normalize_runner_profile(metadata.get("hosted_runner"), metadata.get("host_disk_observation", {}).get("total_bytes_at_start") if isinstance(metadata.get("host_disk_observation"), dict) else None)
 
     required = {"workload", "repetition", "duration_ms", "record_type", "result_type", "run_id", "engine", "scale_rows", "status", "timing_boundary"}
     if not rows or not required.issubset(rows[0]):
@@ -175,8 +178,8 @@ def summarize(directory: Path, scale: int) -> tuple[dict, list[dict]]:
         raise ValueError("Paired runs do not declare the six agreed workload statements")
     if mysql_meta.get("engine_order") != pg_meta.get("engine_order"):
         raise ValueError("Paired runs disagree on engine order")
-    mysql_runner_profile = normalize_runner_profile(mysql_meta.get("hosted_runner"))
-    pg_runner_profile = normalize_runner_profile(pg_meta.get("hosted_runner"))
+    mysql_runner_profile = normalize_runner_profile(mysql_meta.get("hosted_runner"), mysql_meta["host_disk_observation"]["total_bytes_at_start"])
+    pg_runner_profile = normalize_runner_profile(pg_meta.get("hosted_runner"), pg_meta["host_disk_observation"]["total_bytes_at_start"])
     if mysql_runner_profile != pg_runner_profile:
         raise ValueError("Paired runs disagree on stable runner environment profile")
     if mysql_meta.get("run_id") == pg_meta.get("run_id"):
