@@ -100,14 +100,14 @@ A partial run with fewer engines, smaller scales or fewer repetitions can still 
 ## Implementation deviations from the 2025 paper
 
 - The runner/API support PostgreSQL and MySQL only; SQL Server and Oracle are not implemented.
-- The runner uses a simplified `customer` / `sales_order` / `write_probe` schema, not the paper's grocery schema with sales-order detail, payment, cashier, product, supplier and product-image tables.
-- Its JOIN is one LEFT JOIN from `sales_order` to `customer`; the paper also tests two LEFT JOINs.
-- Its SUM is ungrouped over `sales_order.sales_amount`, not grouped over `sales_order_detail` by receipt number.
-- INSERT and UPDATE use a prepared `write_probe` batch, not the paper's stored-procedure operations against `product_image`.
+- The runner uses a simplified `customer` / `sales_order` / `write_probe` schema. The original article's exact schema is not confirmed from the full text available to this project.
+- Its JOIN is one LEFT JOIN from `sales_order` to `customer`; the original article's complete join definitions remain unverified.
+- Its SUM is ungrouped over `sales_order.sales_amount`; equivalence to the original article's aggregation is unverified.
+- INSERT and UPDATE use a prepared `write_probe` batch; equivalence to any stored-procedure or product-image workload in the original article is unverified.
 - It uses 1M, 3M and 5M scales, not every 1M increment from 1M to 5M.
-- It uses client-side timing with full fetch/commit boundaries, not the paper's process-restart cold-start procedure.
+- It uses client-side timing with full fetch/commit boundaries. The original article's exact timing and cache protocol cannot be confirmed from the full text available to this project.
 - The direct CLI and optional API do not collect memory. The hosted Actions workflow records Docker-reported peak database-container memory once per second across the entire engine batch, including preparation and warm-ups. This is a run-level contextual metric, not per-query memory and not directly equivalent to the paper's query-level memory measurement.
-- As of main-branch run #25 (25 December 2026), ten validated 1M paired PostgreSQL/MySQL workflow sessions are recorded in the dashboard catalogue. Four sessions (#16, #17, #18 and #25) include complete database-specific storage observations for both engines. Their three within-session repetitions are reduced to one mean per workload before across-session analysis. Ten workflow sessions remain a small descriptive cohort and do not establish general performance conclusions.
+- Current catalogue: 13 paired 1M timing sessions; 7 storage-observed sessions (#16, #17, #18, #25, #26, #27, #28). Latest successful paired run: #28 (workflow run ID 51802603803). Three within-session repetitions are reduced to one mean per workload before across-session analysis. The cohort remains descriptive and does not establish general performance conclusions.
 
 These are material deviations. Results must be described as a focused partial replication / partial validation and not as reproduction of the paper's complete findings.
 
@@ -135,32 +135,28 @@ The initial paired summary describes one workflow run. For repeatability across 
 The controlled workflow currently stores artifacts for 90 days. The tool reads downloaded summaries; it does not access GitHub or download artifacts automatically. This supports descriptive repeatability checks without changing the experiment's hardware or database setup.
 
 
-## Source-checked comparison with the paper
+## Paper comparison and verification boundary
 
-The ScienceDirect article page was re-opened for this iteration. Its methodology and results text state that the paper compares MySQL, PostgreSQL, SQL Server and Oracle; uses isolated VirtualBox VMs with 2 CPU cores, 8 GB RAM and 60 GB storage; and uses a grocery-store schema normalized to 3NF. Its tested dataset sizes are 1M, 2M, 3M, 4M and 5M rows. It reports three runs per query and describes these as cold starts with no warm-up. Its eight operations include simple SELECT, one LEFT JOIN, two LEFT JOINs, COUNT, SUM, INSERT, UPDATE and TRUNCATE. INSERT/UPDATE/TRUNCATE are described as stored-procedure operations on product_image. The paper measures execution time and memory. See the linked article and DOI above, especially Methodology, Dataset, Software and Hardware, and Results and Discussion.
+The bibliographic record identifies the 2025 Procedia Computer Science article and DOI listed in [PAPER_SOURCE_NOTES.md](PAPER_SOURCE_NOTES.md). The publisher's full text was not accessible during the current review, and the matching Library PDF is a presentation deck containing placeholders rather than the article. Accordingly, this specification does not assert unverified paper details such as exact hardware, VM topology, schema, engine versions, dataset distribution, cache policy, query text, timing boundary, memory method or numerical findings.
 
-The current lab deliberately narrows that design:
+The presentation deck's overview identifies MySQL, PostgreSQL, SQL Server and Oracle and lists SELECT, JOIN, COUNT, SUM, INSERT and UPDATE. Those are statements made by the deck, not a substitute for independently verified article methodology. TRUNCATE remains excluded from this lab's main dashboard.
 
-| Dimension | Published paper | This lab's current controlled Actions run |
+| Dimension | What this lab actually implements | Original article verification status |
 |---|---|---|
-| Engines | MySQL, PostgreSQL, SQL Server, Oracle | MySQL and PostgreSQL only |
-| Host isolation | Separate VMs per engine | Two service containers on one ephemeral hosted runner |
-| Resource allocation | 2 CPU, 8 GB RAM, 60 GB VM storage per engine | Per-container cap of 2 CPU and 8 GiB RAM; storage/host conditions differ |
-| Data model | Grocery-store schema normalized to 3NF | Simplified customer / sales_order / write_probe schema |
-| Dataset scales | 1M, 2M, 3M, 4M, 5M | Automatic runs at 1M; manually confirmed 3M path is guarded and not yet empirically executed; 5M disabled |
-| Query coverage | Eight operations, including two-LEFT-JOIN and TRUNCATE | Six statements: SELECT, one JOIN, COUNT, SUM, INSERT, UPDATE |
-| Repetitions | Three cold-start runs, no warm-up | One untimed warm-up plus three measured repetitions |
-| Timing | Paper's Python process-restart/cold-start approach | Client-observed timing with full fetch for SELECT/JOIN, scalar fetch for COUNT/SUM, and commit for writes |
-| Memory | Paper reports memory for individual query experiments | Docker-reported peak memory sampled over the entire engine batch; not attributable to a query |
+| Engines | PostgreSQL and MySQL | Exact article engine editions and complete configuration unverified from accessible full text |
+| Execution environment | Two sequential service containers on one ephemeral GitHub-hosted runner; each capped at 2 vCPU and 8 GiB RAM | Article host topology and equivalent resource conditions unverified |
+| Schema | Simplified synthetic customer / sales_order / write_probe schema | Article schema and data distribution unverified |
+| Scales | Automatic 1M; manually confirmed, guarded 3M; 5M disabled | Article's exact tested scales unverified here |
+| Workloads | Six statements: SELECT, one JOIN, COUNT, SUM, INSERT and UPDATE, grouped into four dashboard categories | Exact SQL and write procedure equivalence unverified |
+| Repetitions | One untimed warm-up plus three measured repetitions per statement | Article repetition and cold/warm policy unverified here |
+| Timing | Client-observed; full fetch for SELECT/JOIN, scalar fetch for COUNT/SUM, commit for writes | Article's exact timing boundary unverified here |
+| Memory | Docker-reported peak database-container memory sampled across the entire engine batch | Article's exact memory method and attribution scope unverified here |
 
-The controlled workflow therefore does not reproduce the paper's cold-start policy, host topology, schema, four-engine scope, full scale progression, or per-query memory measurement. Its batch-memory observation is useful contextual resource evidence only. The result dashboard must not imply that this is the paper's memory metric or that the paper's rankings have been validated.
-
-The paper's methodology describes cold-start process restarts with no warm-up, while the current workflow intentionally uses one untimed warm-up to reduce first-execution effects in a sequential hosted-container experiment. This is a methodological deviation, not a claim of equivalence. Keep it visible in presentations and any future interpretation.
-
+This lab is therefore a focused partial replication / partial validation exercise. It does not establish the original paper's methods or reproduce its findings. Obtain and inspect the original article before making any stronger paper-to-lab equivalence claim.
 
 ## Independent-session reporting
 
-The recorded-results dashboard separates the latest paired workflow run from the across-session view. The latter includes only catalogue entries matching the latest session's row count, schema, timing boundary, repetition/warm-up counts and exact PostgreSQL/MySQL versions, with complete means for all six SQL statements on both engines. For each engine/workload it reports the mean of workflow-level means and the sample standard deviation between workflow sessions. Direction counts are paired within each workflow. Three repetitions inside one workflow are not treated as three independent sessions. Run-level memory peaks are shown by session and remain explicitly separate from per-query timings. With fewer than two compatible sessions, the dashboard displays an insufficiency message rather than a comparison. As of main-branch run #25 (25 December 2026), the catalogue contains ten published 1M sessions; the latest compatible cohort remains descriptive evidence only and too small for strong general claims.
+The recorded-results dashboard separates the latest paired workflow run from the across-session view. The latter includes only catalogue entries matching the latest session's row count, schema, timing boundary, repetition/warm-up counts and exact PostgreSQL/MySQL versions, with complete means for all six SQL statements on both engines. For each engine/workload it reports the mean of workflow-level means and the sample standard deviation between workflow sessions. Direction counts are paired within each workflow. Three repetitions inside one workflow are not treated as three independent sessions. Run-level memory peaks are shown by session and remain explicitly separate from per-query timings. With fewer than two compatible sessions, the dashboard displays an insufficiency message rather than a comparison. Current catalogue: 13 paired 1M timing sessions; 7 storage-observed sessions (#16, #17, #18, #25, #26, #27, #28). Latest successful paired run: #28 (workflow run ID 51802603803). The latest compatible cohort remains descriptive evidence only and too small for strong general claims.
 
 
 ## Independent-session aggregation contract

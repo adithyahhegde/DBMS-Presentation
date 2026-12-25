@@ -105,7 +105,7 @@ The generated 3M preflight reports six independent storage-observed sessions, on
 
 ## Latest successful main-branch experiment — run #28 (25 December 2026)
 
-[Run #28](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51802603803) completed successfully on the merged PR #14 revision. Its raw artifact (ID `17854653884`, SHA-256 `ce29cbd15e0feb1a85d2009db9523c148df98e0fd38b2997dd91855a02fc3d8f`) was downloaded and inspected. The published catalogue now contains thirteen paired 1M timing sessions; seven sessions (#16, #17, #18, #25, #26, #27 and #28) have complete paired database-specific storage observations.
+[Run #28](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/51802603803) completed successfully on the merged PR #14 revision. Its raw artifact (ID `17854653884`, SHA-256 `ce29cbd15e0feb1a85d2009db9523c148df98e0fd38b2997dd91855a02fc3d8f`) was downloaded and inspected. Current catalogue: 13 paired 1M timing sessions; 7 storage-observed sessions (#16, #17, #18, #25, #26, #27, #28). Latest successful paired run: #28 (workflow run ID 51802603803).
 
 The run used PostgreSQL 17.12 first and MySQL 8.4.13 second, with three measured repetitions per statement. Mean client-observed timings (ms) were:
 
