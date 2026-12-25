@@ -10,10 +10,78 @@ from pathlib import Path
 
 BASE_SCALE = 1_000_000
 ENGINES = ("mysql", "postgresql")
+STORAGE_METHOD = "two boundary snapshots only; not a peak or time-series measurement"
+STORAGE_BOUNDARY = "immediately before data preparation and immediately after all benchmark workloads"
+EXPECTED_DIRECTORIES = {
+    "mysql": "/var/lib/mysql",
+    "postgresql": "/var/lib/postgresql/data",
+}
 
 
 def _valid_nonnegative_int(value: object) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
+def _valid_storage(storage: object, engine: str) -> bool:
+    if not isinstance(storage, dict):
+        return False
+    if storage.get("metric") != "database_data_volume_bytes" or storage.get("engine") != engine:
+        return False
+    if storage.get("data_directory") != EXPECTED_DIRECTORIES[engine]:
+        return False
+    if storage.get("mount_type") not in ("volume", "bind"):
+        return False
+    if storage.get("sampling_method") != STORAGE_METHOD:
+        return False
+    if storage.get("measurement_boundary") != STORAGE_BOUNDARY:
+        return False
+    source = storage.get("source")
+    if not isinstance(source, str) or "du -sb" not in source or "Docker SizeRw" not in source:
+        return False
+    fields = (
+        "volume_bytes_at_start", "volume_bytes_at_end",
+        "container_writable_layer_bytes_at_start",
+        "container_writable_layer_bytes_at_end",
+        "container_writable_layer_growth_bytes",
+    )
+    if any(not _valid_nonnegative_int(storage.get(key)) for key in fields):
+        return False
+    expected_volume_growth = storage["volume_bytes_at_end"] - storage["volume_bytes_at_start"]
+    expected_layer_growth = (
+        storage["container_writable_layer_bytes_at_end"]
+        - storage["container_writable_layer_bytes_at_start"]
+    )
+    return (
+        isinstance(storage.get("volume_growth_bytes"), int)
+        and not isinstance(storage.get("volume_growth_bytes"), bool)
+        and storage["volume_growth_bytes"] == expected_volume_growth
+        and storage["container_writable_layer_growth_bytes"] == expected_layer_growth
+    )
+
+
+def _valid_host_disk(disk: object) -> bool:
+    if not isinstance(disk, dict):
+        return False
+    if disk.get("metric") != "host_root_filesystem_free_bytes":
+        return False
+    scope = disk.get("scope")
+    if not isinstance(scope, str) or "runner root filesystem" not in scope or "not attributable" not in scope:
+        return False
+    count = disk.get("sample_count")
+    if not isinstance(count, int) or isinstance(count, bool) or count < 2:
+        return False
+    interval = disk.get("sample_interval_seconds")
+    if not isinstance(interval, (int, float)) or isinstance(interval, bool) or not math.isfinite(interval) or interval < 0.5:
+        return False
+    fields = ("total_bytes_at_start", "free_bytes_at_start", "minimum_free_bytes_observed", "free_bytes_at_end")
+    if any(not _valid_nonnegative_int(disk.get(key)) for key in fields):
+        return False
+    total = disk["total_bytes_at_start"]
+    if total <= 0 or any(disk[key] > total for key in fields[1:]):
+        return False
+    return disk["minimum_free_bytes_observed"] <= min(
+        disk["free_bytes_at_start"], disk["free_bytes_at_end"]
+    )
 
 
 def assess_catalogue(
@@ -25,94 +93,86 @@ def assess_catalogue(
 ) -> dict:
     if target_scale not in (3_000_000, 5_000_000):
         raise ValueError("target_scale must be 3,000,000 or 5,000,000")
-    if minimum_sessions < 2:
-        raise ValueError("minimum_sessions must be at least 2")
+    if not isinstance(minimum_sessions, int) or isinstance(minimum_sessions, bool) or minimum_sessions < 2:
+        raise ValueError("minimum_sessions must be an integer of at least 2")
     if not math.isfinite(documented_runner_ssd_gb) or documented_runner_ssd_gb <= 0:
         raise ValueError("documented_runner_ssd_gb must be positive")
-    if not 0 < safety_reserve_fraction < 1:
+    if not math.isfinite(safety_reserve_fraction) or not 0 < safety_reserve_fraction < 1:
         raise ValueError("safety_reserve_fraction must be between 0 and 1")
 
     runs = catalogue.get("runs")
     if not isinstance(runs, list):
         raise ValueError("catalogue.runs must be an array")
 
+    # A duplicate workflow ID invalidates every occurrence: never let ordering
+    # decide which duplicate is treated as an independent experiment.
+    id_counts: dict[str, int] = {}
+    for run in runs:
+        if isinstance(run, dict) and run.get("scale_rows") == BASE_SCALE:
+            run_id = str(run.get("workflow_run_id", "")).strip()
+            if run_id:
+                id_counts[run_id] = id_counts.get(run_id, 0) + 1
+    duplicate_ids = sorted(run_id for run_id, count in id_counts.items() if count > 1)
+
     candidates = []
-    seen = set()
     for run in runs:
         if not isinstance(run, dict) or run.get("scale_rows") != BASE_SCALE:
             continue
         run_id = str(run.get("workflow_run_id", "")).strip()
+        if not run_id or id_counts.get(run_id) != 1:
+            continue
+        source_revision = run.get("source_revision")
+        if not isinstance(source_revision, str) or len(source_revision) != 40:
+            continue
         engines = run.get("engines")
         method = run.get("method")
-        if not run_id or run_id in seen or not isinstance(engines, dict) or not isinstance(method, dict):
+        if not isinstance(engines, dict) or not isinstance(method, dict):
             continue
         if method.get("repetitions") != 3 or method.get("warmups") != 1:
             continue
         if not all(isinstance(method.get(key), str) and method[key].strip() for key in ("schema", "timing_boundary")):
             continue
+
         observations = {}
+        host_totals = set()
         complete = True
         for engine in ENGINES:
             engine_record = engines.get(engine)
-            storage = engine_record.get("database_storage_observation") if isinstance(engine_record, dict) else None
-            disk = engine_record.get("host_disk_observation") if isinstance(engine_record, dict) else None
-            if not isinstance(storage, dict) or not isinstance(disk, dict):
+            if not isinstance(engine_record, dict):
                 complete = False
                 break
-            if storage.get("metric") != "database_data_volume_bytes" or storage.get("engine") != engine:
+            version = engine_record.get("version")
+            storage = engine_record.get("database_storage_observation")
+            disk = engine_record.get("host_disk_observation")
+            if not isinstance(version, str) or not version.strip():
                 complete = False
                 break
-            if storage.get("sampling_method") != "two boundary snapshots only; not a peak or time-series measurement":
+            if not _valid_storage(storage, engine) or not _valid_host_disk(disk):
                 complete = False
                 break
-            if disk.get("metric") != "host_root_filesystem_free_bytes" or "runner root filesystem" not in str(disk.get("scope", "")):
-                complete = False
-                break
-            if not isinstance(disk.get("sample_count"), int) or isinstance(disk.get("sample_count"), bool) or disk["sample_count"] < 2:
-                complete = False
-                break
-            interval = disk.get("sample_interval_seconds")
-            if not isinstance(interval, (int, float)) or isinstance(interval, bool) or not math.isfinite(interval) or interval < 0.5:
-                complete = False
-                break
-            fields = ("volume_bytes_at_start", "volume_bytes_at_end")
-            growth_value = storage.get("volume_growth_bytes")
-            if any(not _valid_nonnegative_int(storage.get(key)) for key in fields) or not isinstance(growth_value, int) or isinstance(growth_value, bool):
-                complete = False
-                break
-            disk_fields = ("total_bytes_at_start", "free_bytes_at_start", "minimum_free_bytes_observed", "free_bytes_at_end")
-            if any(not _valid_nonnegative_int(disk.get(key)) for key in disk_fields):
-                complete = False
-                break
-            total = disk["total_bytes_at_start"]
-            if total <= 0 or any(disk[key] > total for key in disk_fields[1:]):
-                complete = False
-                break
-            if disk["minimum_free_bytes_observed"] > min(disk["free_bytes_at_start"], disk["free_bytes_at_end"]):
-                complete = False
-                break
-            if storage["volume_growth_bytes"] != storage["volume_bytes_at_end"] - storage["volume_bytes_at_start"]:
-                complete = False
-                break
+            host_totals.add(disk["total_bytes_at_start"])
             observations[engine] = {
-                "version": engine_record.get("version"),
+                "version": version,
                 "growth_bytes": storage["volume_growth_bytes"],
                 "end_bytes": storage["volume_bytes_at_end"],
-                "host_total_bytes": total,
+                "writable_layer_growth_bytes": storage["container_writable_layer_growth_bytes"],
+                "host_total_bytes": disk["total_bytes_at_start"],
                 "host_minimum_free_bytes": disk["minimum_free_bytes_observed"],
             }
-        if complete:
-            seen.add(run_id)
+        if complete and len(host_totals) == 1:
             candidates.append({
                 "workflow_run_id": run_id,
+                "source_revision": source_revision,
                 "method": {key: method[key] for key in ("schema", "timing_boundary", "repetitions", "warmups")},
                 "engines": observations,
             })
 
     blockers = []
+    if duplicate_ids:
+        blockers.append("Duplicate workflow run IDs exist in the 1M catalogue; all occurrences of those IDs were excluded.")
     if len(candidates) < minimum_sessions:
         blockers.append(
-            f"Only {len(candidates)} independent 1M sessions have complete database-volume and host-disk observations; {minimum_sessions} are required."
+            f"Only {len(candidates)} independent 1M sessions have complete, internally consistent database-volume and host-disk observations; {minimum_sessions} are required."
         )
 
     method_signatures = {
@@ -125,14 +185,16 @@ def assess_catalogue(
 
     versions = {}
     growth = {}
+    writable_growth = {}
     for engine in ENGINES:
         values = [item["engines"][engine] for item in candidates]
-        versions[engine] = sorted({item["version"] for item in values if item["version"]})
-        if len(versions[engine]) != 1 or any(not item["version"] for item in values):
+        versions[engine] = sorted({item["version"] for item in values})
+        if len(versions[engine]) != 1:
             blockers.append(f"{engine}: exact engine version is missing or differs across storage-observed sessions.")
         if any(item["growth_bytes"] < 0 for item in values):
             blockers.append(f"{engine}: negative data-volume growth prevents a conservative projection.")
         growth[engine] = max((item["growth_bytes"] for item in values), default=None)
+        writable_growth[engine] = max((item["writable_layer_growth_bytes"] for item in values), default=None)
 
     totals = [item["engines"][engine]["host_total_bytes"] for item in candidates for engine in ENGINES]
     min_free = [item["engines"][engine]["host_minimum_free_bytes"] for item in candidates for engine in ENGINES]
@@ -164,10 +226,13 @@ def assess_catalogue(
         "base_scale_rows": BASE_SCALE,
         "independent_storage_sessions": len(candidates),
         "required_independent_storage_sessions": minimum_sessions,
+        "excluded_duplicate_workflow_ids": duplicate_ids,
         "workflow_run_ids": [item["workflow_run_id"] for item in candidates],
+        "source_revisions": [item["source_revision"] for item in candidates],
         "engine_versions": versions,
         "method_signatures": [list(signature) for signature in sorted(method_signatures)],
         "worst_observed_1m_volume_growth_bytes": growth,
+        "worst_observed_1m_writable_layer_growth_bytes": writable_growth,
         "screening_projection": {
             "method": "worst observed 1M data-volume growth per engine multiplied by the additional scale factor; screening only, not a measured larger-scale result",
             "projected_additional_combined_volume_bytes": projected_extra,
