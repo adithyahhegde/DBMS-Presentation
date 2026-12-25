@@ -970,3 +970,9 @@ Final consolidated milestone commit passed all three GitHub Actions workflows: [
 - Source and test updates are committed on a feature branch; CI has not yet run for this branch.
 - The updated preflight has not yet been executed against the live main catalogue. Its decision must be verified before a 3M dispatch is considered.
 - No public deployment was performed.
+
+
+### Review refinement — keep host-memory tolerance evidence-proportional
+- Tightened the runner host-memory profile tolerance from 16 MiB to 1 MiB. The only observed mismatch is exactly 1 MiB; a wider tolerance was not supported by evidence and could mask a real runner change.
+- Updated regression coverage so a 1 MiB difference remains comparable while a 2 MiB difference blocks. Raw observations remain preserved.
+- This is still a profile-comparability rule, not a claim that host hardware was identical in every respect. The fresh preflight must be regenerated and inspected before any 3M dispatch.
