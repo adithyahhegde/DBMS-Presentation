@@ -5,6 +5,9 @@ on:
     paths:
       - ".github/workflows/benchmark-integration.yml"
       - "scripts/inspect_runner_filesystems.py"
+      - "scripts/summarize_ci_benchmark.py"
+      - "scripts/publish_ci_summary.py"
+      - "scripts/assess_scale_feasibility.py"
       - "benchmark/runner.py"
       - "scripts/run_ci_benchmark.py"
       - "tests/test_ci_benchmark.py"
