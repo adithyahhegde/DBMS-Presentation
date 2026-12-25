@@ -90,6 +90,20 @@ class DocumentationEvidenceTests(unittest.TestCase):
         self.assertIn("Correct runner SSD-capacity interpretation", progress)
         self.assertIn("not a valid current assumption", progress)
 
+    def test_design_record_matches_current_scope_and_evidence(self):
+        design = (ROOT / "DESIGN.md").read_text()
+        self.assertIn("Four workload categories only", design)
+        self.assertIn("six separately timed SQL statements", design)
+        self.assertIn("INSERT or UPDATE", design)
+        self.assertIn("TRUNCATE is excluded", design)
+        self.assertIn(self.snapshot, design)
+        self.assertIn("ScienceDirect article", design)
+        self.assertIn("focused partial replication / partial validation", design)
+        self.assertNotIn("five selectable tests", design.lower())
+        self.assertNotIn("publisher full text is unavailable", design.lower())
+        self.assertNotIn("thirteen paired 1M timing sessions", design.lower())
+        self.assertNotIn("seven sessions (#16", design.lower())
+
     def test_catalogue_contains_only_1m_timing_sessions(self):
         self.assertTrue(self.runs)
         self.assertEqual(len(self.runs), len(self.catalogue["runs"]))
