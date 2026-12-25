@@ -33,7 +33,7 @@ class DockerMemoryParserTests(unittest.TestCase):
         self.assertEqual(result["volume_bytes"], 123456)
         self.assertEqual(result["container_writable_layer_bytes"], 4096)
         self.assertEqual(run.call_count, 2)
-        self.assertIn("/var/lib/postgresql/data", run.call_args_list[0].args[0][-1])
+        self.assertEqual(result["data_directory"], "/var/lib/postgresql/data")
 
     @patch("scripts.run_ci_benchmark.subprocess.run")
     def test_docker_storage_snapshot_fails_closed_without_database_mount(self, run):
