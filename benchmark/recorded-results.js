@@ -114,7 +114,7 @@ function bindRawExport(runs,doc){
   const blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"});
   const url=URL.createObjectURL(blob),anchor=doc.createElement("a");anchor.href=url;
   anchor.download="db-performance-raw-recorded-observations.csv";
-  doc.body.appendChild(anchor);anchor.click();anchor.remove();URL.revokeObjectURL(url);
+  doc.body.appendChild(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
  };
 }
 function bindSessionExport(runs,doc){

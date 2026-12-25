@@ -97,12 +97,12 @@ class DashboardBrowserTests(unittest.TestCase):
           if (url.endsWith("/api/v1/benchmark-jobs/browser-job-1/results"))
             return json({status: "completed", result_type: "empirical_client_observation",
               job_id: "browser-job-1", measurements: [
-                {engine: "postgresql", workload: "select", repetition: 1, duration_ms: "10", status: "completed"},
-                {engine: "postgresql", workload: "select", repetition: 2, duration_ms: "12", status: "completed"},
-                {engine: "postgresql", workload: "select", repetition: 3, duration_ms: "11", status: "completed"},
-                {engine: "mysql", workload: "select", repetition: 1, duration_ms: "15", status: "completed"},
-                {engine: "mysql", workload: "select", repetition: 2, duration_ms: "16", status: "completed"},
-                {engine: "mysql", workload: "select", repetition: 3, duration_ms: "14", status: "completed"}
+                {engine: "postgresql", workload: "update", repetition: 1, duration_ms: "10", status: "completed"},
+                {engine: "postgresql", workload: "update", repetition: 2, duration_ms: "12", status: "completed"},
+                {engine: "postgresql", workload: "update", repetition: 3, duration_ms: "11", status: "completed"},
+                {engine: "mysql", workload: "update", repetition: 1, duration_ms: "15", status: "completed"},
+                {engine: "mysql", workload: "update", repetition: 2, duration_ms: "16", status: "completed"},
+                {engine: "mysql", workload: "update", repetition: 3, duration_ms: "14", status: "completed"}
               ]});
           return json({detail: "Unexpected mocked API request"}, 404);
         };
@@ -111,16 +111,18 @@ class DashboardBrowserTests(unittest.TestCase):
         self.page.locator("#execution-mode").select_option("live")
         self.page.locator("#api-url").fill(self.base_url)
         self.page.locator("#api-token").fill("browser-test-token")
-        self.page.locator("#operation").select_option("select")
+        self.page.locator("#operation").select_option("write")
+        self.page.locator("#write-operation").select_option("update")
         self.page.locator("#run").click()
         self.page.get_by_text("LIVE RUN COMPLETE").wait_for()
         self.assertEqual(self.page.locator("#result-body tr").count(), 2)
         self.assertIn("Not measured", self.page.locator("#result-body").inner_text())
         self.assertIn("11.000 ms", self.page.locator("#result-body").inner_text())
+        self.assertIn("UPDATE", self.page.locator("#result-title").inner_text())
         request = self.page.evaluate("window.__apiCalls.find(x => x.method === 'POST')")
         payload = json.loads(request["body"])
         self.assertEqual(set(payload["engines"]), {"postgresql", "mysql"})
-        self.assertEqual(payload["workloads"], ["select"])
+        self.assertEqual(payload["workloads"], ["update"])
         self.assertEqual(payload["repetitions"], 3)
         with self.page.expect_download() as download_info:
             self.page.locator("#export-csv").click()
