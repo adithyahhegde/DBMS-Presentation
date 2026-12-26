@@ -8,9 +8,12 @@ on:
       - "scripts/summarize_ci_benchmark.py"
       - "scripts/publish_ci_summary.py"
       - "scripts/assess_scale_feasibility.py"
+      - "scripts/guard_scale_trial.py"
       - "benchmark/runner.py"
       - "scripts/run_ci_benchmark.py"
       - "tests/test_ci_benchmark.py"
+      - "tests/test_scale_feasibility.py"
+      - "tests/test_guard_scale_trial.py"
   workflow_dispatch:
     inputs:
       scale:
