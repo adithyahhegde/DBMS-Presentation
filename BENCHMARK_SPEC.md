@@ -194,3 +194,8 @@ These are **boundary footprint observations**, not peak disk usage. They do not 
 The ScienceDirect publisher full text is now accessible and was reviewed on 26 December 2026. The prior statement that the publisher full text was unavailable is superseded. Article-reported versions, hardware, VM topology, dataset table counts, scales, query set, repetition policy and timing boundary are summarized in [PAPER_SOURCE_NOTES.md](PAPER_SOURCE_NOTES.md). The exact memory-measurement API, units and attribution remain unspecified in the accessible article text.
 
 The project description and deviation list use the verified article methodology while retaining the focused two-engine scope. Do not treat the article's reported results as results of this lab.
+
+
+## Dashboard comparison reliability rule (added 2026-12-26)
+
+The dashboard displays descriptive means, medians and within-run sample CV. It labels a lower mean as comparable only when each engine has exactly three successful measured repetitions for that statement and each engine's sample CV is ≤ 10%. If either engine fails that display rule, both means remain visible but the comparison label is withheld. This 10% cutoff is a conservative project-specific presentation rule, not a threshold from the source paper, not a statistical significance test, and not a substitute for more repetitions or independent sessions. Raw repetitions are retained and exportable.

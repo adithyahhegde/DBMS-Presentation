@@ -187,11 +187,11 @@ function renderCatalogue(data,doc){
  const run=data.runs[0],summary=run.workload_summary||{},labels={select:"SELECT",join:"JOIN",count:"COUNT",sum:"SUM",insert:"INSERT",update:"UPDATE"};
  const order=["select","join","count","sum","insert","update"];
  if(!validSession(run))throw new Error("The latest recorded run failed empirical provenance or measurement validation.");
- const rows=order.map(workload=>({workload,mysql:summary.mysql?.[workload]?.mean_ms,postgresql:summary.postgresql?.[workload]?.mean_ms}));
+ const rows=order.map(workload=>({workload,mysql:summary.mysql?.[workload]?.mean_ms,postgresql:summary.postgresql?.[workload]?.mean_ms,quality:comparisonQuality(run,workload)}));
  if(rows.some(r=>![r.mysql,r.postgresql].every(v=>typeof v==="number"&&Number.isFinite(v)&&v>0)))throw new Error("The latest recorded run is missing valid workload means.");
- body.innerHTML=rows.map(r=>'<tr><td>'+labels[r.workload]+'</td><td class="num">'+formatMs(r.postgresql)+'</td><td class="num">'+formatMs(r.mysql)+'</td><td class="num">'+(r.postgresql<r.mysql?"PostgreSQL":r.mysql<r.postgresql?"MySQL":"Tie")+'</td></tr>').join("");
+ body.innerHTML=rows.map(r=>'<tr><td>'+labels[r.workload]+'</td><td class="num">'+formatMs(r.postgresql)+' <small>CV '+r.quality.cvs[1].toFixed(2)+'%</small></td><td class="num">'+formatMs(r.mysql)+' <small>CV '+r.quality.cvs[0].toFixed(2)+'%</small></td><td class="num">'+(r.quality.eligible?(r.postgresql<r.mysql?"PostgreSQL":r.mysql<r.postgresql?"MySQL":"Tie"):r.quality.label)+'</td></tr>').join("");
  meta.textContent="RUN #"+run.workflow_run_number+" · "+Number(run.scale_rows).toLocaleString("en-IN")+" ROWS · "+(data.runs.length)+" RECORDED SESSION(S)";
- status.textContent="Latest validated paired run. Means are within-session averages of three measured repetitions; this is descriptive, not a universal ranking.";
+ status.textContent="Latest validated paired run. A lower mean is labelled comparable only when both engines have three repetitions and sample CV ≤ 10%; this is a conservative display rule, not a significance test.";
  const pg=run.engines?.postgresql?.batch_memory?.peak_usage_bytes,mysql=run.engines?.mysql?.batch_memory?.peak_usage_bytes;
  memory.textContent=typeof pg==="number"&&typeof mysql==="number"?"PostgreSQL "+(pg/1048576).toFixed(1)+" MiB · MySQL "+(mysql/1048576).toFixed(1)+" MiB":"Not reported";
  memory.title="Peak Docker container memory sampled across each entire engine batch; not per-query memory.";
@@ -203,6 +203,6 @@ async function load(url,doc,fetcher){
  try{const response=await fetcher(url,{cache:"no-store"});if(!response.ok)throw new Error("Catalogue request failed ("+response.status+").");const data=await response.json();return renderCatalogue(data,doc);}
  catch(error){status.textContent="Recorded results could not be loaded: "+(error.message||"network error")+". The original Actions artifacts remain available from the repository.";throw error;}
 }
-if(typeof module!=="undefined"&&module.exports)module.exports={renderCatalogue,renderSessionComparison,compatibleSessionCohort,buildSessionCsv,buildRawObservationCsv,validSession,load};
+if(typeof module!=="undefined"&&module.exports)module.exports={renderCatalogue,renderSessionComparison,compatibleSessionCohort,buildSessionCsv,buildRawObservationCsv,validSession,load,withinRunCv,comparisonQuality,WITHIN_RUN_CV_LIMIT_PCT};
 if(typeof document!=="undefined"){const node=document.getElementById("recorded-results");if(node){const url=node.dataset.catalogue||"data/recorded-results.json";load(url,document,window.fetch.bind(window)).catch(()=>{});}}
 })(typeof window!=="undefined"?window:globalThis);
