@@ -1082,3 +1082,11 @@ Source reviewed 2026-12-26: https://www.sciencedirect.com/science/article/pii/S1
 - Updated README, BENCHMARK_SPEC, SCALE_FEASIBILITY and DESIGN to the run #31 catalogue state. Updated documentation regression tests to assert the new latest run and recompute mean, sample standard deviation and coefficient of variation from the latest repetition arrays.
 - Verification limitation: repository CI has not yet run against this documentation/test update. No local full-suite run was possible in this connector-only editing environment. The prior main CI is not evidence for this new change.
 - No deployment occurred. The manual 3M dispatch remains unavailable through the connected GitHub action set; the explicit confirmation and live guards were not bypassed.
+
+
+## 2026-12-26 — PR #27 CI regression diagnosed and corrected
+
+- Inspected the actual PR #27 Python workflow job log. The suite ran 153 tests and failed one documentation assertion because the test still expected the run #30 preflight wording while the updated report correctly identified run #31.
+- Found a second stale sentence in the same scale report: it referred to nine storage-observed sessions even though the catalogue and projection section correctly reported ten.
+- Updated the regression assertions and aligned the feasibility report, benchmark specification and design record with run #31 / ten storage-observed sessions. Historical run #30 entries in this log remain unchanged as history.
+- No benchmark or deployment was initiated. The correction is on the existing PR branch and requires a fresh CI run before merge.
