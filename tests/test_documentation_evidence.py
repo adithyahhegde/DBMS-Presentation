@@ -121,8 +121,8 @@ class DocumentationEvidenceTests(unittest.TestCase):
     def test_latest_catalogue_session_has_six_workloads_three_repetitions_and_resource_scope(self):
         latest = self.latest
         self.assertEqual(latest["workflow_run_id"], "51978184350")
-        self.assertEqual(latest["workflow_run_number"], "31")
-        self.assertEqual(latest["source_revision"], "b0b559b86e8c2b701395091f9ef5d2e559ddf7f4")
+        self.assertEqual(latest["workflow_run_number"], "32")
+        self.assertEqual(latest["source_revision"], "942134395ac0c65a2219f442e041e81365b0d527")
         expected = {"select", "join", "count", "sum", "insert", "update"}
         for engine in ("mysql", "postgresql"):
             with self.subTest(engine=engine):
