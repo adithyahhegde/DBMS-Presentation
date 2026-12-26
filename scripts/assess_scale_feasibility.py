@@ -112,8 +112,8 @@ def assess_catalogue(
 ) -> dict:
     if target_scale not in (3_000_000, 5_000_000):
         raise ValueError("target_scale must be 3,000,000 or 5,000,000")
-    if not isinstance(minimum_sessions, int) or isinstance(minimum_sessions, bool) or minimum_sessions < 2:
-        raise ValueError("minimum_sessions must be an integer of at least 2")
+    if not isinstance(minimum_sessions, int) or isinstance(minimum_sessions, bool) or minimum_sessions < 3:
+        raise ValueError("minimum_sessions must be an integer of at least 3")
     if not _valid_nonnegative_int(safety_reserve_bytes) or safety_reserve_bytes <= 0:
         raise ValueError("safety_reserve_bytes must be a positive integer")
 
@@ -292,7 +292,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--catalogue", type=Path, default=Path("data/recorded-results.json"))
     parser.add_argument("--target-scale", type=int, choices=(3_000_000, 5_000_000), required=True)
-    parser.add_argument("--minimum-sessions", type=int, default=3)
+    parser.add_argument("--minimum-sessions", type=int, default=3, help="Required independent storage sessions (minimum 3; higher values are allowed)")
     parser.add_argument("--safety-reserve-bytes", type=int, default=4_200_000_000)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
