@@ -87,13 +87,14 @@ def collect_measurements(conn,workloads,repetitions,write_rows,warmups=1,progres
     records=[]
     total=len(workloads)*(warmups+repetitions)
     completed=0
+    measured_completed=0
     def report(workload,workload_index,phase,repetition):
         if progress_callback:
             progress_callback({
                 "workload":workload,"workload_index":workload_index,
                 "workload_count":len(workloads),"phase":phase,"repetition":repetition,
                 "completed_steps":completed,"total_steps":total,
-                "completed_measurements":max(0,completed-workload_index*warmups),
+                "completed_measurements":measured_completed,
                 "total_measurements":len(workloads)*repetitions,
                 "percent":round(completed*100/total) if total else 100,
             })
@@ -107,6 +108,7 @@ def collect_measurements(conn,workloads,repetitions,write_rows,warmups=1,progres
             report(workload,workload_index,"measurement",repetition)
             duration=measure_one(conn,workload,write_rows)
             records.append({"workload":workload,"repetition":repetition,"duration_ms":round(duration,3)})
+            measured_completed+=1
             completed+=1
             report(workload,workload_index,"measurement_complete",repetition)
     return records
