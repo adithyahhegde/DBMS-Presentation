@@ -133,7 +133,7 @@ test("raw CSV preserves per-repetition validation evidence when present",()=>{
  for(const engine of ["mysql","postgresql"])for(const workload of ["select","join","count","sum","insert","update"])run.workload_summary[engine][workload].result_validation=[1,2,3].map(repetition=>({repetition,passed:true}));
  const csv=buildRawObservationCsv([run]);
  assert.match(csv,/validation_passed,validation_evidence_json/);
- assert.match(csv,/"\\{""repetition"":1,""passed"":true\\}"/);
+ assert.ok(csv.includes('"{""repetition"":1,""passed"":true}"'));
 });
 test("rejects a new-format session with a failed repetition validation",()=>{
  const run=sample().runs[0];
