@@ -1,5 +1,13 @@
 const test=require("node:test");const assert=require("node:assert/strict");const {renderCatalogue,renderSessionComparison}=require("../benchmark/recorded-results.js");
 function fakeDocument(){const ids=["recorded-status","recorded-body","recorded-meta","recorded-memory","recorded-run-link","recorded-session-body","recorded-session-meta","recorded-memory-history","recorded-raw-export"];const values=Object.fromEntries(ids.map(id=>[id,{textContent:"",innerHTML:"",hidden:false,href:"",title:"",disabled:false,onclick:null}]));return {getElementById:id=>values[id],values};}
+function setMeasurements(item,values){
+ const mean=values.reduce((a,b)=>a+b,0)/values.length,sorted=[...values].sort((a,b)=>a-b);
+ const variance=values.reduce((sum,value)=>sum+(value-mean)**2,0)/(values.length-1),stdev=Math.sqrt(variance);
+ item.repetitions_ms=values;item.mean_ms=Math.round(mean*1000)/1000;
+ item.median_ms=Math.round((sorted.length%2?sorted[(sorted.length-1)/2]:(sorted[sorted.length/2-1]+sorted[sorted.length/2])/2)*1000)/1000;
+ item.sample_stdev_ms=Math.round(stdev*1000)/1000;item.min_ms=Math.min(...values);item.max_ms=Math.max(...values);
+ item.coefficient_of_variation_pct=Math.round(stdev/mean*100*100)/100;
+}
 function sample(){
  const workloads={};
  for(const w of ["select","join","count","sum","insert","update"]){
@@ -30,8 +38,8 @@ test("empty catalogue is explicit and does not invent results",()=>{const doc=fa
 test("rejects illustrative data",()=>{assert.throws(()=>renderCatalogue({result_type:"illustrative_simulation",runs:[]},fakeDocument()),/unsupported format/);});
 test("rejects missing workload means",()=>{const d=sample();delete d.runs[0].workload_summary.mysql.sum;assert.throws(()=>renderCatalogue(d,fakeDocument()),/failed empirical provenance/);});
 
-function secondSession(){const run=JSON.parse(JSON.stringify(sample().runs[0]));run.workflow_run_id="43";run.workflow_run_number=9;run.workload_summary.postgresql.select.repetitions_ms=[7.5,8,8.5];run.workload_summary.postgresql.select.mean_ms=8;run.workload_summary.mysql.select.repetitions_ms=[11,12,13];run.workload_summary.mysql.select.mean_ms=12;run.engines.postgresql.batch_memory.peak_usage_bytes=3145728;run.engines.mysql.batch_memory.peak_usage_bytes=4194304;return run;}
-test("aggregates session means, between-session SD and direction without pooling repetitions",()=>{const d=fakeDocument(),runs=[sample().runs[0],secondSession()];runs[0].workload_summary.postgresql.select.repetitions_ms=[8.5,9,9.5];runs[0].workload_summary.postgresql.select.mean_ms=9;runs[0].workload_summary.mysql.select.repetitions_ms=[10.5,11,11.5];runs[0].workload_summary.mysql.select.mean_ms=11;const result=renderSessionComparison(runs,d);assert.equal(result.sessions,2);assert.equal(result.rows.length,6);assert.match(d.values["recorded-session-meta"].textContent,/2 INDEPENDENT SESSIONS/);assert.match(d.values["recorded-session-body"].innerHTML,/PostgreSQL lower in 2\/2/);assert.match(d.values["recorded-memory-history"].textContent,/Run #8/);assert.match(d.values["recorded-memory-history"].textContent,/Run #9/);});
+function secondSession(){const run=JSON.parse(JSON.stringify(sample().runs[0]));run.workflow_run_id="43";run.workflow_run_number=9;setMeasurements(run.workload_summary.postgresql.select,[7.5,8,8.5]);setMeasurements(run.workload_summary.mysql.select,[11,12,13]);run.engines.postgresql.batch_memory.peak_usage_bytes=3145728;run.engines.mysql.batch_memory.peak_usage_bytes=4194304;return run;}
+test("aggregates session means, between-session SD and direction without pooling repetitions",()=>{const d=fakeDocument(),runs=[sample().runs[0],secondSession()];setMeasurements(runs[0].workload_summary.postgresql.select,[8.5,9,9.5]);setMeasurements(runs[0].workload_summary.mysql.select,[10.5,11,11.5]);const result=renderSessionComparison(runs,d);assert.equal(result.sessions,2);assert.equal(result.rows.length,6);assert.match(d.values["recorded-session-meta"].textContent,/2 INDEPENDENT SESSIONS/);assert.match(d.values["recorded-session-body"].innerHTML,/PostgreSQL lower in 2\/2/);assert.match(d.values["recorded-memory-history"].textContent,/Run #8/);assert.match(d.values["recorded-memory-history"].textContent,/Run #9/);});
 test("does not combine incompatible scales",()=>{const d=fakeDocument(),a=sample().runs[0],b=secondSession();b.scale_rows=3000000;assert.equal(renderSessionComparison([a,b],d),null);assert.match(d.values["recorded-session-body"].innerHTML,/At least two compatible/);});
 
 test("does not combine sessions with different database versions",()=>{const d=fakeDocument(),a=sample().runs[0],b=secondSession();a.engines.postgresql.version="17.12";b.engines.postgresql.version="18.0";assert.equal(renderSessionComparison([a,b],d),null);assert.match(d.values["recorded-session-body"].innerHTML,/At least two compatible/);});
@@ -39,10 +47,8 @@ test("does not combine sessions with different database versions",()=>{const d=f
 test("exports descriptive session means and separately scoped batch memory",()=>{
  const runs=[sample().runs[0],secondSession()];
  runs[0].workflow_run_id="run,42";
- runs[0].workload_summary.postgresql.select.repetitions_ms=[8,9,10];
- runs[0].workload_summary.postgresql.select.mean_ms=9;
- runs[0].workload_summary.mysql.select.repetitions_ms=[10,11,12];
- runs[0].workload_summary.mysql.select.mean_ms=11;
+ setMeasurements(runs[0].workload_summary.postgresql.select,[8,9,10]);
+ setMeasurements(runs[0].workload_summary.mysql.select,[10,11,12]);
  const csv=require("../benchmark/recorded-results.js").buildSessionCsv(runs);
  assert.match(csv,/workload_summary,1000000,postgresql,select,2/);
  assert.match(csv,/"run,42;43"/);
@@ -144,8 +150,7 @@ test("latest catalogue withholds a lower mean when either engine has high within
 });
 test("cross-session direction is withheld when any included session is unstable within-run",()=>{
  const d=fakeDocument(),a=sample().runs[0],b=secondSession();
- a.workload_summary.postgresql.select.repetitions_ms=[1,1,100];
- a.workload_summary.postgresql.select.mean_ms=34;
+ setMeasurements(a.workload_summary.postgresql.select,[1,1,100]);
  const result=renderSessionComparison([a,b],d);
  assert.equal(result.rows.find(row=>row.workload==="select").direction,"Withheld · within-run variability in run #8");
 });
