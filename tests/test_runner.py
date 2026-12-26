@@ -1,7 +1,7 @@
 import unittest
 from types import SimpleNamespace
 from benchmark.runner import run, collect_measurements, prepare
-from benchmark.runner import SCALES, WORKLOADS, SPEC_VERSION, measure_one, validate_scale
+from benchmark.runner import SCALES, WORKLOADS, SPEC_VERSION, measure_one, validate_scale, write_progress
 
 class Cursor:
     def __init__(self, verified=3): self.affected=3; self.verified=verified; self.batches=[]; self.fetchall_calls=0
