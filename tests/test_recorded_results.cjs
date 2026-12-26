@@ -1,4 +1,11 @@
 const test=require("node:test");const assert=require("node:assert/strict");const {renderCatalogue,renderSessionComparison}=require("../benchmark/recorded-results.js");
+function evidenceFor(workload,repetition,scale=1000000,writeRows=10000){
+ const base={repetition,passed:true};
+ if(workload==="select"||workload==="join")return {...base,rows_fetched:scale,expected_rows_match:true};
+ if(workload==="count")return {...base,count_result:scale,expected_rows_match:true};
+ if(workload==="sum")return {...base,sum_non_null:true};
+ return {...base,verified_write_rows:writeRows};
+}
 function fakeDocument(){const ids=["recorded-status","recorded-body","recorded-meta","recorded-memory","recorded-run-link","recorded-session-body","recorded-session-meta","recorded-memory-history","recorded-raw-export"];const values=Object.fromEntries(ids.map(id=>[id,{textContent:"",innerHTML:"",hidden:false,href:"",title:"",disabled:false,onclick:null}]));return {getElementById:id=>values[id],values};}
 function sample(){
  const workloads={};
@@ -17,7 +24,7 @@ function sample(){
  return {result_type:"empirical_client_observation_catalogue",runs:[{
   workflow_run_id:"42",workflow_run_number:8,source_revision:"abc123",scale_rows:1000000,
   run_url:"https://github.com/a/b/actions/runs/42",
-  method:{schema:"simplified customer/sales_order/write_probe",timing_boundary:"client fetch and commit",repetitions:3,warmups:1},
+  method:{schema:"simplified customer/sales_order/write_probe",timing_boundary:"client fetch and commit",repetitions:3,warmups:1,write_rows:10000},
   engines,workload_summary:{mysql:JSON.parse(JSON.stringify(workloads)),postgresql:JSON.parse(JSON.stringify(workloads))}
  }]};
 }
@@ -130,9 +137,9 @@ test("prefixes leading control characters and formula-like IDs in session CSV",(
 test("raw CSV preserves per-repetition validation evidence when present",()=>{
  const {buildRawObservationCsv}=require("../benchmark/recorded-results.js");
  const run=sample().runs[0];
- for(const engine of ["mysql","postgresql"])for(const workload of ["select","join","count","sum","insert","update"])run.workload_summary[engine][workload].result_validation=[1,2,3].map(repetition=>({repetition,passed:true}));
+ for(const engine of ["mysql","postgresql"])for(const workload of ["select","join","count","sum","insert","update"])run.workload_summary[engine][workload].result_validation=[1,2,3].map(repetition=>evidenceFor(workload,repetition));
  const csv=buildRawObservationCsv([run]);
- assert.match(csv,/validation_passed,validation_evidence_json/);
+ assert.match(csv,/validation_status,validation_passed,validation_evidence_json/);\n assert.match(csv,/result-shape-validated,true/);
  assert.ok(csv.includes('"{""repetition"":1,""passed"":true}"'));
 });
 test("rejects a new-format session with a failed repetition validation",()=>{
@@ -157,4 +164,26 @@ test("cross-session direction is withheld when any included session is unstable 
  a.workload_summary.postgresql.select.mean_ms=34;
  const result=renderSessionComparison([a,b],d);
  assert.equal(result.rows.find(row=>row.workload==="select").direction,"Withheld · within-run variability in run #8");
+});
+
+test("validates workload-specific result evidence rather than trusting a passed flag",()=>{
+ const {validSession}=require("../benchmark/recorded-results.js");
+ const run=sample().runs[0];
+ for(const engine of ["mysql","postgresql"])for(const workload of ["select","join","count","sum","insert","update"])
+  run.workload_summary[engine][workload].result_validation=[1,2,3].map(repetition=>evidenceFor(workload,repetition));
+ assert.equal(validSession(run),true);
+ const bad=JSON.parse(JSON.stringify(run));
+ bad.workload_summary.mysql.join.result_validation[1].rows_fetched=999999;
+ assert.equal(validSession(bad),false);
+ const badWrite=JSON.parse(JSON.stringify(run));
+ badWrite.workload_summary.postgresql.insert.result_validation[0].verified_write_rows=9999;
+ assert.equal(validSession(badWrite),false);
+ const badCount=JSON.parse(JSON.stringify(run));
+ badCount.workload_summary.mysql.count.result_validation[2].expected_rows_match=false;
+ assert.equal(validSession(badCount),false);
+});
+test("raw CSV explicitly distinguishes legacy measurements without result validation",()=>{
+ const {buildRawObservationCsv}=require("../benchmark/recorded-results.js");
+ const csv=buildRawObservationCsv([sample().runs[0]]);
+ assert.match(csv,/legacy-no-result-validation,,/);
 });

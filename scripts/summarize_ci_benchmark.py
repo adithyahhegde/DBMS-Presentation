@@ -316,7 +316,7 @@ def summarize(directory: Path, scale: int) -> tuple[dict, list[dict]]:
         "runner_profile": mysql_runner_profile,
         "scale_rows": scale,
         "engines": {engine: {"version": runs[engine][0]["engine_version"], "driver_version": runs[engine][0]["driver_version"], "run_id": runs[engine][0]["run_id"], "engine_order": runs[engine][0]["engine_order"], "batch_memory": {key: value for key, value in runs[engine][2].items() if key != "result_validation"}, "host_disk_observation": runs[engine][0]["host_disk_observation"], "database_storage_observation": runs[engine][0]["database_storage_observation"]} for engine in EXPECTED_ENGINES},
-        "method": {"repetitions": EXPECTED_REPETITIONS, "warmups": 1, "timing_boundary": mysql_meta["timing_boundary"], "cache_policy": mysql_meta["cache_policy"], "schema": "simplified customer/sales_order/write_probe", "memory_scope": "Peak database-container memory across the entire engine batch; not attributable to individual workloads."},
+        "method": {"repetitions": EXPECTED_REPETITIONS, "warmups": 1, "write_rows": int(mysql_meta.get("write_rows", 0)), "timing_boundary": mysql_meta["timing_boundary"], "cache_policy": mysql_meta["cache_policy"], "schema": "simplified customer/sales_order/write_probe", "memory_scope": "Peak database-container memory across the entire engine batch; not attributable to individual workloads."},
         "workload_summary": by_engine,
         "result_validation_contract": "per-repetition result-shape checks; not a row-by-row content equivalence audit",
         "paired_descriptive_comparison": comparisons,
