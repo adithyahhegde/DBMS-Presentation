@@ -21,7 +21,7 @@ The recorded-results catalogue is updated after each validated 1M paired Postgre
 
 - Compare illustrative scenarios for four database products.
 - Select 1M, 3M or 5M target fact-table rows.
-- Select four categories: simple SELECT, SELECT + JOIN, COUNT/SUM, and Write operations. The Write category exposes INSERT and UPDATE as separate measured statements.
+- Select four categories: simple SELECT, SELECT + JOIN, COUNT/SUM, and Write operations. The Write category exposes INSERT and UPDATE as separate measured statements. Together, the four categories expand to six separately measured SQL statements.
 - In illustrative mode, inspect teaching estimates. In live mode, inspect mean client-observed timings and export raw measurements; memory is explicitly shown as not measured.
 - Export the current simulation as CSV; every row is marked illustrative. The recorded-results section also exports all published per-repetition timings and separately typed batch-memory, host-disk and database-storage observations with run provenance. It refuses to export a malformed or duplicate catalogue rather than silently omitting evidence.
 
@@ -33,7 +33,7 @@ Open index.html in a modern browser or serve the repository folder with Python's
 - [BENCHMARK_API.md](BENCHMARK_API.md): API configuration, authentication, endpoints, job lifecycle and deployment constraints.
 - [API_CONTRACTS.md](API_CONTRACTS.md): API contract and result provenance rules.
 
-The CLI and API support PostgreSQL and MySQL only. The API requires engine-specific credentials configured on the server. It checks driver and credential configuration before accepting a job; actual connectivity is only tested by the worker. The API never accepts arbitrary SQL. The target benchmark schema and exact sales_order row count must already exist; API jobs do not perform destructive preparation.
+The CLI and API support PostgreSQL and MySQL only. The API requires engine-specific credentials configured on the server. It checks driver and credential configuration before accepting a job; actual connectivity is only tested by the worker. Its default maximum dataset scale is 1M rows. An operator may explicitly set DB_BENCHMARK_MAX_SCALE_ROWS to 3M or 5M only after verifying that the target databases and host have adequate capacity; the dashboard reads this ceiling from the health endpoint and blocks larger submissions. This setting is an operator assertion, not an automated capacity measurement or substitute for the guarded GitHub Actions 3M workflow. The API never accepts arbitrary SQL. The target benchmark schema and exact sales_order row count must already exist; API jobs do not perform destructive preparation.
 
 The dashboard live mode submits predefined workload IDs to the API, polls the job and renders returned records. It requests three measured repetitions after one untimed warm-up per workload. COUNT and SUM remain separate in raw output and are ranked separately. SELECT/JOIN include complete client fetch, COUNT/SUM include scalar result fetch, and INSERT/UPDATE include commit. Memory is not measured. This is client-observed timing, not pure server execution time.
 

@@ -63,6 +63,11 @@ async function runLiveBenchmark(c){
   const req=buildRequest(c),headers={"Authorization":"Bearer "+token,"Content-Type":"application/json"};
   b.firstElementChild.textContent="Checking API…";$("run-meta").textContent="LIVE · CHECKING SERVICE AND ENGINE CONFIGURATION";
   const h=await api(base+"/api/v1/health");if(h.status!=="ok")throw new Error("API health check failed.");
+  const maximum=Number(h.max_scale_rows);
+  if(![1000000,3000000,5000000].includes(maximum))throw new Error("API did not advertise a valid configured dataset ceiling.");
+  [...$("dataset").options].forEach(option=>{option.disabled=Number(option.value)>maximum;});
+  $("scale-cap-note").textContent="Connected API ceiling: "+(maximum/1000000)+"M rows. Larger scales are disabled until the operator explicitly raises the server limit after a capacity review.";
+  if(req.scale_rows>maximum)throw new Error("This API is configured for a maximum of "+(maximum/1000000)+"M rows. The selected scale was not submitted.");
   const states=(await api(base+"/api/v1/engines")).engines||[],missing=req.engines.filter(id=>!states.some(x=>x.engine===id&&x.available_for_submission));
   if(missing.length)throw new Error("Missing driver or credentials for: "+missing.join(", ")+".");
   b.firstElementChild.textContent="Submitting…";const job=await api(base+"/api/v1/benchmark-jobs",{method:"POST",headers,body:JSON.stringify(req)});
@@ -95,6 +100,8 @@ function clearDisplayedResults(live){
 }
 function updateMode(){
  const live=$("execution-mode").value==="live";$("live-config").hidden=!live;
+ [...$("dataset").options].forEach(option=>{option.disabled=false;});
+ $("scale-cap-note").textContent=live?"The API must advertise its maximum permitted scale before a job is submitted. Higher scales are not assumed to be available.":"Illustrative dataset sizes are teaching scenarios, not capacity claims.";
  document.querySelectorAll(".engine input").forEach(x=>{if(live&&x.value!=="PostgreSQL"&&x.value!=="MySQL"){x.checked=false;x.disabled=true;}else if(!live)x.disabled=false;});
  $("run").firstElementChild.textContent=live?"Run live benchmark":"Run simulation";
  const metricLabels=document.querySelectorAll(".metrics .metric-label");

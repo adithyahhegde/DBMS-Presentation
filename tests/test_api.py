@@ -7,11 +7,16 @@ class ImmediateExecutor:
  def submit(self,fn,*args): fn(*args)
 class ApiTests(unittest.TestCase):
  def setUp(self):
+  self.scale_env=patch.dict(os.environ,{"DB_BENCHMARK_MAX_SCALE_ROWS":"1000000"})
+  self.scale_env.start()
   self.temp=tempfile.TemporaryDirectory();self.client=TestClient(create_app(self.temp.name,token="test-secret",executor=ImmediateExecutor()))
- def tearDown(self): self.client.close();self.temp.cleanup()
+ def tearDown(self): self.client.close();self.temp.cleanup();self.scale_env.stop()
  def auth(self): return {"Authorization":"Bearer test-secret"}
  def test_health_and_engine_disclosure(self):
-  self.assertEqual(self.client.get("/api/v1/health").json()["status"],"ok")
+  health=self.client.get("/api/v1/health").json()
+  self.assertEqual(health["status"],"ok")
+  self.assertEqual(health["max_scale_rows"],1000000)
+  self.assertEqual(health["scale_limit_source"],"DB_BENCHMARK_MAX_SCALE_ROWS")
   e=self.client.get("/api/v1/engines").json()["engines"];self.assertEqual([x["engine"] for x in e],["postgresql","mysql"]);self.assertIn("credentials_configured",e[0])
  def test_submission_requires_token(self):
   b={"mode":"live","engines":["postgresql","mysql"],"scale_rows":1000000,"workloads":["select"]}
@@ -21,6 +26,24 @@ class ApiTests(unittest.TestCase):
   self.assertEqual(self.client.post("/api/v1/benchmark-jobs",json=b,headers=self.auth()).status_code,422)
   b["engines"]=["postgresql","mysql"];b["scale_rows"]=2000000
   self.assertEqual(self.client.post("/api/v1/benchmark-jobs",json=b,headers=self.auth()).status_code,422)
+  for scale in (3000000,5000000):
+   b["scale_rows"]=scale
+   self.assertEqual(self.client.post("/api/v1/benchmark-jobs",json=b,headers=self.auth()).status_code,422)
+ def test_operator_can_raise_api_ceiling_only_to_a_supported_scale(self):
+  root=Path(self.temp.name)/"raised-ceiling"
+  env={"DB_BENCHMARK_MAX_SCALE_ROWS":"3000000",
+       "DB_POSTGRESQL_NAME":"pg","DB_POSTGRESQL_USER":"u","DB_POSTGRESQL_PASSWORD":"p",
+       "DB_MYSQL_NAME":"my","DB_MYSQL_USER":"u","DB_MYSQL_PASSWORD":"p"}
+  class QueuedExecutor:
+   def submit(self,fn,*args): self.pending=(fn,args)
+  with patch.dict(os.environ,env),patch("benchmark.api.importlib.util.find_spec",return_value=object()):
+   client=TestClient(create_app(root,token="test-secret",executor=QueuedExecutor()))
+   self.assertEqual(client.get("/api/v1/health").json()["max_scale_rows"],3000000)
+   body={"mode":"live","engines":["postgresql","mysql"],"scale_rows":3000000,"workloads":["count"]}
+   self.assertEqual(client.post("/api/v1/benchmark-jobs",json=body,headers=self.auth()).status_code,202)
+   body["scale_rows"]=5000000
+   self.assertEqual(client.post("/api/v1/benchmark-jobs",json=body,headers=self.auth()).status_code,422)
+   client.close()
  def test_rejects_arbitrary_sql_and_extra_fields(self):
   b={"mode":"live","engines":["postgresql","mysql"],"scale_rows":1000000,"workloads":["select"],"sql":"DROP TABLE customer"}
   self.assertEqual(self.client.post("/api/v1/benchmark-jobs",json=b,headers=self.auth()).status_code,422)
