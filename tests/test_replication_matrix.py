@@ -31,6 +31,13 @@ class ReplicationMatrixTests(unittest.TestCase):
         self.assertIn("TRUNCATE", self.notes)
         self.assertIn("excludes", self.notes)
 
+    def test_matrix_keeps_paper_and_benchmark_sources_linked(self):
+        self.assertIn("PAPER_SOURCE_NOTES.md", self.matrix)
+        self.assertIn("BENCHMARK_SPEC.md", self.matrix)
+        self.assertIn("10.1016/j.procs.2025.08.268", self.matrix)
+        self.assertIn("Google Cloud database benchmarking guidance", self.matrix)
+        self.assertIn("Grafana database observability", self.matrix)
+
     def test_matrix_does_not_overstate_scale_or_validation(self):
         self.assertIn("17 paired 1M timing sessions", self.matrix)
         self.assertIn("11 have storage observations", self.matrix)
