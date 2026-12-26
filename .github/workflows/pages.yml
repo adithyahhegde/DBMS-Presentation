@@ -11,17 +11,18 @@ on:
       - ".github/workflows/pages.yml"
 permissions:
   contents: read
-  pages: write
+  pages: read
   id-token: write
 concurrency:
   group: github-pages
   cancel-in-progress: true
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  check-pages:
     runs-on: ubuntu-latest
+    permissions:
+      pages: read
+    outputs:
+      enabled: ${{ steps.pages-check.outputs.enabled }}
     steps:
       - name: Check whether GitHub Pages is enabled
         id: pages-check
@@ -35,20 +36,39 @@ jobs:
             "https://api.github.com/repos/$GITHUB_REPOSITORY/pages")
           if [ "$status" = "200" ]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "GitHub Pages is enabled."
           elif [ "$status" = "404" ]; then
             echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "GitHub Pages is not enabled for this repository; static deployment is skipped."
+            echo "GitHub Pages is not enabled; deployment will be reported as skipped."
           else
             cat "$RUNNER_TEMP/pages-response.json"
             echo "Unable to verify GitHub Pages configuration (HTTP $status)." >&2
             exit 1
           fi
+      - name: Explain why no deployment will occur
+        if: steps.pages-check.outputs.enabled == 'false'
+        run: |
+          {
+            echo "## No deployment performed"
+            echo
+            echo "The GitHub Pages API returned HTTP 404. Pages is not enabled for this repository."
+            echo "The dashboard was not uploaded or deployed. Enable Pages under Settings → Pages → Build and deployment → GitHub Actions, then rerun this workflow."
+          } >> "$GITHUB_STEP_SUMMARY"
+  deploy:
+    needs: check-pages
+    if: needs.check-pages.outputs.enabled == 'true'
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    steps:
       - uses: actions/checkout@v5
-        if: steps.pages-check.outputs.enabled == 'true'
       - uses: actions/configure-pages@v6
-        if: steps.pages-check.outputs.enabled == 'true'
       - name: Assemble static dashboard only
-        if: steps.pages-check.outputs.enabled == 'true'
         run: |
           mkdir -p _site/benchmark _site/data
           cp index.html _site/index.html
@@ -56,10 +76,21 @@ jobs:
           cp data/recorded-results.json _site/data/
           touch _site/.nojekyll
       - uses: actions/upload-pages-artifact@v5
-        if: steps.pages-check.outputs.enabled == 'true'
         with:
           path: _site
       - name: Deploy to GitHub Pages
         id: deployment
-        if: steps.pages-check.outputs.enabled == 'true'
         uses: actions/deploy-pages@v5
+  pages-disabled:
+    needs: check-pages
+    if: needs.check-pages.outputs.enabled == 'false'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Mark deployment as skipped, not successful
+        run: |
+          {
+            echo "## Deployment skipped"
+            echo
+            echo "No GitHub Pages deployment occurred because Pages is not enabled for this repository."
+            echo "The workflow check completed successfully, but the deploy job was skipped."
+          } >> "$GITHUB_STEP_SUMMARY"
