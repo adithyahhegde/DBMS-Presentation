@@ -96,3 +96,8 @@ For a 3M run, the paired summarizer additionally requires the fresh eligible pre
 ## 3M guard evidence contract
 
 The live 3M guard re-validates the generated preflight before reading current free space. It requires unique workflow IDs and one source revision per counted storage session, one exact version per engine, one common schema/timing/repetition signature, matching per-engine growth and combined projection, and the fixed 4,200,000,000-byte reserve. A caller cannot lower that reserve through the CLI. Each guard artifact records the exact preflight workflow IDs and source revisions used. The first check projects both remaining engines; the second rechecks only the engine that has not yet been prepared. A passing guard remains a point-in-time free-space check, not a capacity guarantee.
+
+
+## Result correctness and timing boundary
+
+Each measured SELECT and JOIN fetches the complete result and counts rows while the fetch is timed. The expected cardinality check is evaluated after the timer stops, so the check itself is not included in the reported duration. COUNT is compared with the requested fact-table row count; SUM must produce a non-NULL scalar. INSERT and UPDATE verify the expected marked write-probe row count after commit. The per-repetition CSV includes a `result_validation` object. Failed validation raises an error and prevents the runner from treating that repetition as a successful measurement. These checks are sanity checks, not full row-by-row data equivalence tests.
