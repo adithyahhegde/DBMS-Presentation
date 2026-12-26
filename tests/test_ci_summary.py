@@ -56,13 +56,22 @@ class PairedSummaryTests(unittest.TestCase):
                 "database_storage_observation": metadata["database_storage_observation"]}
             (self.directory / f"{stem}.resources.json").write_text(json.dumps(resources))
             with (self.directory / f"{stem}.csv").open("w", newline="") as f:
-                writer = csv.DictWriter(f, fieldnames=["workload", "repetition", "duration_ms", "record_type", "result_type", "run_id", "engine", "scale_rows", "status", "timing_boundary"])
+                writer = csv.DictWriter(f, fieldnames=["workload", "repetition", "duration_ms", "record_type", "result_type", "run_id", "engine", "scale_rows", "status", "timing_boundary", "result_validation"])
                 writer.writeheader()
                 for index, workload in enumerate(metadata["workloads"], 1):
                     for repetition, duration in enumerate((index * 10, index * 10 + 1, index * 10 + 2), 1):
+                        evidence = {"passed": True}
+                        if workload in ("select", "join"):
+                            evidence.update({"rows_fetched": 1_000_000, "expected_rows_match": True})
+                        elif workload == "count":
+                            evidence.update({"count_result": 1_000_000, "expected_rows_match": True})
+                        elif workload == "sum":
+                            evidence["sum_non_null"] = True
+                        else:
+                            evidence["verified_write_rows"] = 10000
                         writer.writerow({"workload": workload, "repetition": repetition, "duration_ms": duration * (1 if engine == "postgresql" else 2),
                             "record_type": "measurement", "result_type": "empirical_client_observation", "run_id": metadata["run_id"],
-                            "engine": engine, "scale_rows": 1_000_000, "status": "completed", "timing_boundary": metadata["timing_boundary"]})
+                            "engine": engine, "scale_rows": 1_000_000, "status": "completed", "timing_boundary": metadata["timing_boundary"], "result_validation": json.dumps(evidence)})
 
     def test_summarizes_exact_paired_measurements(self):
         summary, rows = summarize(self.directory, 1_000_000)
