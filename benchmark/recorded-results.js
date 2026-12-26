@@ -90,9 +90,9 @@ function buildSessionCsv(runs){
  }
  for(const run of cohort)for(const engine of ["postgresql","mysql"]){
   const memory=run.engines?.[engine]?.batch_memory||{};
-  lines.push(["batch_memory",run.scale_rows,engine,"",cohort.length,"","","","","","",cohort.map(item=>item.workflow_run_id).join(";"),"",run.workflow_run_id,run.workflow_run_number,memory.peak_usage_bytes,Number.isFinite(memory.peak_usage_bytes)?memory.peak_usage_bytes/1048576:"",memory.sample_count,memory.scope,"","","","",""].map(csvCell).join(","));
+  lines.push(["batch_memory",run.scale_rows,engine,"",cohort.length,"","","","","","","","","",cohort.map(item=>item.workflow_run_id).join(";"),"",run.workflow_run_id,run.workflow_run_number,memory.peak_usage_bytes,Number.isFinite(memory.peak_usage_bytes)?memory.peak_usage_bytes/1048576:"",memory.sample_count,memory.scope,"","","","",""].map(csvCell).join(","));
   const disk=run.engines?.[engine]?.host_disk_observation;
-  if(disk)lines.push(["host_disk_headroom",run.scale_rows,engine,"",cohort.length,"","","","","","",cohort.map(item=>item.workflow_run_id).join(";"),"",run.workflow_run_id,run.workflow_run_number,"","",disk.sample_count,disk.scope,disk.metric,disk.minimum_free_bytes_observed,disk.minimum_free_bytes_observed/1073741824,disk.sample_count,disk.scope].map(csvCell).join(","));
+  if(disk)lines.push(["host_disk_headroom",run.scale_rows,engine,"",cohort.length,"","","","","","","","","",cohort.map(item=>item.workflow_run_id).join(";"),"",run.workflow_run_id,run.workflow_run_number,"","",disk.sample_count,disk.scope,disk.metric,disk.minimum_free_bytes_observed,disk.minimum_free_bytes_observed/1073741824,disk.sample_count,disk.scope].map(csvCell).join(","));
  }
  return lines.join("\r\n")+"\r\n";
 }
