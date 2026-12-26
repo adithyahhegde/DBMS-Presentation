@@ -41,7 +41,7 @@ The precise SQL, column types, nullability, constraints, indexes and row-generat
 - These are target scales, not a claim that all related tables contain the same number of rows.
 - Publish exact row counts for every table in each run's metadata.
 - Perform one untimed warm-up and three measured repetitions per engine, workload and scale where resources permit. Warm-ups are excluded from exported measurements.
-- Automatic hosted runs remain 1M. A manual 3M trial is separately gated by the published three-session storage preflight, explicit operator confirmation and live free-space checks before each engine. 5M remains disabled.
+- Automatic hosted runs remain 1M. A manual 3M trial is separately gated by a storage preflight requiring at least three independent sessions, explicit operator confirmation and live free-space checks before each engine. 5M remains disabled.
 - Generate and load data outside the timed interval.
 - Randomise or rotate engine order between repetitions when possible to reduce systematic order effects.
 - Report every repetition and the arithmetic mean; also retain median and spread where available. Never hide failed or timed-out runs.
