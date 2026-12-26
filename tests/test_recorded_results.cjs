@@ -4,7 +4,11 @@ function sample(){
  const workloads={};
  for(const w of ["select","join","count","sum","insert","update"]){
   const values=w==="insert"?[4,5,6]:[9,10,11];
-  workloads[w]={mean_ms:values.reduce((a,b)=>a+b,0)/3,repetitions_ms:values};
+  const mean=values.reduce((a,b)=>a+b,0)/3,sorted=[...values].sort((a,b)=>a-b);
+  const variance=values.reduce((sum,value)=>sum+(value-mean)**2,0)/2,stdev=Math.sqrt(variance);
+  workloads[w]={mean_ms:Math.round(mean*1000)/1000,median_ms:Math.round(sorted[1]*1000)/1000,
+   sample_stdev_ms:Math.round(stdev*1000)/1000,min_ms:Math.min(...values),max_ms:Math.max(...values),
+   coefficient_of_variation_pct:Math.round(stdev/mean*100*100)/100,repetitions_ms:values};
  }
  const engines={};
  for(const [engine,peak] of [["postgresql",1048576],["mysql",2097152]]){
@@ -144,4 +148,16 @@ test("cross-session direction is withheld when any included session is unstable 
  a.workload_summary.postgresql.select.mean_ms=34;
  const result=renderSessionComparison([a,b],d);
  assert.equal(result.rows.find(row=>row.workload==="select").direction,"Withheld · within-run variability in run #8");
+});
+
+test("rejects stored median, spread, range or CV that disagrees with raw repetitions",()=>{
+ const {validSession}=require("../benchmark/recorded-results.js");
+ for(const field of ["median_ms","sample_stdev_ms","min_ms","max_ms","coefficient_of_variation_pct"]){
+  const data=sample();data.runs[0].workload_summary.mysql.select[field]+=1;
+  assert.equal(validSession(data.runs[0]),false,field+" must be derived from raw repetitions");
+ }
+});
+test("accepts summary statistics recomputed from the published repetition precision",()=>{
+ const data=sample();
+ assert.equal(require("../benchmark/recorded-results.js").validSession(data.runs[0]),true);
 });
