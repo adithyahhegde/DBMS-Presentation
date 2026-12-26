@@ -92,4 +92,23 @@ class ApiTests(unittest.TestCase):
  def test_safe_error_redacts_configured_secret(self):
   with patch.dict(os.environ,{"DB_POSTGRESQL_PASSWORD":"my-secret-pass"},clear=True):
    self.assertNotIn("my-secret-pass",safe_error("connection failed: my-secret-pass"));self.assertIn("[REDACTED]",safe_error("connection failed: my-secret-pass"))
+
+ def test_job_status_includes_atomic_runner_progress(self):
+  from pathlib import Path
+  job="progress-job";root=Path(self.temp.name);store=self.client.app.state.store_path
+  progress={"engine":"postgresql","workload":"join","workload_index":2,"workload_count":3,
+            "phase":"measurement","repetition":2,"completed_measurements":4,
+            "total_measurements":9,"completed_steps":6,"total_steps":12,"percent":50}
+  with connect_store(store) as c:
+   c.execute("INSERT INTO jobs VALUES(?,?,?,?,?,?,?,?)",(job,"running","{}","now","now",
+    json.dumps({"engine":"postgresql","completed_engines":0,"engine_count":2}),None,None))
+  path=root/"jobs"/job/"postgresql.progress.json";path.parent.mkdir(parents=True)
+  path.write_text(json.dumps(progress),encoding="utf-8")
+  response=self.client.get(f"/api/v1/benchmark-jobs/{job}",headers=self.auth())
+  self.assertEqual(response.status_code,200)
+  observed=response.json()["progress"]
+  self.assertEqual(observed["workload"],"join")
+  self.assertEqual(observed["repetition"],2)
+  self.assertEqual(observed["percent"],50)
+  self.assertEqual(observed["completed_measurements"],4)
 if __name__=="__main__":unittest.main()
