@@ -26,7 +26,7 @@ class PublishSummaryTests(unittest.TestCase):
                     "container_writable_layer_bytes_at_start": 20, "container_writable_layer_bytes_at_end": 35,
                     "container_writable_layer_growth_bytes": 15}
             }
-            workload_summary[engine] = {w: {"mean_ms": 10.0} for w in ("select", "join", "count", "sum", "insert", "update")}
+            workload_summary[engine] = {w: {"mean_ms": 10.0, "result_validation": [{"repetition": i, "passed": True} for i in (1, 2, 3)]} for w in ("select", "join", "count", "sum", "insert", "update")}
         self.data = {"record_type": "paired_run_summary", "result_type": "empirical_client_observation_summary",
             "workflow_run_id": "123", "workflow_run_number": 7, "source_revision": "abc123",
             "scale_rows": 1_000_000, "claim_boundary": "descriptive", "method": {"repetitions": 3},
@@ -107,6 +107,18 @@ class PublishSummaryTests(unittest.TestCase):
         self.assertEqual(len(result["runs"]), 20)
         self.assertEqual(result["runs"][0]["workflow_run_id"], "123")
 
+
+    def test_rejects_missing_per_repetition_result_validation(self):
+        del self.data["workload_summary"]["mysql"]["select"]["result_validation"]
+        self.summary.write_text(json.dumps(self.data))
+        with self.assertRaisesRegex(ValueError, "Missing or failed per-repetition result validation"):
+            publish(self.summary, self.manifest, "https://example.test/run", "https://example.test/artifact")
+
+    def test_rejects_failed_per_repetition_result_validation(self):
+        self.data["workload_summary"]["postgresql"]["update"]["result_validation"][1]["passed"] = False
+        self.summary.write_text(json.dumps(self.data))
+        with self.assertRaisesRegex(ValueError, "Missing or failed per-repetition result validation"):
+            publish(self.summary, self.manifest, "https://example.test/run", "https://example.test/artifact")
 
 if __name__ == "__main__":
     unittest.main()
