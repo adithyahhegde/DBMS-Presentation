@@ -36,6 +36,9 @@ def publish(summary_path: Path, manifest_path: Path, run_url: str, artifact_url:
         if set(summary["workload_summary"][engine]) != set(WORKLOADS):
             raise ValueError(f"Incomplete workload summary for {engine}")
         for workload in WORKLOADS:
+            validation = summary["workload_summary"][engine][workload].get("result_validation")
+            if not isinstance(validation, list) or len(validation) != 3 or any(not isinstance(item, dict) or item.get("passed") is not True or item.get("repetition") != index for index, item in enumerate(validation, 1)):
+                raise ValueError(f"Missing or failed per-repetition result validation for {engine}/{workload}")
             value = summary["workload_summary"][engine][workload].get("mean_ms")
             if not isinstance(value, (int, float)) or isinstance(value, bool) or value <= 0:
                 raise ValueError(f"Invalid mean for {engine}/{workload}")
@@ -94,6 +97,7 @@ def publish(summary_path: Path, manifest_path: Path, run_url: str, artifact_url:
             "method": summary.get("method"),
             "engines": summary["engines"],
             "workload_summary": summary["workload_summary"],
+            "result_validation_contract": summary.get("result_validation_contract"),
             "paired_descriptive_comparison": summary.get("paired_descriptive_comparison", []),
         }
         existing_comparable = {key: existing.get(key) for key in comparable}
@@ -112,6 +116,7 @@ def publish(summary_path: Path, manifest_path: Path, run_url: str, artifact_url:
         "method": summary.get("method"),
         "engines": summary["engines"],
         "workload_summary": summary["workload_summary"],
+        "result_validation_contract": summary.get("result_validation_contract"),
         "paired_descriptive_comparison": summary.get("paired_descriptive_comparison", []),
     }
     manifest["runs"] = [record] + manifest["runs"]
