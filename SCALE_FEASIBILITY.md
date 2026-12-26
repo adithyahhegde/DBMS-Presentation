@@ -18,7 +18,7 @@ Database storage is measured with two boundary snapshots of the exact Docker dat
 
 Current catalogue: 16 paired 1M timing sessions; 10 storage-observed sessions (#16, #17, #18, #25, #26, #27, #28, #29, #30, #31). Latest successful paired run: #31 (workflow run ID 51923788205).
 
-The nine storage-observed sessions use PostgreSQL 17.12 and MySQL 8.4.13. The comparable runner profile is one GitHub-hosted Ubuntu 26 image profile, with host-memory readings spanning 15,982–15,983 MiB under the 1 MiB tolerance.
+The ten storage-observed sessions use PostgreSQL 17.12 and MySQL 8.4.13. The comparable runner profile is one GitHub-hosted Ubuntu 26 image profile, with host-memory readings spanning 15,982–15,983 MiB under the 1 MiB tolerance.
 
 The latest successful run #31 used workflow ID `51923788205`, source revision `b0b559b86e8c2b701395091f9ef5d2e559ddf7f4`, and artifact ID `17902970735`. Its raw artifact SHA-256 is `e3e0a09581f66f0198abd9ac15e33d970cf3884adfb10a4ee63bc5f5ef2d0f6f`.
 
