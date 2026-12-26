@@ -199,3 +199,8 @@ The project description and deviation list use the verified article methodology 
 ## Dashboard comparison reliability rule (added 2026-12-26)
 
 The dashboard displays descriptive means, medians and within-run sample CV. It labels a lower mean as comparable only when each engine has exactly three successful measured repetitions for that statement and each engine's sample CV is ≤ 10%. If either engine fails that display rule, both means remain visible but the comparison label is withheld. This 10% cutoff is a conservative project-specific presentation rule, not a threshold from the source paper, not a statistical significance test, and not a substitute for more repetitions or independent sessions. Raw repetitions are retained and exportable.
+
+
+## Result-correctness checks
+
+Every measured SELECT and JOIN fetches the complete result set and verifies that the number of rows received matches the requested `sales_order` scale. COUNT is checked against that same target row count. SUM must return a non-NULL scalar. INSERT and UPDATE verify the expected number of marked rows in the dedicated write-probe table. These checks are reported per measured repetition in the raw CSV as `result_validation`; the validation queries/checks are outside the timed interval where possible. A failed check fails that engine run rather than publishing a timing as a successful observation. These are workload-level sanity checks, not a full independent audit of every returned value or a proof that two engines use identical query plans.
