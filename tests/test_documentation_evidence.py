@@ -108,9 +108,9 @@ class DocumentationEvidenceTests(unittest.TestCase):
 
     def test_latest_catalogue_session_has_six_workloads_three_repetitions_and_resource_scope(self):
         latest = self.latest
-        self.assertEqual(latest["workflow_run_id"], "51886256022")
-        self.assertEqual(latest["workflow_run_number"], "30")
-        self.assertEqual(latest["source_revision"], "2fdc69f4ac2be62d76fe12edde4d8bceef26280b")
+        self.assertEqual(latest["workflow_run_id"], "51923788205")
+        self.assertEqual(latest["workflow_run_number"], "31")
+        self.assertEqual(latest["source_revision"], "b0b559b86e8c2b701395091f9ef5d2e559ddf7f4")
         expected = {"select", "join", "count", "sum", "insert", "update"}
         for engine in ("mysql", "postgresql"):
             with self.subTest(engine=engine):
@@ -124,6 +124,19 @@ class DocumentationEvidenceTests(unittest.TestCase):
                 self.assertIn("entire engine benchmark batch", evidence["batch_memory"]["scope"])
                 self.assertGreaterEqual(evidence["database_storage_observation"]["volume_growth_bytes"], 0)
                 self.assertGreater(evidence["host_disk_observation"]["minimum_free_bytes_observed"], 0)
+
+    def test_latest_catalogue_session_has_consistent_variability_statistics(self):
+        import statistics
+        for engine in ("mysql", "postgresql"):
+            for workload, record in self.latest["workload_summary"][engine].items():
+                values = record["repetitions_ms"]
+                mean = statistics.mean(values)
+                stdev = statistics.stdev(values)
+                with self.subTest(engine=engine, workload=workload):
+                    self.assertAlmostEqual(record["mean_ms"], mean, places=3)
+                    self.assertAlmostEqual(record["sample_stdev_ms"], stdev, places=3)
+                    expected_cv = stdev / mean * 100
+                    self.assertAlmostEqual(record["coefficient_of_variation_pct"], expected_cv, places=2)
 
     def test_catalogue_contains_only_1m_timing_sessions(self):
         self.assertTrue(self.runs)
