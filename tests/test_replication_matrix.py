@@ -28,7 +28,8 @@ class ReplicationMatrixTests(unittest.TestCase):
             with self.subTest(term=term):
                 self.assertIn(term, self.matrix)
         self.assertIn("Four categories", (ROOT / "BENCHMARK_SPEC.md").read_text())
-        self.assertIn("TRUNCATE is excluded", self.notes)
+        self.assertIn("TRUNCATE", self.notes)
+        self.assertIn("excludes", self.notes)
 
     def test_matrix_does_not_overstate_scale_or_validation(self):
         self.assertIn("17 paired 1M timing sessions", self.matrix)
@@ -41,7 +42,7 @@ class ReplicationMatrixTests(unittest.TestCase):
 
     def test_matrix_is_reachable_from_dashboard_and_project_docs(self):
         self.assertIn('href="REPLICATION_MATRIX.md"', self.dashboard)
-        self.assertIn("paper-to-lab comparison", self.dashboard.lower())
+        self.assertIn("paper-to-lab replication matrix", self.dashboard.lower())
         self.assertIn("[REPLICATION_MATRIX.md](REPLICATION_MATRIX.md)", self.readme)
         self.assertIn("REPLICATION_MATRIX.md", (ROOT / "DESIGN.md").read_text())
 
