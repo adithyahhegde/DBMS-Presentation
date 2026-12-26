@@ -45,13 +45,14 @@ function validSession(run){
       !values.every(value=>typeof value==="number"&&Number.isFinite(value)&&value>0)||
       typeof mean!=="number"||!Number.isFinite(mean)||mean<=0)return false;
    const round=(value,places)=>Math.round(value*Math.pow(10,places))/Math.pow(10,places);
-   const calculated=round(values.reduce((sum,value)=>sum+value,0)/values.length,3);
+   const rawMean=values.reduce((sum,value)=>sum+value,0)/values.length;
+   const calculated=round(rawMean,3);
    if(Math.abs(calculated-mean)>0.0005)return false;
    const sorted=[...values].sort((a,b)=>a-b);
    const median=round(sorted.length%2?sorted[(sorted.length-1)/2]:(sorted[sorted.length/2-1]+sorted[sorted.length/2])/2,3);
-   const variance=values.reduce((sum,value)=>sum+(value-mean)**2,0)/(values.length-1);
+   const variance=values.reduce((sum,value)=>sum+(value-rawMean)**2,0)/(values.length-1);
    const stdev=round(Math.sqrt(variance),3);
-   const cv=round(Math.sqrt(variance)/mean*100,2);
+   const cv=round(Math.sqrt(variance)/rawMean*100,2);
    if(item.median_ms!==median||item.sample_stdev_ms!==stdev||
       item.min_ms!==Math.min(...values)||item.max_ms!==Math.max(...values)||
       item.coefficient_of_variation_pct!==cv)return false;
