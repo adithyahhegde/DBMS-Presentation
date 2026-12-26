@@ -99,7 +99,7 @@ class DashboardBrowserTests(unittest.TestCase):
               job_id: "browser-job-1", measurements: [
                 {engine: "postgresql", workload: "update", repetition: 1, duration_ms: "10", status: "completed"},
                 {engine: "postgresql", workload: "update", repetition: 2, duration_ms: "12", status: "completed"},
-                {engine: "postgresql", workload: "update", repetition: 3, duration_ms: "11", status: "completed"},
+                {engine: "postgresql", workload: "update", repetition: 3, duration_ms: "100", status: "completed"},
                 {engine: "mysql", workload: "update", repetition: 1, duration_ms: "15", status: "completed"},
                 {engine: "mysql", workload: "update", repetition: 2, duration_ms: "16", status: "completed"},
                 {engine: "mysql", workload: "update", repetition: 3, duration_ms: "14", status: "completed"}
@@ -117,7 +117,8 @@ class DashboardBrowserTests(unittest.TestCase):
         self.page.get_by_text("LIVE RUN COMPLETE").wait_for()
         self.assertEqual(self.page.locator("#result-body tr").count(), 2)
         self.assertIn("Not measured", self.page.locator("#result-body").inner_text())
-        self.assertIn("11.000 ms", self.page.locator("#result-body").inner_text())
+        self.assertIn("40.667 ms", self.page.locator("#result-body").inner_text())
+        self.assertIn("Withheld: CV > 10%", self.page.locator("#result-body").inner_text())
         self.assertIn("UPDATE", self.page.locator("#result-title").inner_text())
         request = self.page.evaluate("window.__apiCalls.find(x => x.method === 'POST')")
         payload = json.loads(request["body"])
@@ -158,9 +159,9 @@ class DashboardBrowserTests(unittest.TestCase):
           if (url.endsWith("/api/v1/benchmark-jobs/progress-browser-job/results"))
             return json({status: "completed", result_type: "empirical_client_observation",
               job_id: "progress-browser-job", measurements: [
-                {engine: "postgresql", workload: "select", repetition: 1, duration_ms: "8", status: "completed"},
+                {engine: "postgresql", workload: "select", repetition: 1, duration_ms: "8.5", status: "completed"},
                 {engine: "postgresql", workload: "select", repetition: 2, duration_ms: "9", status: "completed"},
-                {engine: "postgresql", workload: "select", repetition: 3, duration_ms: "10", status: "completed"},
+                {engine: "postgresql", workload: "select", repetition: 3, duration_ms: "9.5", status: "completed"},
                 {engine: "mysql", workload: "select", repetition: 1, duration_ms: "12", status: "completed"},
                 {engine: "mysql", workload: "select", repetition: 2, duration_ms: "13", status: "completed"},
                 {engine: "mysql", workload: "select", repetition: 3, duration_ms: "14", status: "completed"}
@@ -228,6 +229,8 @@ class DashboardBrowserTests(unittest.TestCase):
         self.page.goto(self.base_url, wait_until="domcontentloaded")
         self.page.get_by_text("Latest validated paired run").wait_for()
         self.assertEqual(self.page.locator("#recorded-body tr").count(), 6)
+        self.assertIn("CV 38.17%", self.page.locator("#recorded-body").inner_text())
+        self.assertIn("Withheld · CV > 10%", self.page.locator("#recorded-body").inner_text())
         self.assertIn("RUN #", self.page.locator("#recorded-meta").inner_text())
         self.assertIn("MiB", self.page.locator("#recorded-memory").inner_text())
         self.assertTrue(self.page.locator("#recorded-run-link").get_attribute("href").startswith(

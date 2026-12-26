@@ -1,6 +1,9 @@
 (function(root){
 "use strict";
 function formatMs(value){return Number(value).toLocaleString("en-IN",{maximumFractionDigits:2})+" ms";}
+const WITHIN_RUN_CV_LIMIT_PCT=10;
+function withinRunCv(run,engine,workload){const values=run?.workload_summary?.[engine]?.[workload]?.repetitions_ms;if(!Array.isArray(values)||values.length<2)return null;const mean=values.reduce((sum,value)=>sum+value,0)/values.length;if(!(mean>0))return null;const variance=values.reduce((sum,value)=>sum+(value-mean)**2,0)/(values.length-1);return Math.sqrt(variance)/mean*100;}
+function comparisonQuality(run,workload){const cvs=ENGINES.map(engine=>withinRunCv(run,engine,workload));if(run?.method?.repetitions!==3||cvs.some(value=>value===null))return {eligible:false,cvs,label:"Withheld · three repetitions required"};if(cvs.some(value=>value>WITHIN_RUN_CV_LIMIT_PCT))return {eligible:false,cvs,label:"Withheld · CV > 10%"};return {eligible:true,cvs,label:"Comparable"};}
 const ENGINES=["mysql","postgresql"],WORKLOADS=["select","join","count","sum","insert","update"];
 function validSession(run){
  if(!run||typeof run!=="object"||typeof run.workflow_run_id!=="string"||!run.workflow_run_id.trim()||
@@ -68,25 +71,28 @@ function csvCell(value){
 function buildSessionCsv(runs){
  const cohort=compatibleSessionCohort(runs);
  if(cohort.length<2)throw new Error("At least two compatible sessions are required for export.");
- const lines=[["record_type","scale_rows","engine","workload","independent_sessions","mean_of_session_means_ms","median_session_mean_ms","between_session_sample_sd_ms","min_session_mean_ms","max_session_mean_ms","sessions_lower_mean","session_workflow_run_ids","session_mean_ms_values","workflow_run_id","workflow_run_number","peak_batch_memory_bytes","peak_batch_memory_mib","memory_sample_count","memory_scope","host_disk_metric","host_disk_minimum_free_bytes","host_disk_minimum_free_gib","host_disk_sample_count","host_disk_scope"].map(csvCell).join(",")];
+ const lines=[["record_type","scale_rows","engine","workload","independent_sessions","mean_of_session_means_ms","median_session_mean_ms","between_session_sample_sd_ms","min_session_mean_ms","max_session_mean_ms","sessions_lower_mean","within_run_cv_limit_pct","sessions_within_run_cv_pass","sessions_within_run_cv_fail","session_workflow_run_ids","session_mean_ms_values","workflow_run_id","workflow_run_number","peak_batch_memory_bytes","peak_batch_memory_mib","memory_sample_count","memory_scope","host_disk_metric","host_disk_minimum_free_bytes","host_disk_minimum_free_gib","host_disk_sample_count","host_disk_scope"].map(csvCell).join(",")];
  const order=["select","join","count","sum","insert","update"];
  for(const workload of order){
   const mysql=cohort.map(run=>run.workload_summary.mysql[workload].mean_ms);
   const pg=cohort.map(run=>run.workload_summary.postgresql[workload].mean_ms);
   const pgWins=pg.filter((value,index)=>value<mysql[index]).length;
   const myWins=mysql.filter((value,index)=>value<pg[index]).length;
-  for(const [engine,values,lower] of [["postgresql",pg,pgWins],["mysql",mysql,myWins]]){
+  const quality=cohort.map(run=>comparisonQuality(run,workload));
+  const cvPass=quality.filter(item=>item.eligible).length,cvFail=quality.length-cvPass;
+  for(const [engine,values,rawLower] of [["postgresql",pg,pgWins],["mysql",mysql,myWins]]){
+   const lower=cvFail===0?rawLower:"";
    const avg=values.reduce((sum,value)=>sum+value,0)/values.length;
    const sorted=[...values].sort((a,b)=>a-b);
    const variance=values.reduce((sum,value)=>sum+(value-avg)**2,0)/(values.length-1);
-   lines.push(["workload_summary",cohort[0].scale_rows,engine,workload,values.length,avg,sorted.length%2?sorted[(sorted.length-1)/2]:(sorted[sorted.length/2-1]+sorted[sorted.length/2])/2,Math.sqrt(variance),Math.min(...values),Math.max(...values),lower,cohort.map(run=>run.workflow_run_id).join(";"),JSON.stringify(values)].map(csvCell).join(","));
+   lines.push(["workload_summary",cohort[0].scale_rows,engine,workload,values.length,avg,sorted.length%2?sorted[(sorted.length-1)/2]:(sorted[sorted.length/2-1]+sorted[sorted.length/2])/2,Math.sqrt(variance),Math.min(...values),Math.max(...values),lower,WITHIN_RUN_CV_LIMIT_PCT,cvPass,cvFail,cohort.map(run=>run.workflow_run_id).join(";"),JSON.stringify(values)].map(csvCell).join(","));
   }
  }
  for(const run of cohort)for(const engine of ["postgresql","mysql"]){
   const memory=run.engines?.[engine]?.batch_memory||{};
-  lines.push(["batch_memory",run.scale_rows,engine,"",cohort.length,"","","","","","",cohort.map(item=>item.workflow_run_id).join(";"),"",run.workflow_run_id,run.workflow_run_number,memory.peak_usage_bytes,Number.isFinite(memory.peak_usage_bytes)?memory.peak_usage_bytes/1048576:"",memory.sample_count,memory.scope,"","","","",""].map(csvCell).join(","));
+  lines.push(["batch_memory",run.scale_rows,engine,"",cohort.length,"","","","","","","","","",cohort.map(item=>item.workflow_run_id).join(";"),"",run.workflow_run_id,run.workflow_run_number,memory.peak_usage_bytes,Number.isFinite(memory.peak_usage_bytes)?memory.peak_usage_bytes/1048576:"",memory.sample_count,memory.scope,"","","","",""].map(csvCell).join(","));
   const disk=run.engines?.[engine]?.host_disk_observation;
-  if(disk)lines.push(["host_disk_headroom",run.scale_rows,engine,"",cohort.length,"","","","","","",cohort.map(item=>item.workflow_run_id).join(";"),"",run.workflow_run_id,run.workflow_run_number,"","",disk.sample_count,disk.scope,disk.metric,disk.minimum_free_bytes_observed,disk.minimum_free_bytes_observed/1073741824,disk.sample_count,disk.scope].map(csvCell).join(","));
+  if(disk)lines.push(["host_disk_headroom",run.scale_rows,engine,"",cohort.length,"","","","","","","","","",cohort.map(item=>item.workflow_run_id).join(";"),"",run.workflow_run_id,run.workflow_run_number,"","",disk.sample_count,disk.scope,disk.metric,disk.minimum_free_bytes_observed,disk.minimum_free_bytes_observed/1073741824,disk.sample_count,disk.scope].map(csvCell).join(","));
  }
  return lines.join("\r\n")+"\r\n";
 }
@@ -158,7 +164,9 @@ function renderSessionComparison(runs,doc){
    const my=cohort.map(run=>run.workload_summary.mysql[workload].mean_ms);
    const pgWins=pg.filter((value,index)=>value<my[index]).length;
    const myWins=my.filter((value,index)=>value<pg[index]).length;
-   const direction=pgWins===cohort.length?"PostgreSQL lower in "+pgWins+"/"+cohort.length:
+   const unstable=cohort.filter(run=>!comparisonQuality(run,workload).eligible);
+   const direction=unstable.length?"Withheld · within-run variability in "+unstable.map(run=>"run #"+run.workflow_run_number).join(", "):
+     pgWins===cohort.length?"PostgreSQL lower in "+pgWins+"/"+cohort.length:
      myWins===cohort.length?"MySQL lower in "+myWins+"/"+cohort.length:
      "Mixed / tied ("+pgWins+" PG, "+myWins+" MySQL)";
    return {workload,pgMean:mean(pg),pgSd:sd(pg),myMean:mean(my),mySd:sd(my),direction};
@@ -187,11 +195,11 @@ function renderCatalogue(data,doc){
  const run=data.runs[0],summary=run.workload_summary||{},labels={select:"SELECT",join:"JOIN",count:"COUNT",sum:"SUM",insert:"INSERT",update:"UPDATE"};
  const order=["select","join","count","sum","insert","update"];
  if(!validSession(run))throw new Error("The latest recorded run failed empirical provenance or measurement validation.");
- const rows=order.map(workload=>({workload,mysql:summary.mysql?.[workload]?.mean_ms,postgresql:summary.postgresql?.[workload]?.mean_ms}));
+ const rows=order.map(workload=>({workload,mysql:summary.mysql?.[workload]?.mean_ms,postgresql:summary.postgresql?.[workload]?.mean_ms,quality:comparisonQuality(run,workload)}));
  if(rows.some(r=>![r.mysql,r.postgresql].every(v=>typeof v==="number"&&Number.isFinite(v)&&v>0)))throw new Error("The latest recorded run is missing valid workload means.");
- body.innerHTML=rows.map(r=>'<tr><td>'+labels[r.workload]+'</td><td class="num">'+formatMs(r.postgresql)+'</td><td class="num">'+formatMs(r.mysql)+'</td><td class="num">'+(r.postgresql<r.mysql?"PostgreSQL":r.mysql<r.postgresql?"MySQL":"Tie")+'</td></tr>').join("");
+ body.innerHTML=rows.map(r=>'<tr><td>'+labels[r.workload]+'</td><td class="num">'+formatMs(r.postgresql)+' <small>CV '+r.quality.cvs[1].toFixed(2)+'%</small></td><td class="num">'+formatMs(r.mysql)+' <small>CV '+r.quality.cvs[0].toFixed(2)+'%</small></td><td class="num">'+(r.quality.eligible?(r.postgresql<r.mysql?"PostgreSQL":r.mysql<r.postgresql?"MySQL":"Tie"):r.quality.label)+'</td></tr>').join("");
  meta.textContent="RUN #"+run.workflow_run_number+" · "+Number(run.scale_rows).toLocaleString("en-IN")+" ROWS · "+(data.runs.length)+" RECORDED SESSION(S)";
- status.textContent="Latest validated paired run. Means are within-session averages of three measured repetitions; this is descriptive, not a universal ranking.";
+ status.textContent="Latest validated paired run. A lower mean is labelled comparable only when both engines have three repetitions and sample CV ≤ 10%; this is a conservative display rule, not a significance test.";
  const pg=run.engines?.postgresql?.batch_memory?.peak_usage_bytes,mysql=run.engines?.mysql?.batch_memory?.peak_usage_bytes;
  memory.textContent=typeof pg==="number"&&typeof mysql==="number"?"PostgreSQL "+(pg/1048576).toFixed(1)+" MiB · MySQL "+(mysql/1048576).toFixed(1)+" MiB":"Not reported";
  memory.title="Peak Docker container memory sampled across each entire engine batch; not per-query memory.";
@@ -203,6 +211,6 @@ async function load(url,doc,fetcher){
  try{const response=await fetcher(url,{cache:"no-store"});if(!response.ok)throw new Error("Catalogue request failed ("+response.status+").");const data=await response.json();return renderCatalogue(data,doc);}
  catch(error){status.textContent="Recorded results could not be loaded: "+(error.message||"network error")+". The original Actions artifacts remain available from the repository.";throw error;}
 }
-if(typeof module!=="undefined"&&module.exports)module.exports={renderCatalogue,renderSessionComparison,compatibleSessionCohort,buildSessionCsv,buildRawObservationCsv,validSession,load};
+if(typeof module!=="undefined"&&module.exports)module.exports={renderCatalogue,renderSessionComparison,compatibleSessionCohort,buildSessionCsv,buildRawObservationCsv,validSession,load,withinRunCv,comparisonQuality,WITHIN_RUN_CV_LIMIT_PCT};
 if(typeof document!=="undefined"){const node=document.getElementById("recorded-results");if(node){const url=node.dataset.catalogue||"data/recorded-results.json";load(url,document,window.fetch.bind(window)).catch(()=>{});}}
 })(typeof window!=="undefined"?window:globalThis);
