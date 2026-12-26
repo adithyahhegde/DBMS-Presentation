@@ -20,6 +20,18 @@ DB_BENCHMARK_MAX_SCALE_ROWS=5000000
 
 Only 1M, 3M and 5M are accepted values. Invalid configuration fails closed. The server rejects a request above its configured ceiling even if a client bypasses the dashboard. Raising this setting is an operator assertion, not an automated storage preflight, capacity guarantee or permission to run destructive preparation. API jobs do not create or drop benchmark tables; the operator must provision the exact schema, row counts and write-probe baseline before enabling a larger scale. For the no-install public-hosted experiment, use the separate GitHub Actions 3M workflow with its evidence preflight, explicit confirmation and two live disk guards. The Actions 5M path remains disabled.
 
+
+## Operation-level live progress
+
+The API job-status endpoint combines the persisted engine-level job state with the current runner progress file for the active engine. The runner atomically replaces `jobs/<job-id>/<engine>.progress.json` after each warm-up and measured repetition. The response's `progress` object can include:
+
+- `engine`, `workload`, `workload_index`, `workload_count`
+- `phase`: `starting`, `warmup`, `warmup_complete`, `measurement`, `measurement_complete`, or `complete`
+- `repetition`, `completed_measurements`, `total_measurements`
+- `completed_steps`, `total_steps`, and `percent`
+
+The browser shows the active engine, SQL operation, warm-up or measured repetition, and coarse percentage. Progress updates only between completed statements; a long SELECT/JOIN fetch cannot report row-level progress. The percentage counts warm-up and measured steps equally and is not an ETA. If the progress file is unavailable or malformed, the endpoint falls back to the persisted engine-level status. These progress records are operational status, not benchmark measurements.
+
 ## Job and credential reliability
 
 - SQLite connections are explicitly closed; WAL mode and a bounded busy timeout are enabled.

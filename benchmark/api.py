@@ -114,7 +114,9 @@ def run_engine(engine,payload,job_dir,timeout_seconds):
           "--workloads",*payload["workloads"],"--repetitions",str(payload["repetitions"]),
           "--write-rows",str(payload["write_rows"]),"--output",str(output)]
  try:
-  completed=subprocess.run(command,cwd=Path(__file__).resolve().parents[1],env=prefixed_environment(engine),
+  child_env=prefixed_environment(engine)
+  child_env["BENCHMARK_PROGRESS_FILE"]=str(job_dir/(engine+".progress.json"))
+  completed=subprocess.run(command,cwd=Path(__file__).resolve().parents[1],env=child_env,
                             capture_output=True,text=True,timeout=timeout_seconds,check=False)
  except subprocess.TimeoutExpired:
   raise RuntimeError(f"{engine} benchmark exceeded the configured {timeout_seconds}-second timeout.") from None
@@ -184,7 +186,16 @@ def create_app(data_dir=None,token=None,executor=None):
  def job_status(job_id:str,_auth:bool=Depends(require_token)):
   with connect_store(store) as conn: row=conn.execute("SELECT * FROM jobs WHERE job_id=?",(job_id,)).fetchone()
   if row is None: raise HTTPException(status_code=404,detail="Benchmark job not found.")
-  return {"job_id":row["job_id"],"status":row["status"],"created_at":row["created_at"],"updated_at":row["updated_at"],"progress":json.loads(row["progress_json"]),"error":row["error"]}
+  progress=json.loads(row["progress_json"])
+  if row["status"]=="running" and progress.get("engine"):
+   progress_file=root/"jobs"/job_id/(progress["engine"]+".progress.json")
+   try:
+    live=json.loads(progress_file.read_text(encoding="utf-8"))
+    if live.get("engine")==progress.get("engine"):
+     progress.update(live)
+   except (OSError,ValueError,TypeError):
+    pass
+  return {"job_id":row["job_id"],"status":row["status"],"created_at":row["created_at"],"updated_at":row["updated_at"],"progress":progress,"error":row["error"]}
  @app.get("/api/v1/benchmark-jobs/{job_id}/results")
  def job_results(job_id:str,_auth:bool=Depends(require_token)):
   with connect_store(store) as conn: row=conn.execute("SELECT status,results_json,error FROM jobs WHERE job_id=?",(job_id,)).fetchone()

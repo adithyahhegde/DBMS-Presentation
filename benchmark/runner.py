@@ -82,16 +82,46 @@ def measure_one(conn,workload,write_rows=10000):
             if actual!=write_rows: raise RuntimeError("%s verification failed: expected %s, got %s"%(workload,write_rows,actual))
         return elapsed
 
-def collect_measurements(conn,workloads,repetitions,write_rows,warmups=1):
-    """Run untimed warm-ups, then retain only the requested measured repetitions."""
+def collect_measurements(conn,workloads,repetitions,write_rows,warmups=1,progress_callback=None):
+    """Run warm-ups and measurements, reporting operation-level progress when requested."""
     records=[]
-    for workload in workloads:
-        for _ in range(warmups):
+    total=len(workloads)*(warmups+repetitions)
+    completed=0
+    measured_completed=0
+    def report(workload,workload_index,phase,repetition):
+        if progress_callback:
+            progress_callback({
+                "workload":workload,"workload_index":workload_index,
+                "workload_count":len(workloads),"phase":phase,"repetition":repetition,
+                "completed_steps":completed,"total_steps":total,
+                "completed_measurements":measured_completed,
+                "total_measurements":len(workloads)*repetitions,
+                "percent":round(completed*100/total) if total else 100,
+            })
+    for workload_index,workload in enumerate(workloads, start=1):
+        for warmup in range(1,warmups+1):
+            report(workload,workload_index,"warmup",warmup)
             measure_one(conn,workload,write_rows)
+            completed+=1
+            report(workload,workload_index,"warmup_complete",warmup)
         for repetition in range(1,repetitions+1):
+            report(workload,workload_index,"measurement",repetition)
             duration=measure_one(conn,workload,write_rows)
             records.append({"workload":workload,"repetition":repetition,"duration_ms":round(duration,3)})
+            measured_completed+=1
+            completed+=1
+            report(workload,workload_index,"measurement_complete",repetition)
     return records
+
+def write_progress(path,state):
+    """Atomically publish the latest operation-level state for API polling."""
+    if not path:
+        return
+    target=Path(path)
+    target.parent.mkdir(parents=True,exist_ok=True)
+    temporary=target.with_name(target.name+".tmp")
+    temporary.write_text(json.dumps(state,sort_keys=True),encoding="utf-8")
+    temporary.replace(target)
 
 def driver_version(engine):
     package = "psycopg" if engine == "postgresql" else "mysql-connector-python"
@@ -116,7 +146,16 @@ def run(args):
         with conn.cursor() as cur: cur.execute("SELECT 1"); cur.fetchone()
         run_id=str(uuid.uuid4())
         metadata={"record_type":"run_metadata","result_type":"empirical_client_observation","run_id":run_id,"created_at":datetime.now(timezone.utc).isoformat(),"spec_version":SPEC_VERSION,"engine":args.engine,"engine_version":server_metadata(conn,args.engine),"driver_version":driver_version(args.engine),"scale_rows":args.scale,"table_row_counts":{"customer":5000,"sales_order":args.scale,"write_probe_baseline":args.write_rows},"workloads":args.workloads,"repetitions":args.repetitions,"write_rows":args.write_rows,"host_platform":platform.platform(),"architecture":platform.machine(),"python_version":platform.python_version(),"cpu_count_logical":os.cpu_count(),"timing_boundary":"client-observed; SELECT/JOIN include complete fetch; COUNT/SUM include scalar result fetch; INSERT/UPDATE include commit","cache_policy":"not controlled; database buffers and OS page cache persist; warm-ups are intended to reduce first-run effects","warmup_policy":(str(args.warmups)+" untimed execution(s) per selected workload; no cold-cache guarantee"),"warmup_repetitions":args.warmups,"statistics_refresh":"ANALYZE customer and sales_order after data loading; outside measured query timings","memory_metric":None,"limitations":"Single client; PostgreSQL and MySQL run sequentially on the same hosted runner with equal container caps; database defaults differ and cold-cache state is not controlled. Results describe this setup only. SELECT/JOIN include ORDER BY order_id, which is part of this implementation's workload."}
-        records=collect_measurements(conn,args.workloads,args.repetitions,args.write_rows,args.warmups)
+        progress_path=args.progress_file or os.getenv("BENCHMARK_PROGRESS_FILE")
+        def report_progress(state):
+            state.update({"engine":args.engine,"run_id":run_id,"updated_at":datetime.now(timezone.utc).isoformat()})
+            write_progress(progress_path,state)
+        report_progress({"phase":"starting","completed_steps":0,"total_steps":len(args.workloads)*(args.warmups+args.repetitions),
+                         "completed_measurements":0,"total_measurements":len(args.workloads)*args.repetitions,"percent":0})
+        records=collect_measurements(conn,args.workloads,args.repetitions,args.write_rows,args.warmups,report_progress)
+        report_progress({"phase":"complete","completed_steps":len(args.workloads)*(args.warmups+args.repetitions),
+                         "total_steps":len(args.workloads)*(args.warmups+args.repetitions),
+                         "completed_measurements":len(records),"total_measurements":len(records),"percent":100})
         for record in records:
             record.update({"record_type":"measurement","result_type":"empirical_client_observation","run_id":run_id,
                            "engine":args.engine,"scale_rows":args.scale,"status":"completed",
@@ -142,6 +181,8 @@ def main():
     p.add_argument("--prepare",action="store_true",help="Destructively recreate benchmark tables and generate data")
     p.add_argument("--allow-destructive-prepare",action="store_true",help="Required acknowledgement that --prepare drops existing benchmark tables")
     p.add_argument("--output",default="results/measurements.csv")
+    p.add_argument("--progress-file",default=os.getenv("BENCHMARK_PROGRESS_FILE"),
+                   help="Optional JSON file atomically updated after each warm-up/measurement step")
     a=p.parse_args()
     if not 1<=a.write_rows<=100000: p.error("--write-rows must be between 1 and 100000")
     run(a)

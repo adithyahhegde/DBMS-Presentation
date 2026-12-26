@@ -75,8 +75,13 @@ async function runLiveBenchmark(c){
   const start=Date.now();let state;
   while(Date.now()-start<7200000){
    await new Promise(resolve=>setTimeout(resolve,1500));state=await api(base+"/api/v1/benchmark-jobs/"+encodeURIComponent(job.job_id),{headers});
-   const p=state.progress||{};b.firstElementChild.textContent=state.status==="queued"?"Queued…":state.status==="running"?"Running "+(p.engine||"database")+"…":"Retrieving results…";
-   $("run-meta").textContent="LIVE · "+String(state.status).toUpperCase()+" · "+(p.completed_engines||0)+"/"+(p.engine_count||2)+" ENGINES COMPLETE";
+   const p=state.progress||{};
+   const operation=p.workload?String(p.workload).toUpperCase():"database setup";
+   const phase=p.phase==="warmup"?"warm-up "+(p.repetition||"") : p.phase==="measurement"?"measured run "+(p.repetition||"") : p.phase==="complete"?"workload complete":"preparing";
+   const detail=p.workload?" · "+operation+" · "+phase:"";
+   b.firstElementChild.textContent=state.status==="queued"?"Queued…":state.status==="running"?"Running "+(p.engine||"database")+detail+"…":"Retrieving results…";
+   const percent=Number.isFinite(Number(p.percent))?" · "+Number(p.percent)+"%":"";
+   $("run-meta").textContent="LIVE · "+String(state.status).toUpperCase()+" · "+(p.completed_engines||0)+"/"+(p.engine_count||2)+" ENGINES COMPLETE"+(p.workload?" · "+operation+" "+(p.workload_index||1)+"/"+(p.workload_count||1):"")+percent;
    if(["completed","partial","failed"].includes(state.status))break;
   }
   if(!state||!["completed","partial","failed"].includes(state.status))throw new Error("Client wait limit reached. Check the API job status before submitting again.");

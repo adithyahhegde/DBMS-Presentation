@@ -129,6 +129,58 @@ class DashboardBrowserTests(unittest.TestCase):
         self.assertIn("raw-measurements", download_info.value.suggested_filename)
         self.assertTrue(self.page.locator("#run").is_enabled())
 
+
+    def test_live_progress_displays_workload_and_repetition(self):
+        self.page.add_init_script("""
+        window.__progressPolls = 0;
+        window.fetch = async (input, init = {}) => {
+          const url = String(input);
+          const json = (value, status = 200) => new Response(JSON.stringify(value), {
+            status, headers: {"Content-Type": "application/json"}
+          });
+          if (url.endsWith("/api/v1/health")) return json({status: "ok", max_scale_rows: 1000000});
+          if (url.endsWith("/api/v1/engines")) return json({engines: [
+            {engine: "postgresql", available_for_submission: true},
+            {engine: "mysql", available_for_submission: true}
+          ]});
+          if (url.endsWith("/api/v1/benchmark-jobs") && init.method === "POST")
+            return json({job_id: "progress-browser-job", status: "queued"});
+          if (url.endsWith("/api/v1/benchmark-jobs/progress-browser-job")) {
+            window.__progressPolls += 1;
+            if (window.__progressPolls === 1) return json({status: "running", progress: {
+              engine: "postgresql", completed_engines: 0, engine_count: 2,
+              workload: "select", workload_index: 1, workload_count: 1,
+              phase: "measurement", repetition: 2, completed_measurements: 1,
+              total_measurements: 3, percent: 50
+            }});
+            return json({status: "completed", progress: {completed_engines: 2, engine_count: 2}});
+          }
+          if (url.endsWith("/api/v1/benchmark-jobs/progress-browser-job/results"))
+            return json({status: "completed", result_type: "empirical_client_observation",
+              job_id: "progress-browser-job", measurements: [
+                {engine: "postgresql", workload: "select", repetition: 1, duration_ms: "8", status: "completed"},
+                {engine: "postgresql", workload: "select", repetition: 2, duration_ms: "9", status: "completed"},
+                {engine: "postgresql", workload: "select", repetition: 3, duration_ms: "10", status: "completed"},
+                {engine: "mysql", workload: "select", repetition: 1, duration_ms: "12", status: "completed"},
+                {engine: "mysql", workload: "select", repetition: 2, duration_ms: "13", status: "completed"},
+                {engine: "mysql", workload: "select", repetition: 3, duration_ms: "14", status: "completed"}
+              ]});
+          return json({detail: "Unexpected request"}, 404);
+        };
+        """)
+        self.page.goto(self.base_url, wait_until="domcontentloaded")
+        self.page.locator("#execution-mode").select_option("live")
+        self.page.locator("#api-url").fill(self.base_url)
+        self.page.locator("#api-token").fill("browser-test-token")
+        self.page.locator("#run").click()
+        self.page.wait_for_function(
+            "document.querySelector('#run-meta')?.textContent.includes('SELECT 1/1')"
+        )
+        self.assertIn("50%", self.page.locator("#run-meta").inner_text())
+        self.assertIn("measured run 2", self.page.locator("#run").inner_text())
+        self.page.get_by_text("LIVE RUN COMPLETE").wait_for()
+        self.assertEqual(self.page.locator("#result-body tr").count(), 2)
+
     def test_live_api_scale_ceiling_blocks_submission_above_operator_limit(self):
         self.page.add_init_script("""
         window.__submittedJobs = 0;
