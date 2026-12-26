@@ -91,4 +91,48 @@ class RunnerTests(unittest.TestCase):
             self.assertEqual(json.loads(target.read_text(encoding="utf-8"))["percent"],50)
             self.assertFalse(target.with_name(target.name+".tmp").exists())
 
+    def test_select_and_join_verify_complete_result_cardinality(self):
+        class ResultCursor(Cursor):
+            def __init__(self): super().__init__(); self.remaining=3
+            def fetchmany(self,size):
+                if self.remaining:
+                    rows=[(1,),(2,),(3,)][:self.remaining]
+                    self.remaining=0
+                    return rows
+                return []
+        class ResultConnection(Connection):
+            def __init__(self): self.c=ResultCursor(); self.commits=0
+        for workload in ("select","join"):
+            validation={}
+            duration=measure_one(ResultConnection(),workload,3,expected_rows=3,validation=validation)
+            self.assertGreater(duration,0)
+            self.assertEqual(validation["rows_fetched"],3)
+            self.assertTrue(validation["expected_rows_match"])
+            self.assertTrue(validation["passed"])
+
+    def test_select_and_join_reject_truncated_results(self):
+        class EmptyCursor(Cursor):
+            def fetchmany(self,size): return []
+        class EmptyConnection(Connection):
+            def __init__(self): self.c=EmptyCursor(); self.commits=0
+        for workload in ("select","join"):
+            with self.subTest(workload=workload):
+                with self.assertRaisesRegex(RuntimeError,"expected 3 rows, got 0"):
+                    measure_one(EmptyConnection(),workload,3,expected_rows=3)
+
+    def test_count_result_is_checked_against_target_scale(self):
+        validation={}
+        measure_one(Connection(verified=3),"count",3,expected_rows=3,validation=validation)
+        self.assertTrue(validation["expected_rows_match"])
+        with self.assertRaisesRegex(RuntimeError,"expected 4 rows, got 3"):
+            measure_one(Connection(verified=3),"count",3,expected_rows=4)
+
+    def test_sum_rejects_null_result(self):
+        class NullCursor(Cursor):
+            def fetchone(self): return (None,)
+        class NullConnection(Connection):
+            def __init__(self): self.c=NullCursor(); self.commits=0
+        with self.assertRaisesRegex(RuntimeError,"SUM verification failed"):
+            measure_one(NullConnection(),"sum",3)
+
 if __name__=="__main__": unittest.main()
