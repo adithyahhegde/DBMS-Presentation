@@ -127,6 +127,19 @@ test("prefixes leading control characters and formula-like IDs in session CSV",(
  assert.match(csv,/'\t=1\+1/);
 });
 
+test("raw CSV preserves per-repetition validation evidence when present",()=>{
+ const {buildRawObservationCsv}=require("../benchmark/recorded-results.js");
+ const run=sample().runs[0];
+ for(const engine of ["mysql","postgresql"])for(const workload of ["select","join","count","sum","insert","update"])run.workload_summary[engine][workload].result_validation=[1,2,3].map(repetition=>({repetition,passed:true}));
+ const csv=buildRawObservationCsv([run]);
+ assert.match(csv,/validation_passed,validation_evidence_json/);
+ assert.match(csv,/validation_evidence_json/);
+});
+test("rejects a new-format session with a failed repetition validation",()=>{
+ const run=sample().runs[0];
+ run.workload_summary.mysql.select.result_validation=[{repetition:1,passed:true},{repetition:2,passed:false},{repetition:3,passed:true}];
+ assert.equal(require("../benchmark/recorded-results.js").validSession(run),false);
+});
 test("latest catalogue withholds a lower mean when either engine has high within-run CV",()=>{
  const fs=require("node:fs"),path=require("node:path");
  const data=JSON.parse(fs.readFileSync(path.join(__dirname,"..","data","recorded-results.json"),"utf8"));
