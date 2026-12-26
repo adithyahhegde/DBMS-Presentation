@@ -10,12 +10,27 @@ function buildRequest(c){
  if(!WORKLOADS[operation])throw new Error("Unsupported workload category or write operation.");
  return {mode:"live",engines,scale_rows:Number(c.scale_rows),workloads:WORKLOADS[operation],repetitions:3,write_rows:10000};
 }
+const COMPARISON_CV_LIMIT_PCT=10;
+function sampleStats(values){
+ const sorted=[...values].sort((a,b)=>a-b),mean=values.reduce((a,b)=>a+b,0)/values.length;
+ const median=sorted.length%2?sorted[(sorted.length-1)/2]:(sorted[sorted.length/2-1]+sorted[sorted.length/2])/2;
+ const sample_stdev_ms=sorted.length>1?Math.sqrt(sorted.reduce((sum,value)=>sum+(value-mean)**2,0)/(sorted.length-1)):null;
+ return {mean_ms:mean,median_ms:median,sample_stdev_ms,cv_pct:sample_stdev_ms===null?null:sample_stdev_ms/mean*100};
+}
 function aggregateMeasurements(items){
  const m=new Map();
  for(const x of items||[]){const n=Number(x.duration_ms);if(x.status!=="completed"||!Number.isFinite(n)||n<=0)continue;const k=x.workload+"|"+x.engine;if(!m.has(k))m.set(k,{workload:x.workload,engine:x.engine,values:[]});m.get(k).values.push(n);}
- const rows=[...m.values()].map(x=>({workload:x.workload,engine:x.engine,mean_ms:x.values.reduce((a,b)=>a+b,0)/x.values.length,repetitions:x.values.length}));
- for(const w of new Set(rows.map(x=>x.workload))){const g=rows.filter(x=>x.workload===w).sort((a,b)=>a.mean_ms-b.mean_ms);if(g.length<2){g.forEach(x=>{x.rank=null;x.relative_to_fastest=null;});}else{g.forEach((x,i)=>{x.rank=i+1;x.relative_to_fastest=x.mean_ms/g[0].mean_ms;});}}
- return rows.sort((a,b)=>a.workload.localeCompare(b.workload)||a.rank-b.rank);
+ const rows=[...m.values()].map(x=>({...sampleStats(x.values),workload:x.workload,engine:x.engine,repetitions:x.values.length,rank:null,relative_to_fastest:null,comparison_status:"Withheld: incomplete engine pair"}));
+ for(const w of new Set(rows.map(x=>x.workload))){
+  const group=rows.filter(x=>x.workload===w);
+  let status="Comparable";
+  if(group.length!==2)status="Withheld: incomplete engine pair";
+  else if(group.some(x=>x.repetitions!==3))status="Withheld: three repetitions required";
+  else if(group.some(x=>x.cv_pct===null||x.cv_pct>COMPARISON_CV_LIMIT_PCT))status="Withheld: CV > 10%";
+  if(status!=="Comparable"){group.forEach(x=>{x.comparison_status=status;});continue;}
+  group.sort((x,y)=>x.mean_ms-y.mean_ms).forEach((x,i)=>{x.rank=i+1;x.relative_to_fastest=x.mean_ms/group[0].mean_ms;x.comparison_status=status;});
+ }
+ return rows.sort((x,y)=>x.workload.localeCompare(y.workload)||(x.rank??99)-(y.rank??99));
 }
 function csvForResults(result){
  const rows=result.measurements||[];if(!rows.length)throw new Error("No raw measurements to export.");
