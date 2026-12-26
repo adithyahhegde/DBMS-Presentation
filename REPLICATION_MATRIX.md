@@ -44,3 +44,8 @@ The interface keeps workload definition, environment, run provenance, raw repeti
 ## Source
 
 Kurniadi, Vivian Agatha Andrea, Jerry Panjaya and Kenny Jingga (2025), *Performance Comparison of Relational Database Management Systems for Processing Large Amount of Text Data*, Procedia Computer Science 269, 150–160. [Publisher full text](https://www.sciencedirect.com/science/article/pii/S1877050925026134), [DOI: 10.1016/j.procs.2025.08.268](https://doi.org/10.1016/j.procs.2025.08.268). Article methods were reviewed on 26 December 2026; detailed extracted facts and limits are recorded in [PAPER_SOURCE_NOTES.md](PAPER_SOURCE_NOTES.md).
+
+
+## Repetition count and run-duration limitation
+
+Three measured repetitions per statement are retained because they are the agreed classroom protocol and make the six-operation comparison reproducible at a manageable cost. They should not be mistaken for a sustained benchmark. The official PostgreSQL `pgbench` guidance warns against trusting tests that run for only a few seconds and recommends runs lasting at least a few minutes, with longer runs sometimes needed for reproducibility ([PostgreSQL pgbench good practices](https://www.postgresql.org/docs/19/pgbench.html)). This lab's short, fixed-operation timings therefore remain exploratory, particularly for fast COUNT/SUM and write statements. The dashboard's CV gate is a presentation safeguard, not a substitute for longer runs, additional repetitions or independent sessions. No concurrency or throughput claim follows from this protocol.
