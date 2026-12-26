@@ -92,3 +92,7 @@ The workflow concurrency group uses GitHub Actions queue mode so additional benc
 ## 3M paired-summary guard validation
 
 For a 3M run, the paired summarizer additionally requires the fresh eligible preflight and both successful live guard reports. It verifies unique independent workflow IDs, one comparable runner profile and the 1 MiB host-memory tolerance, the preflight projection, the first guard's actual two-engine order, the second guard's remaining-engine-only projection, reserve arithmetic, and observed free space. A 3M paired summary is not written unless all evidence is present and internally consistent. A passing guard remains a safeguard, not a capacity guarantee.
+
+## 3M guard evidence contract
+
+The live 3M guard re-validates the generated preflight before reading current free space. It requires unique workflow IDs and one source revision per counted storage session, one exact version per engine, one common schema/timing/repetition signature, matching per-engine growth and combined projection, and the fixed 4,200,000,000-byte reserve. A caller cannot lower that reserve through the CLI. Each guard artifact records the exact preflight workflow IDs and source revisions used. The first check projects both remaining engines; the second rechecks only the engine that has not yet been prepared. A passing guard remains a point-in-time free-space check, not a capacity guarantee.
