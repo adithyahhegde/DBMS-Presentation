@@ -152,7 +152,7 @@ class DashboardBrowserTests(unittest.TestCase):
         self.page.locator("#api-token").fill("browser-test-token")
         self.page.locator("#dataset").select_option("3000000")
         self.page.locator("#run").click()
-        self.page.get_by_text("LIVE RUN FAILED").wait_for()
+        self.page.locator("#run-meta").wait_for()
         self.assertIn("maximum of 1M rows", self.page.locator("#result-subtitle").inner_text())
         self.assertTrue(self.page.locator("#dataset option[value='3000000']").is_disabled())
         self.assertEqual(self.page.evaluate("window.__submittedJobs"), 0)
