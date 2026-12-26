@@ -69,4 +69,26 @@ class RunnerTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             measure_one(Connection(verified=2),"insert",3)
 
+    def test_operation_progress_tracks_warmups_and_measured_repetitions(self):
+        from unittest.mock import patch
+        events=[]
+        with patch("benchmark.runner.measure_one",side_effect=[1,2,3]):
+            rows=collect_measurements(Connection(),["count"],2,10,warmups=1,progress_callback=events.append)
+        self.assertEqual(len(rows),2)
+        self.assertEqual(events[0]["phase"],"warmup")
+        self.assertEqual(events[2]["phase"],"measurement")
+        self.assertEqual(events[2]["repetition"],1)
+        self.assertEqual(events[-1]["phase"],"measurement_complete")
+        self.assertEqual(events[-1]["completed_measurements"],2)
+        self.assertEqual(events[-1]["percent"],100)
+
+    def test_progress_file_is_written_atomically_as_json(self):
+        import json, tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as directory:
+            target=Path(directory)/"job"/"postgresql.progress.json"
+            write_progress(target,{"engine":"postgresql","workload":"select","percent":50})
+            self.assertEqual(json.loads(target.read_text(encoding="utf-8"))["percent"],50)
+            self.assertFalse(target.with_name(target.name+".tmp").exists())
+
 if __name__=="__main__": unittest.main()
