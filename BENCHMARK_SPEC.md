@@ -199,3 +199,8 @@ The project description and deviation list use the verified article methodology 
 ## Dashboard comparison reliability rule (added 2026-12-26)
 
 The dashboard displays descriptive means, medians and within-run sample CV. It labels a lower mean as comparable only when each engine has exactly three successful measured repetitions for that statement and each engine's sample CV is ≤ 10%. If either engine fails that display rule, both means remain visible but the comparison label is withheld. This 10% cutoff is a conservative project-specific presentation rule, not a threshold from the source paper, not a statistical significance test, and not a substitute for more repetitions or independent sessions. Raw repetitions are retained and exportable.
+
+
+## Recorded-summary integrity validation (added 2026-12-27)
+
+The browser validates every published per-workload summary statistic against its raw repetition array before rendering or exporting a session. In addition to the existing mean check, it recomputes the median and sample standard deviation at three-decimal precision, minimum and maximum from the raw values, and sample coefficient of variation at two-decimal precision. A mismatch invalidates the whole session; it is not silently corrected in the browser. This is an integrity check on the published summary, not cryptographic proof of the original runner and not a substitute for the retained raw Actions artifact.
