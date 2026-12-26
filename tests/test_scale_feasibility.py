@@ -193,6 +193,10 @@ class ScaleFeasibilityTests(unittest.TestCase):
             assess_catalogue({"runs": []}, 3_000_000, safety_reserve_bytes=0)
         with self.assertRaises(ValueError):
             assess_catalogue({"runs": []}, 3_000_000, minimum_sessions=True)
+        with self.assertRaisesRegex(ValueError, "at least 3"):
+            assess_catalogue({"runs": []}, 3_000_000, minimum_sessions=2)
+        with self.assertRaisesRegex(ValueError, "at least 3"):
+            assess_catalogue({"runs": []}, 3_000_000, minimum_sessions=0)
 
 
 class AdditionalRunnerProfileValidationTests(unittest.TestCase):

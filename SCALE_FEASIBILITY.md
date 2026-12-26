@@ -10,7 +10,7 @@ The workflow recomputes this assessment from `data/recorded-results.json` immedi
 
 The assessor counts independent 1M paired workflow sessions only when both PostgreSQL and MySQL have complete, internally consistent database-volume boundary observations and shared-host root-filesystem observations. It validates unique workflow IDs, source revisions, exact engine versions, schema and timing-boundary signatures, three measured repetitions plus one warm-up, runner identity, container limits and storage arithmetic.
 
-At least three independent storage-observed sessions are required. Runner identity fields must match exactly except host-memory metadata, which may vary by at most 1 MiB. Original per-run values are retained. A larger difference blocks review.
+At least three independent storage-observed sessions are required. The assessor enforces this as a hard minimum: callers may raise the threshold, but cannot lower it to two or one. The live guard independently requires a preflight declaring at least three sessions. Runner identity fields must match exactly except host-memory metadata, which may vary by at most 1 MiB. Original per-run values are retained. A larger difference blocks review.
 
 Database storage is measured with two boundary snapshots of the exact Docker data mount. These are not peak disk usage. Docker writable-layer growth is reported separately. Host root-filesystem free space is shared infrastructure and is not attributed to either database.
 
