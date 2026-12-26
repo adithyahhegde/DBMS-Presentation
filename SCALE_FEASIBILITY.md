@@ -24,7 +24,7 @@ The latest successful run #30 used workflow ID `51886256022`, source revision `2
 
 ## Observed 1M storage evidence
 
-The largest observed database-volume growth per engine across the eight qualifying sessions is:
+The largest observed database-volume growth per engine across the nine qualifying sessions is:
 
 | Engine | Worst observed growth |
 |---|---:|
