@@ -71,18 +71,21 @@ function csvCell(value){
 function buildSessionCsv(runs){
  const cohort=compatibleSessionCohort(runs);
  if(cohort.length<2)throw new Error("At least two compatible sessions are required for export.");
- const lines=[["record_type","scale_rows","engine","workload","independent_sessions","mean_of_session_means_ms","median_session_mean_ms","between_session_sample_sd_ms","min_session_mean_ms","max_session_mean_ms","sessions_lower_mean","session_workflow_run_ids","session_mean_ms_values","workflow_run_id","workflow_run_number","peak_batch_memory_bytes","peak_batch_memory_mib","memory_sample_count","memory_scope","host_disk_metric","host_disk_minimum_free_bytes","host_disk_minimum_free_gib","host_disk_sample_count","host_disk_scope"].map(csvCell).join(",")];
+ const lines=[["record_type","scale_rows","engine","workload","independent_sessions","mean_of_session_means_ms","median_session_mean_ms","between_session_sample_sd_ms","min_session_mean_ms","max_session_mean_ms","sessions_lower_mean","within_run_cv_limit_pct","sessions_within_run_cv_pass","sessions_within_run_cv_fail","session_workflow_run_ids","session_mean_ms_values","workflow_run_id","workflow_run_number","peak_batch_memory_bytes","peak_batch_memory_mib","memory_sample_count","memory_scope","host_disk_metric","host_disk_minimum_free_bytes","host_disk_minimum_free_gib","host_disk_sample_count","host_disk_scope"].map(csvCell).join(",")];
  const order=["select","join","count","sum","insert","update"];
  for(const workload of order){
   const mysql=cohort.map(run=>run.workload_summary.mysql[workload].mean_ms);
   const pg=cohort.map(run=>run.workload_summary.postgresql[workload].mean_ms);
   const pgWins=pg.filter((value,index)=>value<mysql[index]).length;
   const myWins=mysql.filter((value,index)=>value<pg[index]).length;
-  for(const [engine,values,lower] of [["postgresql",pg,pgWins],["mysql",mysql,myWins]]){
+  const quality=cohort.map(run=>comparisonQuality(run,workload));
+  const cvPass=quality.filter(item=>item.eligible).length,cvFail=quality.length-cvPass;
+  for(const [engine,values,rawLower] of [["postgresql",pg,pgWins],["mysql",mysql,myWins]]){
+   const lower=cvFail===0?rawLower:"";
    const avg=values.reduce((sum,value)=>sum+value,0)/values.length;
    const sorted=[...values].sort((a,b)=>a-b);
    const variance=values.reduce((sum,value)=>sum+(value-avg)**2,0)/(values.length-1);
-   lines.push(["workload_summary",cohort[0].scale_rows,engine,workload,values.length,avg,sorted.length%2?sorted[(sorted.length-1)/2]:(sorted[sorted.length/2-1]+sorted[sorted.length/2])/2,Math.sqrt(variance),Math.min(...values),Math.max(...values),lower,cohort.map(run=>run.workflow_run_id).join(";"),JSON.stringify(values)].map(csvCell).join(","));
+   lines.push(["workload_summary",cohort[0].scale_rows,engine,workload,values.length,avg,sorted.length%2?sorted[(sorted.length-1)/2]:(sorted[sorted.length/2-1]+sorted[sorted.length/2])/2,Math.sqrt(variance),Math.min(...values),Math.max(...values),lower,WITHIN_RUN_CV_LIMIT_PCT,cvPass,cvFail,cohort.map(run=>run.workflow_run_id).join(";"),JSON.stringify(values)].map(csvCell).join(","));
   }
  }
  for(const run of cohort)for(const engine of ["postgresql","mysql"]){

@@ -229,6 +229,8 @@ class DashboardBrowserTests(unittest.TestCase):
         self.page.goto(self.base_url, wait_until="domcontentloaded")
         self.page.get_by_text("Latest validated paired run").wait_for()
         self.assertEqual(self.page.locator("#recorded-body tr").count(), 6)
+        self.assertIn("CV 38.17%", self.page.locator("#recorded-body").inner_text())
+        self.assertIn("Withheld · CV > 10%", self.page.locator("#recorded-body").inner_text())
         self.assertIn("RUN #", self.page.locator("#recorded-meta").inner_text())
         self.assertIn("MiB", self.page.locator("#recorded-memory").inner_text())
         self.assertTrue(self.page.locator("#recorded-run-link").get_attribute("href").startswith(
