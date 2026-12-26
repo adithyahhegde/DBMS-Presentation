@@ -18,7 +18,7 @@ class PagesWorkflowStatusTests(unittest.TestCase):
         self.assertIn('echo "enabled=false" >> "$GITHUB_OUTPUT"', workflow)
         self.assertIn("## No deployment performed", workflow)
         self.assertIn("## Deployment skipped", workflow)
-        self.assertIn("The deploy job was skipped.", workflow)
+        self.assertIn("the deploy job was skipped.", workflow)
         self.assertNotIn("uses: actions/deploy-pages@v5\n        if:", workflow)
 
     def test_only_static_dashboard_assets_are_uploaded(self):
