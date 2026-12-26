@@ -62,6 +62,17 @@ class DocumentationEvidenceTests(unittest.TestCase):
         self.assertNotIn("five concrete tests", spec)
         self.assertNotIn("eventual implementation must keep equivalent logical work", spec)
 
+    def test_dashboard_and_api_documentation_state_six_statements_and_scale_ceiling(self):
+        readme = (ROOT / "README.md").read_text()
+        dashboard = (ROOT / "index.html").read_text()
+        api = (ROOT / "BENCHMARK_API.md").read_text()
+        self.assertIn("four categories expand to six separately measured SQL statements", readme)
+        self.assertIn("Four workload categories, six separately measured SQL statements", dashboard)
+        self.assertIn("default maximum dataset scale is 1M rows", readme)
+        self.assertIn("DB_BENCHMARK_MAX_SCALE_ROWS", api)
+        self.assertIn("server rejects a request above its configured ceiling", api)
+        self.assertIn("not an automated storage preflight", api)
+
     def test_original_article_methodology_is_grounded_in_accessible_full_text(self):
         spec = (ROOT / "BENCHMARK_SPEC.md").read_text()
         notes = (ROOT / "PAPER_SOURCE_NOTES.md").read_text()

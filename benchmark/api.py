@@ -13,6 +13,14 @@ from pydantic import BaseModel,ConfigDict,Field,field_validator
 ENGINES=("postgresql","mysql")
 WORKLOADS=("select","join","count","sum","insert","update")
 SCALES=(1_000_000,3_000_000,5_000_000)
+DEFAULT_MAX_SCALE_ROWS=1_000_000
+MAX_SCALE_ROWS_ENV="DB_BENCHMARK_MAX_SCALE_ROWS"
+def configured_max_scale_rows():
+ raw=os.getenv(MAX_SCALE_ROWS_ENV,str(DEFAULT_MAX_SCALE_ROWS))
+ try: value=int(raw)
+ except (TypeError,ValueError): raise RuntimeError(f"{MAX_SCALE_ROWS_ENV} must be one of {SCALES}.") from None
+ if value not in SCALES: raise RuntimeError(f"{MAX_SCALE_ROWS_ENV} must be one of {SCALES}.")
+ return value
 DATA_ENV={
  "postgresql":("DB_POSTGRESQL_HOST","DB_POSTGRESQL_PORT","DB_POSTGRESQL_NAME","DB_POSTGRESQL_USER","DB_POSTGRESQL_PASSWORD"),
  "mysql":("DB_MYSQL_HOST","DB_MYSQL_PORT","DB_MYSQL_NAME","DB_MYSQL_USER","DB_MYSQL_PASSWORD"),
@@ -34,6 +42,8 @@ class JobRequest(BaseModel):
  @classmethod
  def supported_scale(cls,v):
   if v not in SCALES: raise ValueError("scale_rows must be 1000000, 3000000 or 5000000.")
+  maximum=configured_max_scale_rows()
+  if v>maximum: raise ValueError(f"scale_rows exceeds this API's configured maximum of {maximum}; review capacity before raising DB_BENCHMARK_MAX_SCALE_ROWS.")
   return v
  @field_validator("workloads")
  @classmethod
@@ -142,6 +152,7 @@ def create_app(data_dir=None,token=None,executor=None):
  api_token=token if token is not None else os.getenv("DB_BENCHMARK_API_TOKEN","")
  pool=executor or ThreadPoolExecutor(max_workers=1,thread_name_prefix="db-benchmark")
  timeout=int(os.getenv("DB_BENCHMARK_JOB_TIMEOUT_SECONDS","7200"))
+ max_scale_rows=configured_max_scale_rows()
  app=FastAPI(title="DB Performance Lab API",version="0.2.0")
  origins=[x.strip() for x in os.getenv("DASHBOARD_ORIGINS","").split(",") if x.strip()]
  if origins: app.add_middleware(CORSMiddleware,allow_origins=origins,allow_methods=["GET","POST"],allow_headers=["Authorization","Content-Type"])
@@ -151,7 +162,8 @@ def create_app(data_dir=None,token=None,executor=None):
   if not hmac.compare_digest(supplied,api_token): raise HTTPException(status_code=401,detail="Valid bearer token required.")
   return True
  @app.get("/api/v1/health")
- def health(): return {"status":"ok","service":"db-performance-lab-api","version":app.version}
+ def health(): return {"status":"ok","service":"db-performance-lab-api","version":app.version,
+                       "max_scale_rows":app.state.max_scale_rows,"scale_limit_source":MAX_SCALE_ROWS_ENV}
  @app.get("/api/v1/engines")
  def engines(): return {"engines":[engine_status(e) for e in ENGINES]}
  @app.post("/api/v1/benchmark-jobs",status_code=202)
@@ -180,5 +192,6 @@ def create_app(data_dir=None,token=None,executor=None):
   if row["status"] not in ("completed","partial","failed"): raise HTTPException(status_code=409,detail="Benchmark results are not ready.")
   result=json.loads(row["results_json"] or "{}");result["status"]=row["status"];result["error"]=row["error"];return result
  app.state.store_path=store;app.state.executor=pool;app.state.recovered_jobs=recovered
+ app.state.max_scale_rows=max_scale_rows
  return app
 app=create_app()

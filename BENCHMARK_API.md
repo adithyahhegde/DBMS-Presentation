@@ -1,6 +1,26 @@
-# API reliability and credential isolation
+# API reliability, scale limits and credential isolation
 
-This remains a single-process prototype, not a durable production queue.
+This remains a single-process prototype, not a durable production queue. It is not deployed.
+
+## Dataset-scale safety
+
+The API defaults to a maximum of 1,000,000 fact-table rows per submitted job. The ceiling is exposed by `GET /api/v1/health` as `max_scale_rows`; the browser checks it before submitting a job and disables larger choices after the check.
+
+An operator can explicitly raise the ceiling using:
+
+```sh
+DB_BENCHMARK_MAX_SCALE_ROWS=3000000
+```
+
+or, only when the target host and both already-prepared databases have been independently capacity-checked:
+
+```sh
+DB_BENCHMARK_MAX_SCALE_ROWS=5000000
+```
+
+Only 1M, 3M and 5M are accepted values. Invalid configuration fails closed. The server rejects a request above its configured ceiling even if a client bypasses the dashboard. Raising this setting is an operator assertion, not an automated storage preflight, capacity guarantee or permission to run destructive preparation. API jobs do not create or drop benchmark tables; the operator must provision the exact schema, row counts and write-probe baseline before enabling a larger scale. For the no-install public-hosted experiment, use the separate GitHub Actions 3M workflow with its evidence preflight, explicit confirmation and two live disk guards. The Actions 5M path remains disabled.
+
+## Job and credential reliability
 
 - SQLite connections are explicitly closed; WAL mode and a bounded busy timeout are enabled.
 - On startup, jobs left queued/running by a previous process are marked failed with an interruption notice. They are not replayed automatically because an interrupted write test may have changed database state.
@@ -9,4 +29,4 @@ This remains a single-process prototype, not a durable production queue.
 - The benchmark subprocess receives only the selected engine's mapped DB connection variables. Other engine credentials, the API bearer token, CORS settings and inherited generic DB password are removed.
 - Error messages are bounded and configured passwords are redacted before persistence.
 
-Remaining constraints: one in-process worker; SQLite single-host persistence; no crash-resume/retry, external durable queue, user accounts, quotas or public rate limiting. The API is not deployed. CI mocks runner execution and does not prove real database connectivity. Use HTTPS and persistent storage before remote access.
+Remaining constraints: one in-process worker; SQLite single-host persistence; no crash-resume/retry, external durable queue, user accounts, quotas or public rate limiting. CI mocks runner execution and does not prove real database connectivity. Use HTTPS and persistent storage before remote access.

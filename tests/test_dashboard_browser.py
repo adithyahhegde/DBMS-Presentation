@@ -85,7 +85,7 @@ class DashboardBrowserTests(unittest.TestCase):
           const json = (value, status = 200) => new Response(JSON.stringify(value), {
             status, headers: {"Content-Type": "application/json"}
           });
-          if (url.endsWith("/api/v1/health")) return json({status: "ok"});
+          if (url.endsWith("/api/v1/health")) return json({status: "ok", max_scale_rows: 1000000});
           if (url.endsWith("/api/v1/engines")) return json({engines: [
             {engine: "postgresql", available_for_submission: true},
             {engine: "mysql", available_for_submission: true}
@@ -128,6 +128,34 @@ class DashboardBrowserTests(unittest.TestCase):
             self.page.locator("#export-csv").click()
         self.assertIn("raw-measurements", download_info.value.suggested_filename)
         self.assertTrue(self.page.locator("#run").is_enabled())
+
+    def test_live_api_scale_ceiling_blocks_submission_above_operator_limit(self):
+        self.page.add_init_script("""
+        window.__submittedJobs = 0;
+        window.fetch = async (input, init = {}) => {
+          const url = String(input);
+          const json = (value, status = 200) => new Response(JSON.stringify(value), {
+            status, headers: {"Content-Type": "application/json"}
+          });
+          if (url.endsWith("/api/v1/health"))
+            return json({status: "ok", max_scale_rows: 1000000});
+          if (url.endsWith("/api/v1/benchmark-jobs") && init.method === "POST") {
+            window.__submittedJobs += 1;
+            return json({job_id: "unexpected", status: "queued"}, 202);
+          }
+          return json({detail: "Unexpected request"}, 404);
+        };
+        """)
+        self.page.goto(self.base_url, wait_until="domcontentloaded")
+        self.page.locator("#execution-mode").select_option("live")
+        self.page.locator("#api-url").fill(self.base_url)
+        self.page.locator("#api-token").fill("browser-test-token")
+        self.page.locator("#dataset").select_option("3000000")
+        self.page.locator("#run").click()
+        self.page.wait_for_function("document.querySelector('#run-meta')?.textContent.includes('LIVE RUN FAILED')")
+        self.assertIn("maximum of 1M rows", self.page.locator("#result-subtitle").inner_text())
+        self.assertTrue(self.page.locator("#dataset option[value='3000000']").is_disabled())
+        self.assertEqual(self.page.evaluate("window.__submittedJobs"), 0)
 
     def test_mobile_viewport_has_no_page_level_horizontal_overflow(self):
         self.page.set_viewport_size({"width": 375, "height": 812})
