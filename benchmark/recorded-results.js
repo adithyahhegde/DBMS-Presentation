@@ -41,6 +41,7 @@ function validSession(run){
   if(!summary||Object.keys(summary).length!==WORKLOADS.length||!WORKLOADS.every(workload=>Object.hasOwn(summary,workload)))return false;
   for(const workload of WORKLOADS){
    const item=summary[workload],values=item?.repetitions_ms,mean=item?.mean_ms;
+   if(item?.result_validation!==undefined&&(!Array.isArray(item.result_validation)||item.result_validation.length!==method.repetitions||item.result_validation.some((check,index)=>!check||check.passed!==true||check.repetition!==index+1)))return false;
    if(!Array.isArray(values)||values.length!==method.repetitions||
       !values.every(value=>typeof value==="number"&&Number.isFinite(value)&&value>0)||
       typeof mean!=="number"||!Number.isFinite(mean)||mean<=0)return false;
@@ -101,12 +102,12 @@ function buildRawObservationCsv(runs){
   throw new Error("Raw export requires a non-empty catalogue of validated empirical sessions.");
  const ids=runs.map(run=>run.workflow_run_id);
  if(new Set(ids).size!==ids.length)throw new Error("Raw export refuses duplicate workflow run IDs.");
- const columns=["record_type","result_type","workflow_run_id","workflow_run_number","run_url","source_revision","scale_rows","engine","engine_version","driver_version","workload","repetition","duration_ms","status","schema","warmups","repetitions","timing_boundary","metric","value_bytes","measurement_boundary","sampling_method","scope","data_directory","mount_type"];
+ const columns=["record_type","result_type","workflow_run_id","workflow_run_number","run_url","source_revision","scale_rows","engine","engine_version","driver_version","workload","repetition","duration_ms","status","schema","warmups","repetitions","timing_boundary","metric","value_bytes","measurement_boundary","sampling_method","scope","data_directory","mount_type","validation_passed","validation_evidence_json"];
  const lines=[columns.map(csvCell).join(",")];
  const emit=record=>lines.push(columns.map(key=>csvCell(record[key])).join(","));
  for(const run of runs)for(const engine of ENGINES){
   const details=run.engines[engine],base={workflow_run_id:run.workflow_run_id,workflow_run_number:run.workflow_run_number,run_url:run.run_url,source_revision:run.source_revision,scale_rows:run.scale_rows,engine,engine_version:details.version,driver_version:details.driver_version,schema:run.method.schema,warmups:run.method.warmups,repetitions:run.method.repetitions,timing_boundary:run.method.timing_boundary};
-  for(const workload of WORKLOADS)run.workload_summary[engine][workload].repetitions_ms.forEach((duration,index)=>emit({...base,record_type:"measurement",result_type:"empirical_client_observation",workload,repetition:index+1,duration_ms:duration,status:"completed"}));
+  for(const workload of WORKLOADS)run.workload_summary[engine][workload].repetitions_ms.forEach((duration,index)=>{const checks=run.workload_summary[engine][workload].result_validation;const evidence=Array.isArray(checks)?checks[index]:null;emit({...base,record_type:"measurement",result_type:"empirical_client_observation",workload,repetition:index+1,duration_ms:duration,status:"completed",validation_passed:evidence?.passed===true?"true":"",validation_evidence_json:evidence?JSON.stringify(evidence):""});});
   const memory=details.batch_memory;
   emit({...base,record_type:"batch_memory",result_type:"empirical_resource_observation",metric:memory.metric,value_bytes:memory.peak_usage_bytes,scope:memory.scope});
   const disk=details.host_disk_observation;
