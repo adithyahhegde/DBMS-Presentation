@@ -115,8 +115,8 @@ def run_engine(engine,payload,job_dir,timeout_seconds):
           "--write-rows",str(payload["write_rows"]),"--output",str(output)]
  try:
   child_env=prefixed_environment(engine)
- child_env["BENCHMARK_PROGRESS_FILE"]=str(job_dir/(engine+".progress.json"))
- completed=subprocess.run(command,cwd=Path(__file__).resolve().parents[1],env=child_env,
+  child_env["BENCHMARK_PROGRESS_FILE"]=str(job_dir/(engine+".progress.json"))
+  completed=subprocess.run(command,cwd=Path(__file__).resolve().parents[1],env=child_env,
                             capture_output=True,text=True,timeout=timeout_seconds,check=False)
  except subprocess.TimeoutExpired:
   raise RuntimeError(f"{engine} benchmark exceeded the configured {timeout_seconds}-second timeout.") from None
