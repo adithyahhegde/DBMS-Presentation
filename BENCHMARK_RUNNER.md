@@ -101,3 +101,8 @@ The live 3M guard re-validates the generated preflight before reading current fr
 ## Result correctness and timing boundary
 
 Each measured SELECT and JOIN fetches the complete result and counts rows while the fetch is timed. The expected cardinality check is evaluated after the timer stops, so the check itself is not included in the reported duration. COUNT is compared with the requested fact-table row count; SUM must produce a non-NULL scalar. INSERT and UPDATE verify the expected marked write-probe row count after commit. The per-repetition CSV includes a `result_validation` object. Failed validation raises an error and prevents the runner from treating that repetition as a successful measurement. These checks are sanity checks, not full row-by-row data equivalence tests.
+
+
+## Result validation and publication
+
+The runner writes a result_validation JSON object on every measured CSV row. Validation is outside the reported timing interval where possible. Before a paired summary is emitted, the CI summarizer requires all 18 rows per engine to contain workload-appropriate passing evidence. The static catalogue publisher repeats the requirement for all three repetitions of every operation. Raw recorded-observation exports preserve the evidence JSON beside its timing row. This is a result-shape check, not a full row-content equivalence audit. Legacy sessions predating the validation contract remain identifiable as legacy; they are not retroactively certified.
