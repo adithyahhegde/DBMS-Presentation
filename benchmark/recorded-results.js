@@ -1,6 +1,9 @@
 (function(root){
 "use strict";
 function formatMs(value){return Number(value).toLocaleString("en-IN",{maximumFractionDigits:2})+" ms";}
+const WITHIN_RUN_CV_LIMIT_PCT=10;
+function withinRunCv(run,engine,workload){const values=run?.workload_summary?.[engine]?.[workload]?.repetitions_ms;if(!Array.isArray(values)||values.length<2)return null;const mean=values.reduce((sum,value)=>sum+value,0)/values.length;if(!(mean>0))return null;const variance=values.reduce((sum,value)=>sum+(value-mean)**2,0)/(values.length-1);return Math.sqrt(variance)/mean*100;}
+function comparisonQuality(run,workload){const cvs=ENGINES.map(engine=>withinRunCv(run,engine,workload));if(run?.method?.repetitions!==3||cvs.some(value=>value===null))return {eligible:false,cvs,label:"Withheld · three repetitions required"};if(cvs.some(value=>value>WITHIN_RUN_CV_LIMIT_PCT))return {eligible:false,cvs,label:"Withheld · CV > 10%"};return {eligible:true,cvs,label:"Comparable"};}
 const ENGINES=["mysql","postgresql"],WORKLOADS=["select","join","count","sum","insert","update"];
 function validSession(run){
  if(!run||typeof run!=="object"||typeof run.workflow_run_id!=="string"||!run.workflow_run_id.trim()||
@@ -158,7 +161,9 @@ function renderSessionComparison(runs,doc){
    const my=cohort.map(run=>run.workload_summary.mysql[workload].mean_ms);
    const pgWins=pg.filter((value,index)=>value<my[index]).length;
    const myWins=my.filter((value,index)=>value<pg[index]).length;
-   const direction=pgWins===cohort.length?"PostgreSQL lower in "+pgWins+"/"+cohort.length:
+   const unstable=cohort.filter(run=>!comparisonQuality(run,workload).eligible);
+   const direction=unstable.length?"Withheld · within-run variability in "+unstable.map(run=>"run #"+run.workflow_run_number).join(", "):
+     pgWins===cohort.length?"PostgreSQL lower in "+pgWins+"/"+cohort.length:
      myWins===cohort.length?"MySQL lower in "+myWins+"/"+cohort.length:
      "Mixed / tied ("+pgWins+" PG, "+myWins+" MySQL)";
    return {workload,pgMean:mean(pg),pgSd:sd(pg),myMean:mean(my),mySd:sd(my),direction};
