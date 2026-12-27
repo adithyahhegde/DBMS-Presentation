@@ -22,7 +22,7 @@ class PairedSummaryTests(unittest.TestCase):
                 "driver_version": "test-driver", "scale_rows": 1_000_000,
                 "table_row_counts": {"customer": 5000, "sales_order": 1_000_000, "write_probe_baseline": 10000},
                 "workloads": ["select", "join", "count", "sum", "insert", "update"],
-                "repetitions": 3, "write_rows": 10000, "warmup_repetitions": 1,
+                "repetitions": 3, "write_rows": 10000, "warmup_repetitions": 1, "expected_sum_cents": 12345,
                 "timing_boundary": "client-observed test boundary", "cache_policy": "not controlled",
                 "source_revision": "abc123", "workflow_run_id": "42", "workflow_run_number": "5",
                 "workflow_run_attempt": "1", "engine_order": "mysql,postgresql",
@@ -66,7 +66,7 @@ class PairedSummaryTests(unittest.TestCase):
                         elif workload == "count":
                             evidence.update({"count_result": 1_000_000, "expected_rows_match": True})
                         elif workload == "sum":
-                            evidence["sum_non_null"] = True
+                            evidence.update({"sum_non_null": True, "sum_cents": 12345, "expected_sum_match": True})
                         else:
                             evidence["verified_write_rows"] = 10000
                         writer.writerow({"workload": workload, "repetition": repetition, "duration_ms": duration * (1 if engine == "postgresql" else 2),
