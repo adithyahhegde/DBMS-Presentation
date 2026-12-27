@@ -27,6 +27,10 @@ Preparation is destructive: it drops and recreates customer, sales_order and wri
 
 Six statements are measured separately: SELECT, JOIN, COUNT, SUM, INSERT and UPDATE. SELECT/JOIN include complete result fetching in batches; COUNT/SUM include result retrieval; writes include commit. Write reset and correctness verification are outside the timed interval. Writes use a dedicated write_probe table.
 
+### SUM result validation
+
+When this runner prepares the deterministic dataset, it accumulates the expected sales total in integer cents during generation and stores it in metadata. Each SUM result is checked against that independent preparation oracle after the timed query returns. The paired summarizer and publisher require matching per-repetition evidence. When the database was prepared externally, the oracle is unavailable; metadata explicitly records a non-NULL-only check instead. Do not conflate the two validation modes.
+
 ## Output and limitations
 
 - CSV measurements and a companion JSON metadata file are written to the output path.
