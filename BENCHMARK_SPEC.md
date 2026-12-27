@@ -48,6 +48,12 @@ The precise SQL, column types, nullability, constraints, indexes and row-generat
 
 The four dashboard categories expand to six separately timed statements: SELECT, JOIN, COUNT, SUM, INSERT and UPDATE. COUNT and SUM remain distinct measurements within Aggregation; INSERT and UPDATE remain distinct measurements within Write. At 3 scales × 3 repetitions this is 54 timed statements per engine.
 
+## SUM correctness oracle
+
+For runner-prepared datasets, the deterministic generator accumulates the expected sales total as integer cents while it creates each row. The value is stored in run metadata. Every measured SUM query returns the database aggregate; after the timer stops, the runner converts that value to cents and requires an exact match with the preparation oracle. The per-repetition evidence records the observed cents and a successful oracle-match flag. The paired summarizer and catalogue publisher reject missing or inconsistent oracle evidence.
+
+This oracle is independent of the SQL aggregate but shares the deterministic row-generation code path; it is not a second database query. The aggregate is measured with result retrieval, while the comparison is outside the timed interval. For externally prepared API/CLI databases, the generator oracle is unavailable: those runs explicitly use a non-NULL-only SUM check and must not be described as oracle-validated. Prepared and external SUM validation modes remain distinguishable in metadata.
+
 ## Measurement contract
 
 ### Primary metric
