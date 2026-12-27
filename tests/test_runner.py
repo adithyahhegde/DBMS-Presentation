@@ -127,6 +127,17 @@ class RunnerTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError,"expected 4 rows, got 3"):
             measure_one(Connection(verified=3),"count",3,expected_rows=4)
 
+    def test_prepare_uses_exact_decimal_values_for_money_columns(self):
+        from decimal import Decimal
+        c=Connection()
+        expected=prepare(c,"postgresql",10,batch_size=5,write_rows=3)
+        sales_batches=c.c.batches[1:3]
+        values=[row[1] for batch in sales_batches for row in batch]
+        self.assertEqual(len(values),10)
+        self.assertTrue(all(isinstance(value,Decimal) for value in values))
+        self.assertTrue(all(value * 100 == (value * 100).to_integral_value() for value in values))
+        self.assertEqual(sum(int(value * 100) for value in values),expected)
+
     def test_prepare_returns_independent_deterministic_sum_oracle(self):
         import random
         rng=random.Random(20261224)
