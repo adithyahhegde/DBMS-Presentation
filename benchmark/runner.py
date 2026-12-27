@@ -31,10 +31,15 @@ def prepare(conn,engine,rows,batch_size=5000,write_rows=10000):
         conn.commit()
         rng=random.Random(20261224); base=datetime(2024,1,1)
         sql="INSERT INTO sales_order (customer_id,sales_amount,order_status,created_at) VALUES (%s,%s,%s,%s)"
+        expected_sum_cents=0
         for start in range(0,rows,batch_size):
             batch=[]
             for _ in range(min(batch_size,rows-start)):
-                batch.append((rng.randint(1,5000),rng.randint(100,250000)/100,("paid","pending","refunded")[rng.randrange(3)],base))
+                customer_id=rng.randint(1,5000)
+                amount_cents=rng.randint(100,250000)
+                expected_sum_cents+=amount_cents
+                status=("paid","pending","refunded")[rng.randrange(3)]
+                batch.append((customer_id,amount_cents/100,status,base))
             cur.executemany(sql,batch); conn.commit()
         cur.executemany("INSERT INTO write_probe (probe_id,amount,marker) VALUES (%s,%s,%s)",[(i,10.0,0) for i in range(1,write_rows+1)])
         conn.commit()
@@ -45,6 +50,7 @@ def prepare(conn,engine,rows,batch_size=5000,write_rows=10000):
             cur.execute("ANALYZE TABLE customer, sales_order")
             cur.fetchall()
         conn.commit()
+    return expected_sum_cents
 
 def validate_scale(conn,expected_rows):
     with conn.cursor() as cur:
@@ -53,7 +59,7 @@ def validate_scale(conn,expected_rows):
     if actual!=expected_rows:
         raise RuntimeError("Dataset scale mismatch: requested %s sales_order rows, found %s"%(expected_rows,actual))
 
-def measure_one(conn,workload,write_rows=10000,expected_rows=None,validation=None):
+def measure_one(conn,workload,write_rows=10000,expected_rows=None,validation=None,expected_sum_cents=None):
     """Measure one operation and verify its result shape outside the timed boundary."""
     checks={}
     with conn.cursor() as cur:
@@ -82,6 +88,16 @@ def measure_one(conn,workload,write_rows=10000,expected_rows=None,validation=Non
             observed=cur.fetchone()[0]
             if observed is None: raise RuntimeError("SUM verification failed: sales_amount returned NULL.")
             checks["sum_non_null"]=True
+            if expected_sum_cents is not None:
+                from decimal import Decimal
+                actual_cents=Decimal(str(observed))*100
+                if actual_cents != actual_cents.to_integral_value():
+                    raise RuntimeError("SUM verification failed: aggregate has fractional cents.")
+                actual_cents=int(actual_cents)
+                if actual_cents != expected_sum_cents:
+                    raise RuntimeError("SUM verification failed: expected %s cents, got %s cents."%(expected_sum_cents,actual_cents))
+                checks["sum_cents"]=actual_cents
+                checks["expected_sum_match"]=True
         elif workload=="insert":
             cur.executemany("INSERT INTO write_probe (probe_id,amount,marker) VALUES (%s,%s,%s)",[(i+write_rows,25.0,1) for i in range(1,write_rows+1)]); conn.commit()
         elif workload=="update":
@@ -102,7 +118,7 @@ def measure_one(conn,workload,write_rows=10000,expected_rows=None,validation=Non
         if validation is not None: validation.update(checks)
         return elapsed
 
-def collect_measurements(conn,workloads,repetitions,write_rows,warmups=1,progress_callback=None,expected_rows=None):
+def collect_measurements(conn,workloads,repetitions,write_rows,warmups=1,progress_callback=None,expected_rows=None,expected_sum_cents=None):
     """Run warm-ups and measurements, reporting operation-level progress when requested."""
     records=[]
     total=len(workloads)*(warmups+repetitions)
@@ -121,13 +137,13 @@ def collect_measurements(conn,workloads,repetitions,write_rows,warmups=1,progres
     for workload_index,workload in enumerate(workloads, start=1):
         for warmup in range(1,warmups+1):
             report(workload,workload_index,"warmup",warmup)
-            measure_one(conn,workload,write_rows,expected_rows=expected_rows)
+            measure_one(conn,workload,write_rows,expected_rows=expected_rows,expected_sum_cents=expected_sum_cents)
             completed+=1
             report(workload,workload_index,"warmup_complete",warmup)
         for repetition in range(1,repetitions+1):
             report(workload,workload_index,"measurement",repetition)
             validation={}
-            duration=measure_one(conn,workload,write_rows,expected_rows=expected_rows,validation=validation)
+            duration=measure_one(conn,workload,write_rows,expected_rows=expected_rows,validation=validation,expected_sum_cents=expected_sum_cents)
             records.append({"workload":workload,"repetition":repetition,"duration_ms":round(duration,3),"result_validation":json.dumps(validation,sort_keys=True)})
             measured_completed+=1
             completed+=1
@@ -162,11 +178,11 @@ def run(args):
         raise SystemExit("--prepare drops and recreates benchmark tables. Re-run with --allow-destructive-prepare only in a dedicated disposable database.")
     conn=connection_for(args.engine)
     try:
-        if args.prepare: prepare(conn,args.engine,args.scale,write_rows=args.write_rows)
+        expected_sum_cents=prepare(conn,args.engine,args.scale,write_rows=args.write_rows) if args.prepare else None
         validate_scale(conn,args.scale)
         with conn.cursor() as cur: cur.execute("SELECT 1"); cur.fetchone()
         run_id=str(uuid.uuid4())
-        metadata={"record_type":"run_metadata","result_type":"empirical_client_observation","run_id":run_id,"created_at":datetime.now(timezone.utc).isoformat(),"spec_version":SPEC_VERSION,"engine":args.engine,"engine_version":server_metadata(conn,args.engine),"driver_version":driver_version(args.engine),"scale_rows":args.scale,"table_row_counts":{"customer":5000,"sales_order":args.scale,"write_probe_baseline":args.write_rows},"workloads":args.workloads,"repetitions":args.repetitions,"write_rows":args.write_rows,"host_platform":platform.platform(),"architecture":platform.machine(),"python_version":platform.python_version(),"cpu_count_logical":os.cpu_count(),"timing_boundary":"client-observed; SELECT/JOIN include complete fetch; COUNT/SUM include scalar result fetch; INSERT/UPDATE include commit","cache_policy":"not controlled; database buffers and OS page cache persist; warm-ups are intended to reduce first-run effects","warmup_policy":(str(args.warmups)+" untimed execution(s) per selected workload; no cold-cache guarantee"),"warmup_repetitions":args.warmups,"statistics_refresh":"ANALYZE customer and sales_order after data loading; outside measured query timings","memory_metric":None,"result_validation":"Each measured SELECT/JOIN fetch count and COUNT result are checked against sales_order target rows; SUM must be non-NULL; INSERT/UPDATE verify the expected marked write-row count. Checks run outside the timed boundary where possible.","limitations":"Single client; PostgreSQL and MySQL run sequentially on the same hosted runner with equal container caps; database defaults differ and cold-cache state is not controlled. Results describe this setup only. SELECT/JOIN include ORDER BY order_id, which is part of this implementation's workload."}
+        metadata={"record_type":"run_metadata","result_type":"empirical_client_observation","run_id":run_id,"created_at":datetime.now(timezone.utc).isoformat(),"spec_version":SPEC_VERSION,"engine":args.engine,"engine_version":server_metadata(conn,args.engine),"driver_version":driver_version(args.engine),"scale_rows":args.scale,"table_row_counts":{"customer":5000,"sales_order":args.scale,"write_probe_baseline":args.write_rows},"workloads":args.workloads,"repetitions":args.repetitions,"write_rows":args.write_rows,"expected_sum_cents":expected_sum_cents,"sum_validation_mode":"prepared_dataset_oracle" if expected_sum_cents is not None else "external_dataset_non_null_only","host_platform":platform.platform(),"architecture":platform.machine(),"python_version":platform.python_version(),"cpu_count_logical":os.cpu_count(),"timing_boundary":"client-observed; SELECT/JOIN include complete fetch; COUNT/SUM include scalar result fetch; INSERT/UPDATE include commit","cache_policy":"not controlled; database buffers and OS page cache persist; warm-ups are intended to reduce first-run effects","warmup_policy":(str(args.warmups)+" untimed execution(s) per selected workload; no cold-cache guarantee"),"warmup_repetitions":args.warmups,"statistics_refresh":"ANALYZE customer and sales_order after data loading; outside measured query timings","memory_metric":None,"result_validation":"Each measured SELECT/JOIN fetch count and COUNT result are checked against sales_order target rows; SUM must be non-NULL; INSERT/UPDATE verify the expected marked write-row count. Checks run outside the timed boundary where possible.","limitations":"Single client; PostgreSQL and MySQL run sequentially on the same hosted runner with equal container caps; database defaults differ and cold-cache state is not controlled. Results describe this setup only. SELECT/JOIN include ORDER BY order_id, which is part of this implementation's workload."}
         progress_path=args.progress_file or os.getenv("BENCHMARK_PROGRESS_FILE")
         def report_progress(state):
             state.update({"engine":args.engine,"run_id":run_id,"updated_at":datetime.now(timezone.utc).isoformat()})
