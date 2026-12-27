@@ -71,11 +71,18 @@ def publish(summary_path: Path, manifest_path: Path, run_url: str, artifact_url:
             raise ValueError(f"Invalid requested memory sample interval for {engine}")
         if not isinstance(quality, dict) or quality.get("requested_interval_seconds") != interval:
             raise ValueError(f"Missing or inconsistent memory sampling quality for {engine}")
+        if quality.get("sample_count") != sample_count:
+            raise ValueError(f"Memory sample count disagrees with sampling-quality evidence for {engine}")
         gap_values = [quality.get("observed_span_seconds"), quality.get("minimum_observed_gap_seconds"), quality.get("maximum_observed_gap_seconds")]
         if any(not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(value) or value <= 0 for value in gap_values):
             raise ValueError(f"Invalid observed memory sample cadence for {engine}")
         if quality["maximum_observed_gap_seconds"] < quality["minimum_observed_gap_seconds"] or quality["observed_span_seconds"] < quality["maximum_observed_gap_seconds"]:
             raise ValueError(f"Inconsistent observed memory sample cadence for {engine}")
+        rounding_tolerance = (sample_count + 1) * 0.001
+        minimum_span = (sample_count - 1) * quality["minimum_observed_gap_seconds"]
+        maximum_span = (sample_count - 1) * quality["maximum_observed_gap_seconds"]
+        if quality["observed_span_seconds"] + rounding_tolerance < minimum_span or quality["observed_span_seconds"] - rounding_tolerance > maximum_span:
+            raise ValueError(f"Memory sample count and cadence cannot describe the same observation sequence for {engine}")
         if memory.get("peak_definition") != "maximum observed Docker stats sample; transient peaks between samples may be missed":
             raise ValueError(f"Memory peak definition is missing or overstated for {engine}")
         disk = summary["engines"][engine].get("host_disk_observation")

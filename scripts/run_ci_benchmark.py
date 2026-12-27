@@ -150,6 +150,7 @@ def memory_sampling_quality(samples: list[dict], requested_interval_seconds: flo
     if any(gap <= 0 for gap in gaps):
         raise ValueError("Memory sample elapsed times must be strictly increasing.")
     return {
+        "sample_count": len(samples),
         "requested_interval_seconds": float(requested_interval_seconds),
         "observed_span_seconds": round(elapsed[-1] - elapsed[0], 3),
         "minimum_observed_gap_seconds": round(min(gaps), 3),

@@ -66,6 +66,7 @@ class DockerMemoryParserTests(unittest.TestCase):
             {"elapsed_seconds": 3.4, "usage_bytes": 300, "limit_bytes": 1000},
         ]
         quality = memory_sampling_quality(samples, 1.0)
+        self.assertEqual(quality["sample_count"], 3)
         self.assertEqual(quality["requested_interval_seconds"], 1.0)
         self.assertEqual(quality["observed_span_seconds"], 3.4)
         self.assertEqual(quality["minimum_observed_gap_seconds"], 1.0)
