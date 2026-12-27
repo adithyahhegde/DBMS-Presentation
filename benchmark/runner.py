@@ -3,6 +3,7 @@
 from __future__ import annotations
 import argparse, csv, json, os, platform, random, statistics, time, uuid, importlib.metadata
 from datetime import datetime, timezone
+from decimal import Decimal
 from pathlib import Path
 
 SCALES=(1_000_000,3_000_000,5_000_000)
@@ -39,7 +40,7 @@ def prepare(conn,engine,rows,batch_size=5000,write_rows=10000):
                 amount_cents=rng.randint(100,250000)
                 expected_sum_cents+=amount_cents
                 status=("paid","pending","refunded")[rng.randrange(3)]
-                batch.append((customer_id,amount_cents/100,status,base))
+                batch.append((customer_id,Decimal(amount_cents).scaleb(-2),status,base))
             cur.executemany(sql,batch); conn.commit()
         cur.executemany("INSERT INTO write_probe (probe_id,amount,marker) VALUES (%s,%s,%s)",[(i,10.0,0) for i in range(1,write_rows+1)])
         conn.commit()
