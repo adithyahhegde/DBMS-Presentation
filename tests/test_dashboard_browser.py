@@ -229,7 +229,13 @@ class DashboardBrowserTests(unittest.TestCase):
         self.page.goto(self.base_url, wait_until="domcontentloaded")
         self.page.get_by_text("Latest validated paired run").wait_for()
         self.assertEqual(self.page.locator("#recorded-body tr").count(), 6)
-        self.assertIn("CV 38.17%", self.page.locator("#recorded-body").inner_text())
+        body = self.page.locator("#recorded-body").inner_text()
+        latest = catalogue["runs"][0]
+        self.assertEqual(str(latest["workflow_run_number"]), "33")
+        for workload in ("select", "join", "count", "sum", "insert", "update"):
+            for engine in ("postgresql", "mysql"):
+                cv = latest["workload_summary"][engine][workload]["coefficient_of_variation_pct"]
+                self.assertIn(f"CV {cv:.2f}%", body)
         self.assertIn("Withheld · CV > 10%", self.page.locator("#recorded-body").inner_text())
         self.assertIn("RUN #", self.page.locator("#recorded-meta").inner_text())
         self.assertIn("MiB", self.page.locator("#recorded-memory").inner_text())
