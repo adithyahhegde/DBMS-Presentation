@@ -1,4 +1,5 @@
 import unittest
+from decimal import Decimal
 from unittest.mock import patch
 from scripts.run_ci_benchmark import disk_capacity_snapshot, docker_storage_snapshot, parse_bytes, parse_memory_usage, storage_observation, memory_sampling_quality
 
@@ -14,6 +15,12 @@ class DockerMemoryParserTests(unittest.TestCase):
         usage, limit = parse_memory_usage("123.4MiB / 8GiB")
         self.assertEqual(usage, int(123.4 * 1024**2))
         self.assertEqual(limit, 8 * 1024**3)
+
+    def test_large_fractional_unit_conversion_avoids_float_rounding(self):
+        value = "9007199.254740993GB"
+        expected = int(Decimal("9007199.254740993") * 1000**3)
+        self.assertGreater(expected, 2**53)
+        self.assertEqual(parse_bytes(value), expected)
 
     @patch("scripts.run_ci_benchmark.shutil.disk_usage")
     def test_disk_capacity_snapshot_reports_host_filesystem_values(self, disk_usage):
