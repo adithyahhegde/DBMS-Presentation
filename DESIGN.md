@@ -80,6 +80,10 @@ The publisher full text for the 2025 paper is accessible and was reviewed on 26 
 
 The lab uses two engines, a simplified synthetic schema, one LEFT JOIN, ungrouped SUM, prepared write-probe batches, one warm-up, and whole-batch Docker memory. It does not reproduce the paper's four-engine VirtualBox environment, grocery-store 3NF schema, second JOIN, stored-procedure workloads or full scale sweep. The paper's own results must not be imported into the lab catalogue.
 
+## Research traceability
+
+The [paper-to-lab replication matrix](REPLICATION_MATRIX.md) is linked from the dashboard research context and README. It is the concise source for the paper-versus-implementation method differences and the supported claim boundary.
+
 ## Verification record
 
 The automated Chromium journey suite covers the simulation result and provenance CSV, mode switching without stale results, a mocked live API job through raw CSV export, and a 375 px page-overflow check. The live journey uses mocked API responses; it validates browser integration and rendering, not real database connectivity or performance.
