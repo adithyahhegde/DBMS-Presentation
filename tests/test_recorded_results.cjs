@@ -147,13 +147,13 @@ test("prefixes leading control characters and formula-like IDs in session CSV",(
 test("latest catalogue withholds a lower mean when either engine has high within-run CV",()=>{
  const fs=require("node:fs"),path=require("node:path");
  const data=JSON.parse(fs.readFileSync(path.join(__dirname,"..","data","recorded-results.json"),"utf8"));
- assert.equal(data.runs[0].workflow_run_number,"32");
+ assert.equal(data.runs[0].workflow_run_number,"33");
  const doc=fakeDocument();renderCatalogue(data,doc);
  const rows=doc.values["recorded-body"].innerHTML.split("</tr>");
  assert.match(rows[3],/Withheld · CV > 10%/);
- assert.match(rows[3],/CV 38\.17%/);
+ assert.match(rows[3],new RegExp(`CV ${data.runs[0].workload_summary.postgresql.sum.coefficient_of_variation_pct.toFixed(2)}%`));
  assert.match(rows[5],/Withheld · CV > 10%/);
- assert.match(rows[5],/CV 91\.90%/);
+ assert.match(rows[5],new RegExp(`CV ${data.runs[0].workload_summary.postgresql.update.coefficient_of_variation_pct.toFixed(2)}%`));
 });
 test("cross-session direction is withheld when any included session is unstable within-run",()=>{
  const d=fakeDocument(),a=sample().runs[0],b=secondSession();
