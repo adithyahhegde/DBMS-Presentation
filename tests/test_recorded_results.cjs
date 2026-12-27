@@ -1,10 +1,22 @@
 const test=require("node:test");const assert=require("node:assert/strict");const {renderCatalogue,renderSessionComparison}=require("../benchmark/recorded-results.js");
 function fakeDocument(){const ids=["recorded-status","recorded-body","recorded-meta","recorded-memory","recorded-run-link","recorded-session-body","recorded-session-meta","recorded-memory-history","recorded-raw-export"];const values=Object.fromEntries(ids.map(id=>[id,{textContent:"",innerHTML:"",hidden:false,href:"",title:"",disabled:false,onclick:null}]));return {getElementById:id=>values[id],values};}
+function setMeasurements(item,values){
+ const mean=values.reduce((a,b)=>a+b,0)/values.length,sorted=[...values].sort((a,b)=>a-b);
+ const variance=values.reduce((sum,value)=>sum+(value-mean)**2,0)/(values.length-1),stdev=Math.sqrt(variance);
+ item.repetitions_ms=values;item.mean_ms=Math.round(mean*1000)/1000;
+ item.median_ms=Math.round((sorted.length%2?sorted[(sorted.length-1)/2]:(sorted[sorted.length/2-1]+sorted[sorted.length/2])/2)*1000)/1000;
+ item.sample_stdev_ms=Math.round(stdev*1000)/1000;item.min_ms=Math.min(...values);item.max_ms=Math.max(...values);
+ item.coefficient_of_variation_pct=Math.round(stdev/mean*100*100)/100;
+}
 function sample(){
  const workloads={};
  for(const w of ["select","join","count","sum","insert","update"]){
   const values=w==="insert"?[4,5,6]:[9,10,11];
-  workloads[w]={mean_ms:values.reduce((a,b)=>a+b,0)/3,repetitions_ms:values};
+  const mean=values.reduce((a,b)=>a+b,0)/3,sorted=[...values].sort((a,b)=>a-b);
+  const variance=values.reduce((sum,value)=>sum+(value-mean)**2,0)/2,stdev=Math.sqrt(variance);
+  workloads[w]={mean_ms:Math.round(mean*1000)/1000,median_ms:Math.round(sorted[1]*1000)/1000,
+   sample_stdev_ms:Math.round(stdev*1000)/1000,min_ms:Math.min(...values),max_ms:Math.max(...values),
+   coefficient_of_variation_pct:Math.round(stdev/mean*100*100)/100,repetitions_ms:values};
  }
  const engines={};
  for(const [engine,peak] of [["postgresql",1048576],["mysql",2097152]]){
@@ -26,8 +38,8 @@ test("empty catalogue is explicit and does not invent results",()=>{const doc=fa
 test("rejects illustrative data",()=>{assert.throws(()=>renderCatalogue({result_type:"illustrative_simulation",runs:[]},fakeDocument()),/unsupported format/);});
 test("rejects missing workload means",()=>{const d=sample();delete d.runs[0].workload_summary.mysql.sum;assert.throws(()=>renderCatalogue(d,fakeDocument()),/failed empirical provenance/);});
 
-function secondSession(){const run=JSON.parse(JSON.stringify(sample().runs[0]));run.workflow_run_id="43";run.workflow_run_number=9;run.workload_summary.postgresql.select.repetitions_ms=[7.5,8,8.5];run.workload_summary.postgresql.select.mean_ms=8;run.workload_summary.mysql.select.repetitions_ms=[11,12,13];run.workload_summary.mysql.select.mean_ms=12;run.engines.postgresql.batch_memory.peak_usage_bytes=3145728;run.engines.mysql.batch_memory.peak_usage_bytes=4194304;return run;}
-test("aggregates session means, between-session SD and direction without pooling repetitions",()=>{const d=fakeDocument(),runs=[sample().runs[0],secondSession()];runs[0].workload_summary.postgresql.select.repetitions_ms=[8.5,9,9.5];runs[0].workload_summary.postgresql.select.mean_ms=9;runs[0].workload_summary.mysql.select.repetitions_ms=[10.5,11,11.5];runs[0].workload_summary.mysql.select.mean_ms=11;const result=renderSessionComparison(runs,d);assert.equal(result.sessions,2);assert.equal(result.rows.length,6);assert.match(d.values["recorded-session-meta"].textContent,/2 INDEPENDENT SESSIONS/);assert.match(d.values["recorded-session-body"].innerHTML,/PostgreSQL lower in 2\/2/);assert.match(d.values["recorded-memory-history"].textContent,/Run #8/);assert.match(d.values["recorded-memory-history"].textContent,/Run #9/);});
+function secondSession(){const run=JSON.parse(JSON.stringify(sample().runs[0]));run.workflow_run_id="43";run.workflow_run_number=9;setMeasurements(run.workload_summary.postgresql.select,[7.5,8,8.5]);setMeasurements(run.workload_summary.mysql.select,[11,12,13]);run.engines.postgresql.batch_memory.peak_usage_bytes=3145728;run.engines.mysql.batch_memory.peak_usage_bytes=4194304;return run;}
+test("aggregates session means, between-session SD and direction without pooling repetitions",()=>{const d=fakeDocument(),runs=[sample().runs[0],secondSession()];setMeasurements(runs[0].workload_summary.postgresql.select,[8.5,9,9.5]);setMeasurements(runs[0].workload_summary.mysql.select,[10.5,11,11.5]);const result=renderSessionComparison(runs,d);assert.equal(result.sessions,2);assert.equal(result.rows.length,6);assert.match(d.values["recorded-session-meta"].textContent,/2 INDEPENDENT SESSIONS/);assert.match(d.values["recorded-session-body"].innerHTML,/PostgreSQL lower in 2\/2/);assert.match(d.values["recorded-memory-history"].textContent,/Run #8/);assert.match(d.values["recorded-memory-history"].textContent,/Run #9/);});
 test("does not combine incompatible scales",()=>{const d=fakeDocument(),a=sample().runs[0],b=secondSession();b.scale_rows=3000000;assert.equal(renderSessionComparison([a,b],d),null);assert.match(d.values["recorded-session-body"].innerHTML,/At least two compatible/);});
 
 test("does not combine sessions with different database versions",()=>{const d=fakeDocument(),a=sample().runs[0],b=secondSession();a.engines.postgresql.version="17.12";b.engines.postgresql.version="18.0";assert.equal(renderSessionComparison([a,b],d),null);assert.match(d.values["recorded-session-body"].innerHTML,/At least two compatible/);});
@@ -35,10 +47,8 @@ test("does not combine sessions with different database versions",()=>{const d=f
 test("exports descriptive session means and separately scoped batch memory",()=>{
  const runs=[sample().runs[0],secondSession()];
  runs[0].workflow_run_id="run,42";
- runs[0].workload_summary.postgresql.select.repetitions_ms=[8,9,10];
- runs[0].workload_summary.postgresql.select.mean_ms=9;
- runs[0].workload_summary.mysql.select.repetitions_ms=[10,11,12];
- runs[0].workload_summary.mysql.select.mean_ms=11;
+ setMeasurements(runs[0].workload_summary.postgresql.select,[8,9,10]);
+ setMeasurements(runs[0].workload_summary.mysql.select,[10,11,12]);
  const csv=require("../benchmark/recorded-results.js").buildSessionCsv(runs);
  assert.match(csv,/workload_summary,1000000,postgresql,select,2/);
  assert.match(csv,/"run,42;43"/);
@@ -140,8 +150,53 @@ test("latest catalogue withholds a lower mean when either engine has high within
 });
 test("cross-session direction is withheld when any included session is unstable within-run",()=>{
  const d=fakeDocument(),a=sample().runs[0],b=secondSession();
- a.workload_summary.postgresql.select.repetitions_ms=[1,1,100];
- a.workload_summary.postgresql.select.mean_ms=34;
+ setMeasurements(a.workload_summary.postgresql.select,[1,1,100]);
  const result=renderSessionComparison([a,b],d);
  assert.equal(result.rows.find(row=>row.workload==="select").direction,"Withheld · within-run variability in run #8");
+});
+
+test("rejects stored median, spread, range or CV that disagrees with raw repetitions",()=>{
+ const {validSession}=require("../benchmark/recorded-results.js");
+ for(const field of ["median_ms","sample_stdev_ms","min_ms","max_ms","coefficient_of_variation_pct"]){
+  const data=sample();data.runs[0].workload_summary.mysql.select[field]+=1;
+  assert.equal(validSession(data.runs[0]),false,field+" must be derived from raw repetitions");
+ }
+});
+test("accepts summary statistics recomputed from the published repetition precision",()=>{
+ const data=sample();
+ assert.equal(require("../benchmark/recorded-results.js").validSession(data.runs[0]),true);
+});
+
+test("validates optional database storage boundary arithmetic, engine identity and provenance",()=>{
+ const {validSession}=require("../benchmark/recorded-results.js");
+ const run=sample().runs[0];
+ for(const engine of ["mysql","postgresql"]){
+  const start=1000,end=1600,layerStart=20,layerEnd=30;
+  const storage={
+   metric:"database_data_volume_bytes",scope:"database data mount size measured at engine-batch boundaries",
+   source:"sudo du -sb of the exact Docker mount source",engine,
+   data_directory:engine==="mysql"?"/var/lib/mysql":"/var/lib/postgresql/data",
+   mount_type:"volume",measurement_boundary:"immediately before and after the engine batch",
+   sampling_method:"two boundary snapshots only",volume_bytes_at_start:start,volume_bytes_at_end:end,
+   volume_growth_bytes:end-start,container_writable_layer_bytes_at_start:layerStart,
+   container_writable_layer_bytes_at_end:layerEnd,container_writable_layer_growth_bytes:layerEnd-layerStart
+  };
+  run.engines[engine].database_storage_observation=JSON.parse(JSON.stringify(storage));
+  run.engines[engine].batch_memory.database_storage_observation=JSON.parse(JSON.stringify(storage));
+ }
+ assert.equal(validSession(run),true,"valid boundary measurements should pass");
+ const cases=[
+  r=>{r.engines.mysql.database_storage_observation.volume_growth_bytes+=1;},
+  r=>{r.engines.postgresql.database_storage_observation.engine="mysql";},
+  r=>{r.engines.mysql.database_storage_observation.volume_bytes_at_start=-1;},
+  r=>{r.engines.postgresql.database_storage_observation.source="";},
+  r=>{r.engines.mysql.database_storage_observation.container_writable_layer_growth_bytes=0;},
+  r=>{r.engines.mysql.batch_memory.database_storage_observation.volume_growth_bytes+=1;}
+ ];
+ for(const corrupt of cases){
+  const copy=JSON.parse(JSON.stringify(run));corrupt(copy);
+  assert.equal(validSession(copy),false,"corrupt storage evidence must be rejected");
+ }
+ const legacy=sample().runs[0];
+ assert.equal(validSession(legacy),true,"older sessions without storage evidence remain valid");
 });
