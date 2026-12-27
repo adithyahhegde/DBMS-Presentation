@@ -137,6 +137,26 @@ class RunnerTests(unittest.TestCase):
             rng.randrange(3)
         self.assertEqual(prepare(Connection(),"postgresql",10,batch_size=5,write_rows=3),expected)
 
+    def test_sum_matches_independent_preparation_oracle(self):
+        from decimal import Decimal
+        class OracleCursor(Cursor):
+            def fetchone(self): return (Decimal("123.45"),)
+        class OracleConnection(Connection):
+            def __init__(self): self.c=OracleCursor(); self.commits=0
+        validation={}
+        measure_one(OracleConnection(),"sum",3,validation=validation,expected_sum_cents=12345)
+        self.assertEqual(validation["sum_cents"],12345)
+        self.assertTrue(validation["expected_sum_match"])
+        with self.assertRaisesRegex(RuntimeError,"expected 12345 cents, got 12344 cents"):
+            measure_one(OracleConnection(),"sum",3,expected_sum_cents=12344)
+
+    def test_external_sum_without_preparation_oracle_is_only_non_null_checked(self):
+        validation={}
+        measure_one(Connection(),"sum",3,validation=validation)
+        self.assertTrue(validation["sum_non_null"])
+        self.assertNotIn("sum_cents",validation)
+        self.assertNotIn("expected_sum_match",validation)
+
     def test_sum_rejects_null_result(self):
         class NullCursor(Cursor):
             def fetchone(self): return (None,)
