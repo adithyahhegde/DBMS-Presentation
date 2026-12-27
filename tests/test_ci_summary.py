@@ -74,10 +74,27 @@ class PairedSummaryTests(unittest.TestCase):
                             "engine": engine, "scale_rows": 1_000_000, "status": "completed", "timing_boundary": metadata["timing_boundary"], "result_validation": json.dumps(evidence)})
 
     def test_rejects_different_preparation_oracles_between_engines(self):
+        # Keep PostgreSQL's own SUM evidence internally valid so the paired
+        # metadata comparison, rather than row-level validation, is exercised.
         path = self.directory / "postgresql-1m.metadata.json"
         metadata = json.loads(path.read_text(encoding="utf-8"))
         metadata["expected_sum_cents"] = 12346
         path.write_text(json.dumps(metadata), encoding="utf-8")
+
+        csv_path = self.directory / "postgresql-1m.csv"
+        with csv_path.open(newline="", encoding="utf-8") as handle:
+            rows = list(csv.DictReader(handle))
+            fields = list(rows[0])
+        for row in rows:
+            if row["workload"] == "sum":
+                evidence = json.loads(row["result_validation"])
+                evidence["sum_cents"] = 12346
+                row["result_validation"] = json.dumps(evidence)
+        with csv_path.open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, fieldnames=fields)
+            writer.writeheader()
+            writer.writerows(rows)
+
         with self.assertRaisesRegex(ValueError, "Paired runs disagree on expected_sum_cents"):
             summarize(self.directory, 1_000_000)
 
