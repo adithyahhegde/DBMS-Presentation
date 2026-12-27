@@ -29,7 +29,7 @@ Six statements are measured separately: SELECT, JOIN, COUNT, SUM, INSERT and UPD
 
 ### SUM result validation
 
-When this runner prepares the deterministic dataset, it accumulates the expected sales total in integer cents during generation and stores it in metadata. Each SUM result is checked against that independent preparation oracle after the timed query returns. The paired summarizer and publisher require matching per-repetition evidence. When the database was prepared externally, the oracle is unavailable; metadata explicitly records a non-NULL-only check instead. Do not conflate the two validation modes.
+When this runner prepares the deterministic dataset, it accumulates the expected sales total in integer cents during generation and stores it in metadata. Monetary values are passed to the database driver as `Decimal` values constructed directly from integer cents (not binary floating-point values), so the stored DECIMAL amount and independent integer-cent oracle share an exact two-decimal source. Each SUM result is checked against that independent preparation oracle after the timed query returns. The paired summarizer and publisher require matching per-repetition evidence. When the database was prepared externally, the oracle is unavailable; metadata explicitly records a non-NULL-only check instead. Do not conflate the two validation modes.
 
 ## Output and limitations
 
