@@ -210,3 +210,8 @@ The browser validates every published per-workload summary statistic against its
 ## Duplicate storage-observation integrity
 
 When a published session contains the database data-volume observation in both engine metadata and the resource/memory record, the browser requires exact key and value parity across the complete observation, including measurement source, data directory, mount type, scope, boundary, sampling method and all before/after byte counts. A mismatch invalidates the session rather than allowing one copy to silently override the other.
+
+
+## Per-operation result validation (added 2026-12-27)
+
+Every measured repetition carries a machine-readable correctness record. SELECT and JOIN must fetch exactly the configured `sales_order` row count; COUNT must return that same count; INSERT and UPDATE must leave exactly the configured write batch marked as completed. When the runner prepares the dataset, SUM is compared with an independent integer-cents oracle computed during deterministic data generation. When the database was prepared externally, the oracle is unavailable and the evidence is explicitly limited to a non-NULL aggregate result; it must not be described as a full SUM correctness check. Warm-up executions are checked too, but only measured repetitions are exported and included in the published summary. Result validation occurs after the timing clock stops, so it does not add validation-query time to the measured duration. These checks validate result shape and selected aggregate correctness, not row-by-row content equivalence or complete semantic equivalence between engines.
