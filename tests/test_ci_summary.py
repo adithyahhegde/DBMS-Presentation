@@ -60,7 +60,7 @@ class PairedSummaryTests(unittest.TestCase):
                 writer.writeheader()
                 for index, workload in enumerate(metadata["workloads"], 1):
                     for repetition, duration in enumerate((index * 10, index * 10 + 1, index * 10 + 2), 1):
-                        evidence = {"passed": True}
+                        evidence = {"passed": True, "repetition": repetition}
                         if workload in ("select", "join"):
                             evidence.update({"rows_fetched": 1_000_000, "expected_rows_match": True})
                         elif workload == "count":
@@ -72,6 +72,31 @@ class PairedSummaryTests(unittest.TestCase):
                         writer.writerow({"workload": workload, "repetition": repetition, "duration_ms": duration * (1 if engine == "postgresql" else 2),
                             "record_type": "measurement", "result_type": "empirical_client_observation", "run_id": metadata["run_id"],
                             "engine": engine, "scale_rows": 1_000_000, "status": "completed", "timing_boundary": metadata["timing_boundary"], "result_validation": json.dumps(evidence)})
+
+    def test_rejects_validation_evidence_from_a_different_repetition(self):
+        path = self.directory / "mysql-1m.csv"
+        with path.open(newline="", encoding="utf-8") as handle:
+            rows = list(csv.DictReader(handle))
+            fields = list(rows[0])
+        target = next(row for row in rows if row["workload"] == "select" and row["repetition"] == "2")
+        evidence = json.loads(target["result_validation"])
+        evidence["repetition"] = 1
+        target["result_validation"] = json.dumps(evidence)
+        with path.open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, fieldnames=fields)
+            writer.writeheader()
+            writer.writerows(rows)
+        with self.assertRaisesRegex(ValueError, "repetition does not match"):
+            summarize(self.directory, 1_000_000)
+
+    def test_rejects_zero_write_batch_metadata(self):
+        path = self.directory / "mysql-1m.metadata.json"
+        metadata = json.loads(path.read_text(encoding="utf-8"))
+        metadata["write_rows"] = 0
+        metadata["table_row_counts"]["write_probe_baseline"] = 0
+        path.write_text(json.dumps(metadata), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "write batch size must be a positive integer"):
+            summarize(self.directory, 1_000_000)
 
     def test_summarizes_exact_paired_measurements(self):
         summary, rows = summarize(self.directory, 1_000_000)
