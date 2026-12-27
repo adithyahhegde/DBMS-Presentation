@@ -141,6 +141,9 @@ def validate_engine(directory: Path, engine: str, scale: int) -> tuple[dict, lis
         expected_sum_cents = metadata.get("expected_sum_cents")
         if expected_sum_cents is not None and (not isinstance(expected_sum_cents, int) or isinstance(expected_sum_cents, bool) or expected_sum_cents < 0):
             raise ValueError(f"{engine}: prepared SUM oracle must be a non-negative integer number of cents")
+        expected_sum_mode = "prepared_dataset_oracle" if expected_sum_cents is not None else "external_dataset_non_null_only"
+        if metadata.get("sum_validation_mode") != expected_sum_mode:
+            raise ValueError(f"{engine}: SUM validation mode does not match the available preparation oracle")
         validation_by_workload[workload].append({"repetition": repetition, **validate_result_validation(row, engine, workload, repetition, scale, write_rows, expected_sum_cents)})
         seen.add((workload, repetition))
         counts[workload] += 1
