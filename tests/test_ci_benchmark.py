@@ -65,13 +65,35 @@ class DockerMemoryParserTests(unittest.TestCase):
         self.assertEqual(quality["maximum_observed_gap_seconds"], 2.4)
 
     def test_memory_sampling_quality_rejects_non_monotonic_samples(self):
-        samples = [{"elapsed_seconds": 1.0}, {"elapsed_seconds": 1.0}]
+        samples = [
+            {"elapsed_seconds": 1.0, "usage_bytes": 100, "limit_bytes": 1000},
+            {"elapsed_seconds": 1.0, "usage_bytes": 200, "limit_bytes": 1000},
+        ]
         with self.assertRaisesRegex(ValueError, "strictly increasing"):
             memory_sampling_quality(samples, 1.0)
 
     def test_memory_sampling_quality_requires_multiple_samples(self):
         with self.assertRaisesRegex(ValueError, "At least two"):
-            memory_sampling_quality([{"elapsed_seconds": 0.0}], 1.0)
+            memory_sampling_quality([{"elapsed_seconds": 0.0, "usage_bytes": 1, "limit_bytes": 100}], 1.0)
+
+    def test_memory_sampling_quality_rejects_missing_or_invalid_byte_values(self):
+        invalid = [
+            {"elapsed_seconds": 0.0, "usage_bytes": -1, "limit_bytes": 100},
+            {"elapsed_seconds": 0.0, "usage_bytes": True, "limit_bytes": 100},
+            {"elapsed_seconds": 0.0, "usage_bytes": 1, "limit_bytes": 0},
+            {"elapsed_seconds": 0.0, "usage_bytes": 1},
+        ]
+        for sample in invalid:
+            with self.subTest(sample=sample), self.assertRaises(ValueError):
+                memory_sampling_quality([sample, {"elapsed_seconds": 1.0, "usage_bytes": 2, "limit_bytes": 100}], 1.0)
+
+    def test_memory_sampling_quality_rejects_container_limit_changes(self):
+        samples = [
+            {"elapsed_seconds": 0.0, "usage_bytes": 100, "limit_bytes": 1000},
+            {"elapsed_seconds": 1.0, "usage_bytes": 200, "limit_bytes": 2000},
+        ]
+        with self.assertRaisesRegex(ValueError, "limit changed"):
+            memory_sampling_quality(samples, 1.0)
 
     def test_rejects_unknown_format_or_unit(self):
         with self.assertRaises(ValueError):
