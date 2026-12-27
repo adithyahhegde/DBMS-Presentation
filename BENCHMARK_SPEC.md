@@ -204,3 +204,9 @@ The dashboard displays descriptive means, medians and within-run sample CV. It l
 ## Recorded-summary integrity validation (added 2026-12-27)
 
 The browser validates every published per-workload summary statistic against its raw repetition array before rendering or exporting a session. In addition to the existing mean check, it recomputes the median and sample standard deviation at three-decimal precision, minimum and maximum from the raw values, and sample coefficient of variation at two-decimal precision. A mismatch invalidates the whole session; it is not silently corrected in the browser. This is an integrity check on the published summary, not cryptographic proof of the original runner and not a substitute for the retained raw Actions artifact.
+
+
+
+## Duplicate storage-observation integrity
+
+When a published session contains the database data-volume observation in both engine metadata and the resource/memory record, the browser requires exact key and value parity across the complete observation, including measurement source, data directory, mount type, scope, boundary, sampling method and all before/after byte counts. A mismatch invalidates the session rather than allowing one copy to silently override the other.

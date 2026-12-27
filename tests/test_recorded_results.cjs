@@ -200,3 +200,38 @@ test("validates optional database storage boundary arithmetic, engine identity a
  const legacy=sample().runs[0];
  assert.equal(validSession(legacy),true,"older sessions without storage evidence remain valid");
 });
+
+test("requires exact parity for every duplicated database storage provenance field",()=>{
+ const {validSession}=require("../benchmark/recorded-results.js");
+ const run=sample().runs[0];
+ for(const engine of ["mysql","postgresql"]){
+  const storage={
+   metric:"database_data_volume_bytes",scope:"database data mount size measured at engine-batch boundaries",
+   source:"sudo du -sb exact Docker mount",engine,
+   data_directory:engine==="mysql"?"/var/lib/mysql":"/var/lib/postgresql/data",
+   mount_type:"volume",measurement_boundary:"before and after engine batch",
+   sampling_method:"two boundary snapshots only",
+   volume_bytes_at_start:100,volume_bytes_at_end:200,volume_growth_bytes:100,
+   container_writable_layer_bytes_at_start:10,container_writable_layer_bytes_at_end:15,
+   container_writable_layer_growth_bytes:5
+  };
+  run.engines[engine].database_storage_observation=JSON.parse(JSON.stringify(storage));
+  run.engines[engine].batch_memory.database_storage_observation=JSON.parse(JSON.stringify(storage));
+ }
+ assert.equal(validSession(run),true);
+ for(const [field,value] of [
+  ["source","different measurement source"],
+  ["data_directory","/different/path"],
+  ["measurement_boundary","continuous sampling"],
+  ["sampling_method","one snapshot"],
+  ["scope","different scope"],
+  ["mount_type","bind"]
+ ]){
+  const copy=JSON.parse(JSON.stringify(run));
+  copy.engines.mysql.batch_memory.database_storage_observation[field]=value;
+  assert.equal(validSession(copy),false,"must reject nested mismatch for "+field);
+ }
+ const extraKey=JSON.parse(JSON.stringify(run));
+ extraKey.engines.postgresql.batch_memory.database_storage_observation.unexpected="extra";
+ assert.equal(validSession(extraKey),false,"must reject additional duplicated metadata");
+});
