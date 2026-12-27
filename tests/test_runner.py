@@ -182,4 +182,24 @@ class RunnerTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError,"SUM verification failed"):
             measure_one(NullConnection(),"sum",3)
 
+
+    def test_sum_oracle_validation_runs_after_timing_stops(self):
+        from unittest.mock import Mock, patch
+        clock=Mock(side_effect=[100,200])
+        class TimingAwareAggregate:
+            def __str__(self):
+                if clock.call_count != 2:
+                    raise AssertionError("SUM validation ran before the timer stopped")
+                return "123.45"
+        class AggregateCursor(Cursor):
+            def fetchone(self): return (TimingAwareAggregate(),)
+        class AggregateConnection(Connection):
+            def __init__(self): self.c=AggregateCursor(); self.commits=0
+        with patch("benchmark.runner.time.perf_counter_ns",clock):
+            validation={}
+            duration=measure_one(AggregateConnection(),"sum",3,validation=validation,expected_sum_cents=12345)
+        self.assertEqual(duration,0.0001)
+        self.assertTrue(validation["expected_sum_match"])
+        self.assertEqual(validation["sum_cents"],12345)
+
 if __name__=="__main__": unittest.main()
