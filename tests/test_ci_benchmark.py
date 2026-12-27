@@ -1,6 +1,6 @@
 import unittest
 from unittest.mock import patch
-from scripts.run_ci_benchmark import disk_capacity_snapshot, docker_storage_snapshot, parse_bytes, parse_memory_usage, storage_observation
+from scripts.run_ci_benchmark import disk_capacity_snapshot, docker_storage_snapshot, parse_bytes, parse_memory_usage, storage_observation, memory_sampling_quality
 
 
 class DockerMemoryParserTests(unittest.TestCase):
@@ -51,6 +51,27 @@ class DockerMemoryParserTests(unittest.TestCase):
         self.assertEqual(result["container_writable_layer_growth_bytes"], 15)
         self.assertIn("two boundary snapshots", result["sampling_method"])
         self.assertNotIn("peak", result["metric"])
+
+    def test_memory_sampling_quality_reports_actual_observed_gaps(self):
+        samples = [
+            {"elapsed_seconds": 0.0, "usage_bytes": 100, "limit_bytes": 1000},
+            {"elapsed_seconds": 1.0, "usage_bytes": 200, "limit_bytes": 1000},
+            {"elapsed_seconds": 3.4, "usage_bytes": 300, "limit_bytes": 1000},
+        ]
+        quality = memory_sampling_quality(samples, 1.0)
+        self.assertEqual(quality["requested_interval_seconds"], 1.0)
+        self.assertEqual(quality["observed_span_seconds"], 3.4)
+        self.assertEqual(quality["minimum_observed_gap_seconds"], 1.0)
+        self.assertEqual(quality["maximum_observed_gap_seconds"], 2.4)
+
+    def test_memory_sampling_quality_rejects_non_monotonic_samples(self):
+        samples = [{"elapsed_seconds": 1.0}, {"elapsed_seconds": 1.0}]
+        with self.assertRaisesRegex(ValueError, "strictly increasing"):
+            memory_sampling_quality(samples, 1.0)
+
+    def test_memory_sampling_quality_requires_multiple_samples(self):
+        with self.assertRaisesRegex(ValueError, "At least two"):
+            memory_sampling_quality([{"elapsed_seconds": 0.0}], 1.0)
 
     def test_rejects_unknown_format_or_unit(self):
         with self.assertRaises(ValueError):

@@ -13,7 +13,7 @@ class PublishSummaryTests(unittest.TestCase):
         workload_summary = {}
         for engine in ("mysql", "postgresql"):
             engines[engine] = {
-                "batch_memory": {"metric": "peak_database_container_memory_bytes", "peak_usage_bytes": 4096, "sample_count": 10, "scope": "entire engine batch"},
+                "batch_memory": {"metric": "peak_database_container_memory_bytes", "peak_usage_bytes": 4096, "sample_count": 10, "sample_interval_seconds": 1.0, "sampling_quality": {"requested_interval_seconds": 1.0, "observed_span_seconds": 9.0, "minimum_observed_gap_seconds": 0.9, "maximum_observed_gap_seconds": 1.1}, "peak_definition": "maximum observed Docker stats sample; transient peaks between samples may be missed", "scope": "entire engine batch"},
                 "host_disk_observation": {"metric": "host_root_filesystem_free_bytes", "scope": "runner root filesystem; shared host capacity",
                     "total_bytes_at_start": 10000, "free_bytes_at_start": 8000, "minimum_free_bytes_observed": 7000,
                     "free_bytes_at_end": 7500, "sample_count": 10, "sample_interval_seconds": 1.0},
@@ -126,9 +126,6 @@ class PublishSummaryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Missing or failed per-repetition result validation"):
             publish(self.summary, self.manifest, "https://example.test/run", "https://example.test/artifact")
 
-if __name__ == "__main__":
-    unittest.main()
-
     def test_publishes_runner_profile_for_environment_comparison(self):
         result = publish(self.summary, self.manifest, "https://example.test/run", "https://example.test/artifact")
         self.assertEqual(result["runs"][0]["runner_profile"]["runner_image_version"], "20261201.1")
@@ -138,3 +135,6 @@ if __name__ == "__main__":
         self.summary.write_text(json.dumps(self.data))
         with self.assertRaisesRegex(ValueError, "Missing normalized runner profile"):
             publish(self.summary, self.manifest, "https://example.test/run", "https://example.test/artifact")
+
+if __name__ == "__main__":
+    unittest.main()

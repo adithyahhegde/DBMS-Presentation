@@ -119,6 +119,32 @@ def docker_stats(container_id: str) -> tuple[int, int]:
     return parse_memory_usage(result.stdout.strip())
 
 
+
+def memory_sampling_quality(samples: list[dict], requested_interval_seconds: float) -> dict:
+    """Describe observed Docker sampling cadence without implying continuous peak capture."""
+    if not isinstance(requested_interval_seconds, (int, float)) or isinstance(requested_interval_seconds, bool):
+        raise ValueError("Requested memory sample interval must be numeric.")
+    if not (0 < requested_interval_seconds < float("inf")):
+        raise ValueError("Requested memory sample interval must be finite and positive.")
+    if not isinstance(samples, list) or len(samples) < 2:
+        raise ValueError("At least two memory samples are required to describe sampling cadence.")
+    elapsed = []
+    for sample in samples:
+        value = sample.get("elapsed_seconds") if isinstance(sample, dict) else None
+        if not isinstance(value, (int, float)) or isinstance(value, bool) or not (0 <= value < float("inf")):
+            raise ValueError("Memory sample elapsed times must be finite non-negative numbers.")
+        elapsed.append(float(value))
+    gaps = [later - earlier for earlier, later in zip(elapsed, elapsed[1:])]
+    if any(gap <= 0 for gap in gaps):
+        raise ValueError("Memory sample elapsed times must be strictly increasing.")
+    return {
+        "requested_interval_seconds": float(requested_interval_seconds),
+        "observed_span_seconds": round(elapsed[-1] - elapsed[0], 3),
+        "minimum_observed_gap_seconds": round(min(gaps), 3),
+        "maximum_observed_gap_seconds": round(max(gaps), 3),
+    }
+
+
 def docker_limits(container_id: str) -> dict:
     result = subprocess.run(
         ["docker", "inspect", "--format", "{{.HostConfig.NanoCpus}} {{.HostConfig.Memory}}", container_id],
@@ -175,7 +201,7 @@ def main() -> int:
             now = time.monotonic()
             if now >= next_sample:
                 usage, limit = docker_stats(args.container_id)
-                samples.append({"elapsed_seconds": round(now - started, 3), "usage_bytes": usage, "limit_bytes": limit})
+                samples.append({"elapsed_seconds": round(time.monotonic() - started, 3), "usage_bytes": usage, "limit_bytes": limit})
                 disk_samples.append(disk_capacity_snapshot("/"))
                 next_sample = now + args.sample_interval
             time.sleep(0.1)
@@ -201,6 +227,8 @@ def main() -> int:
         "container_memory_limit_bytes": peak["limit_bytes"],
         "sample_count": len(samples),
         "sample_interval_seconds": args.sample_interval,
+        "sampling_quality": memory_sampling_quality(samples, args.sample_interval),
+        "peak_definition": "maximum observed Docker stats sample; transient peaks between samples may be missed",
         "scope": "entire engine benchmark batch: data preparation, warm-ups and all measured workloads; not attributable to an individual SQL statement",
         "source": "docker stats .MemUsage on a Linux GitHub-hosted runner; Docker CLI memory usage subtracts cache",
         "started_at": run_started_at,
