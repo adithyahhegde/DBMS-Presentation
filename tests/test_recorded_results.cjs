@@ -166,3 +166,37 @@ test("accepts summary statistics recomputed from the published repetition precis
  const data=sample();
  assert.equal(require("../benchmark/recorded-results.js").validSession(data.runs[0]),true);
 });
+
+test("validates optional database storage boundary arithmetic, engine identity and provenance",()=>{
+ const {validSession}=require("../benchmark/recorded-results.js");
+ const run=sample().runs[0];
+ for(const engine of ["mysql","postgresql"]){
+  const start=1000,end=1600,layerStart=20,layerEnd=30;
+  const storage={
+   metric:"database_data_volume_bytes",scope:"database data mount size measured at engine-batch boundaries",
+   source:"sudo du -sb of the exact Docker mount source",engine,
+   data_directory:engine==="mysql"?"/var/lib/mysql":"/var/lib/postgresql/data",
+   mount_type:"volume",measurement_boundary:"immediately before and after the engine batch",
+   sampling_method:"two boundary snapshots only",volume_bytes_at_start:start,volume_bytes_at_end:end,
+   volume_growth_bytes:end-start,container_writable_layer_bytes_at_start:layerStart,
+   container_writable_layer_bytes_at_end:layerEnd,container_writable_layer_growth_bytes:layerEnd-layerStart
+  };
+  run.engines[engine].database_storage_observation=JSON.parse(JSON.stringify(storage));
+  run.engines[engine].batch_memory.database_storage_observation=JSON.parse(JSON.stringify(storage));
+ }
+ assert.equal(validSession(run),true,"valid boundary measurements should pass");
+ const cases=[
+  r=>{r.engines.mysql.database_storage_observation.volume_growth_bytes+=1;},
+  r=>{r.engines.postgresql.database_storage_observation.engine="mysql";},
+  r=>{r.engines.mysql.database_storage_observation.volume_bytes_at_start=-1;},
+  r=>{r.engines.postgresql.database_storage_observation.source="";},
+  r=>{r.engines.mysql.database_storage_observation.container_writable_layer_growth_bytes=0;},
+  r=>{r.engines.mysql.batch_memory.database_storage_observation.volume_growth_bytes+=1;}
+ ];
+ for(const corrupt of cases){
+  const copy=JSON.parse(JSON.stringify(run));corrupt(copy);
+  assert.equal(validSession(copy),false,"corrupt storage evidence must be rejected");
+ }
+ const legacy=sample().runs[0];
+ assert.equal(validSession(legacy),true,"older sessions without storage evidence remain valid");
+});
