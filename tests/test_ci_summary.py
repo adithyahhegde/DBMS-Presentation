@@ -73,6 +73,22 @@ class PairedSummaryTests(unittest.TestCase):
                             "record_type": "measurement", "result_type": "empirical_client_observation", "run_id": metadata["run_id"],
                             "engine": engine, "scale_rows": 1_000_000, "status": "completed", "timing_boundary": metadata["timing_boundary"], "result_validation": json.dumps(evidence)})
 
+    def test_rejects_sum_mismatch_against_preparation_oracle(self):
+        path = self.directory / "mysql-1m.csv"
+        with path.open(newline="", encoding="utf-8") as handle:
+            rows = list(csv.DictReader(handle))
+            fields = list(rows[0])
+        target = next(row for row in rows if row["workload"] == "sum" and row["repetition"] == "2")
+        evidence = json.loads(target["result_validation"])
+        evidence["sum_cents"] = 12344
+        target["result_validation"] = json.dumps(evidence)
+        with path.open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, fieldnames=fields)
+            writer.writeheader()
+            writer.writerows(rows)
+        with self.assertRaisesRegex(ValueError, "result validation evidence"):
+            summarize(self.directory, 1_000_000)
+
     def test_rejects_validation_evidence_from_a_different_repetition(self):
         path = self.directory / "mysql-1m.csv"
         with path.open(newline="", encoding="utf-8") as handle:
