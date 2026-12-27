@@ -12,7 +12,7 @@ class ResultValidationPipelineTests(unittest.TestCase):
 
     def validate(self, row, engine, workload, repetition=1):
         return validate_result_validation(
-            row, engine, workload, repetition, expected_rows=1_000_000, write_rows=10_000
+            row, engine, workload, repetition, expected_rows=1_000_000, write_rows=10_000, expected_sum_cents=12345
         )
 
     def test_select_and_join_require_exact_fetched_row_count(self):
@@ -29,10 +29,15 @@ class ResultValidationPipelineTests(unittest.TestCase):
             self.validate(self.row(dict(good, count_result=999_999)), "mysql", "count")
 
     def test_sum_requires_non_null_result(self):
-        good = {"passed": True, "sum_non_null": True}
+        good = {"passed": True, "sum_non_null": True, "sum_cents": 12345, "expected_sum_match": True}
         self.assertTrue(self.validate(self.row(good), "postgresql", "sum")["passed"])
         with self.assertRaisesRegex(ValueError, "result shape"):
             self.validate(self.row(dict(good, sum_non_null=False)), "postgresql", "sum")
+
+    def test_rejects_sum_mismatch_against_preparation_oracle(self):
+        good = {"passed": True, "sum_non_null": True, "sum_cents": 12344}
+        with self.assertRaisesRegex(ValueError, "result shape"):
+            self.validate(self.row(good), "postgresql", "sum")
 
     def test_writes_require_expected_marked_rows(self):
         for workload in ("insert", "update"):
