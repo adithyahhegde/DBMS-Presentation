@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from decimal import Decimal
 import json
 import os
 import platform
@@ -27,7 +28,7 @@ def parse_bytes(value: str) -> int:
     unit = match.group(2).upper()
     if unit not in UNITS:
         raise ValueError("Unsupported Docker memory unit: " + unit)
-    return int(float(match.group(1)) * UNITS[unit])
+    return int(Decimal(match.group(1)) * UNITS[unit])
 
 
 def parse_memory_usage(value: str) -> tuple[int, int]:
@@ -119,6 +120,44 @@ def docker_stats(container_id: str) -> tuple[int, int]:
     return parse_memory_usage(result.stdout.strip())
 
 
+def memory_sampling_quality(samples: list[dict], requested_interval_seconds: float) -> dict:
+    """Validate each Docker observation and describe cadence without implying continuous capture."""
+    if not isinstance(requested_interval_seconds, (int, float)) or isinstance(requested_interval_seconds, bool):
+        raise ValueError("Requested memory sample interval must be numeric.")
+    if not (0 < requested_interval_seconds < float("inf")):
+        raise ValueError("Requested memory sample interval must be finite and positive.")
+    if not isinstance(samples, list) or len(samples) < 2:
+        raise ValueError("At least two memory samples are required to describe sampling cadence.")
+    elapsed = []
+    limits = set()
+    for sample in samples:
+        if not isinstance(sample, dict):
+            raise ValueError("Each memory sample must be an object.")
+        value = sample.get("elapsed_seconds")
+        usage = sample.get("usage_bytes")
+        limit = sample.get("limit_bytes")
+        if not isinstance(value, (int, float)) or isinstance(value, bool) or not (0 <= value < float("inf")):
+            raise ValueError("Memory sample elapsed times must be finite non-negative numbers.")
+        if not isinstance(usage, int) or isinstance(usage, bool) or usage < 0:
+            raise ValueError("Memory sample usage must be a non-negative integer byte count.")
+        if not isinstance(limit, int) or isinstance(limit, bool) or limit <= 0:
+            raise ValueError("Memory sample limit must be a positive integer byte count.")
+        elapsed.append(float(value))
+        limits.add(limit)
+    if len(limits) != 1:
+        raise ValueError("Container memory limit changed during the engine batch.")
+    gaps = [later - earlier for earlier, later in zip(elapsed, elapsed[1:])]
+    if any(gap <= 0 for gap in gaps):
+        raise ValueError("Memory sample elapsed times must be strictly increasing.")
+    return {
+        "sample_count": len(samples),
+        "requested_interval_seconds": float(requested_interval_seconds),
+        "observed_span_seconds": round(elapsed[-1] - elapsed[0], 3),
+        "minimum_observed_gap_seconds": round(min(gaps), 3),
+        "maximum_observed_gap_seconds": round(max(gaps), 3),
+    }
+
+
 def docker_limits(container_id: str) -> dict:
     result = subprocess.run(
         ["docker", "inspect", "--format", "{{.HostConfig.NanoCpus}} {{.HostConfig.Memory}}", container_id],
@@ -175,7 +214,7 @@ def main() -> int:
             now = time.monotonic()
             if now >= next_sample:
                 usage, limit = docker_stats(args.container_id)
-                samples.append({"elapsed_seconds": round(now - started, 3), "usage_bytes": usage, "limit_bytes": limit})
+                samples.append({"elapsed_seconds": round(time.monotonic() - started, 3), "usage_bytes": usage, "limit_bytes": limit})
                 disk_samples.append(disk_capacity_snapshot("/"))
                 next_sample = now + args.sample_interval
             time.sleep(0.1)
@@ -201,6 +240,8 @@ def main() -> int:
         "container_memory_limit_bytes": peak["limit_bytes"],
         "sample_count": len(samples),
         "sample_interval_seconds": args.sample_interval,
+        "sampling_quality": memory_sampling_quality(samples, args.sample_interval),
+        "peak_definition": "maximum observed Docker stats sample; transient peaks between samples may be missed",
         "scope": "entire engine benchmark batch: data preparation, warm-ups and all measured workloads; not attributable to an individual SQL statement",
         "source": "docker stats .MemUsage on a Linux GitHub-hosted runner; Docker CLI memory usage subtracts cache",
         "started_at": run_started_at,
