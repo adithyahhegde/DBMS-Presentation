@@ -63,6 +63,7 @@ def validate_scale(conn,expected_rows):
 def measure_one(conn,workload,write_rows=10000,expected_rows=None,validation=None,expected_sum_cents=None):
     """Measure one operation and verify its result shape outside the timed boundary."""
     checks={}
+    sum_observed=None
     with conn.cursor() as cur:
         if workload in ("insert","update"):
             cur.execute("DELETE FROM write_probe")
@@ -86,11 +87,19 @@ def measure_one(conn,workload,write_rows=10000,expected_rows=None,validation=Non
             checks["count_result"]=int(observed)
         elif workload=="sum":
             cur.execute("SELECT SUM(sales_amount) FROM sales_order")
-            observed=cur.fetchone()[0]
-            if observed is None: raise RuntimeError("SUM verification failed: sales_amount returned NULL.")
+            sum_observed=cur.fetchone()[0]
+        elif workload=="insert":
+            cur.executemany("INSERT INTO write_probe (probe_id,amount,marker) VALUES (%s,%s,%s)",[(i+write_rows,Decimal("25.00"),1) for i in range(1,write_rows+1)]); conn.commit()
+        elif workload=="update":
+            cur.execute("UPDATE write_probe SET amount=amount+1.25,marker=1 WHERE probe_id<=%s",(write_rows,)); conn.commit()
+        else: raise ValueError("Unknown workload: "+workload)
+        elapsed=(time.perf_counter_ns()-start)/1_000_000
+        if workload=="sum":
+            if sum_observed is None:
+                raise RuntimeError("SUM verification failed: sales_amount returned NULL.")
             checks["sum_non_null"]=True
             if expected_sum_cents is not None:
-                actual_cents=Decimal(str(observed))*100
+                actual_cents=Decimal(str(sum_observed))*100
                 if actual_cents != actual_cents.to_integral_value():
                     raise RuntimeError("SUM verification failed: aggregate has fractional cents.")
                 actual_cents=int(actual_cents)
@@ -98,12 +107,6 @@ def measure_one(conn,workload,write_rows=10000,expected_rows=None,validation=Non
                     raise RuntimeError("SUM verification failed: expected %s cents, got %s cents."%(expected_sum_cents,actual_cents))
                 checks["sum_cents"]=actual_cents
                 checks["expected_sum_match"]=True
-        elif workload=="insert":
-            cur.executemany("INSERT INTO write_probe (probe_id,amount,marker) VALUES (%s,%s,%s)",[(i+write_rows,Decimal("25.00"),1) for i in range(1,write_rows+1)]); conn.commit()
-        elif workload=="update":
-            cur.execute("UPDATE write_probe SET amount=amount+1.25,marker=1 WHERE probe_id<=%s",(write_rows,)); conn.commit()
-        else: raise ValueError("Unknown workload: "+workload)
-        elapsed=(time.perf_counter_ns()-start)/1_000_000
         if workload in ("insert","update"):
             cur.execute("SELECT COUNT(*) FROM write_probe WHERE marker=1")
             actual=cur.fetchone()[0]
