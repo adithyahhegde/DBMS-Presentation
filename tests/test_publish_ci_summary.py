@@ -29,7 +29,7 @@ class PublishSummaryTests(unittest.TestCase):
             workload_summary[engine] = {w: {"mean_ms": 10.0, "result_validation": [{"repetition": i, "passed": True} for i in (1, 2, 3)]} for w in ("select", "join", "count", "sum", "insert", "update")}
         self.data = {"record_type": "paired_run_summary", "result_type": "empirical_client_observation_summary",
             "workflow_run_id": "123", "workflow_run_number": 7, "source_revision": "abc123",
-            "scale_rows": 1_000_000, "claim_boundary": "descriptive", "method": {"repetitions": 3},
+            "scale_rows": 1_000_000, "claim_boundary": "descriptive", "method": {"repetitions": 3, "sum_validation_mode": "prepared_dataset_oracle", "expected_sum_cents": 12345},
             "runner_profile": {
                 "provider": "GitHub-hosted Actions runner", "os": "Linux test", "architecture": "x86_64",
                 "logical_cpu_count": 4, "host_memory_mib": 16000,
@@ -107,6 +107,12 @@ class PublishSummaryTests(unittest.TestCase):
         self.assertEqual(len(result["runs"]), 20)
         self.assertEqual(result["runs"][0]["workflow_run_id"], "123")
 
+
+    def test_rejects_inconsistent_prepared_sum_oracle_evidence(self):
+        self.data["workload_summary"]["mysql"]["sum"]["result_validation"][1]["sum_cents"] = 12344
+        self.summary.write_text(json.dumps(self.data))
+        with self.assertRaisesRegex(ValueError, "Prepared SUM oracle evidence"):
+            publish(self.summary, self.manifest, "https://example.test/run", "https://example.test/artifact")
 
     def test_rejects_missing_per_repetition_result_validation(self):
         del self.data["workload_summary"]["mysql"]["select"]["result_validation"]
