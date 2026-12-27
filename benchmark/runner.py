@@ -189,7 +189,7 @@ def run(args):
             write_progress(progress_path,state)
         report_progress({"phase":"starting","completed_steps":0,"total_steps":len(args.workloads)*(args.warmups+args.repetitions),
                          "completed_measurements":0,"total_measurements":len(args.workloads)*args.repetitions,"percent":0})
-        records=collect_measurements(conn,args.workloads,args.repetitions,args.write_rows,args.warmups,report_progress,expected_rows=args.scale)
+        records=collect_measurements(conn,args.workloads,args.repetitions,args.write_rows,args.warmups,report_progress,expected_rows=args.scale,expected_sum_cents=expected_sum_cents)
         report_progress({"phase":"complete","completed_steps":len(args.workloads)*(args.warmups+args.repetitions),
                          "total_steps":len(args.workloads)*(args.warmups+args.repetitions),
                          "completed_measurements":len(records),"total_measurements":len(records),"percent":100})
