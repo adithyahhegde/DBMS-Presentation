@@ -1090,3 +1090,27 @@ Source reviewed 2026-12-26: https://www.sciencedirect.com/science/article/pii/S1
 - Found a second stale sentence in the same scale report: it referred to nine storage-observed sessions even though the catalogue and projection section correctly reported ten.
 - Updated the regression assertions and aligned the feasibility report, benchmark specification and design record with run #31 / ten storage-observed sessions. Historical run #30 entries in this log remain unchanged as history.
 - No benchmark or deployment was initiated. The correction is on the existing PR branch and requires a fresh CI run before merge.
+
+
+## 2026-12-28 — Run #33 empirical cohort review
+
+### Completed
+- Re-inspected the current main branch and confirmed the latest publication commit was `bf2bfa366a5341866f097cae95d3aac6ec0e1a38`, created by the benchmark publisher after successful workflow run #33.
+- Downloaded and inspected the complete Actions artifact (artifact ID `18000070580`; SHA-256 `05a036ba94b6e2b3014a59a3485749c28331e71c44f395ae518fbd786883575b`).
+- Confirmed both real database engines completed all six statements at 1M with three measured repetitions plus one warm-up; all 36 measured operation-level validation records passed.
+- Recomputed per-statement means and within-run CV from the three raw repetitions. The dashboard's ≤10% CV rule withholds the PostgreSQL/MySQL comparison labels for SUM and UPDATE; the other four statements meet the rule for this cohort.
+- Verified batch-memory samples, sampling spans, data-volume boundary observations, shared runner free-space observations and the 3M/5M preflight artifacts.
+- Updated README and scale-feasibility documentation to the 18 paired / 12 storage-observed catalogue snapshot and added [RUN_33_RESULTS.md](RUN_33_RESULTS.md) with the measured values and limitations.
+
+### Current evidence and constraints
+- Latest successful paired run: #33, workflow ID `52169143701`, source revision `5a994abd6619cb0bcdb8207229ecb6176a977f5a`.
+- 3M preflight is eligible for manual trial review only. It still requires an explicit workflow-dispatch confirmation and two live disk guards before destructive preparation.
+- 5M remains disabled.
+- The Pages workflow still skips deployment when the repository Pages API returns 404. No public deployment is claimed.
+- PostgreSQL's official pgbench guidance cautions against interpreting tests lasting only a few seconds as reliable benchmarks; this fixed-operation classroom protocol remains exploratory despite the three repetitions and validation checks.
+
+### Validation performed
+- Parsed all 11 files from the downloaded run artifact.
+- Independently recomputed six-operation means, sample standard deviations and CV values for both engines from the 36 raw measurements.
+- Cross-checked the report's memory, storage, disk and scale-preflight values against the artifact JSON.
+- No benchmark was dispatched during this documentation update; no new performance measurements were created.
