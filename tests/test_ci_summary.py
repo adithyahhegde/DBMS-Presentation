@@ -22,7 +22,7 @@ class PairedSummaryTests(unittest.TestCase):
                 "driver_version": "test-driver", "scale_rows": 1_000_000,
                 "table_row_counts": {"customer": 5000, "sales_order": 1_000_000, "write_probe_baseline": 10000},
                 "workloads": ["select", "join", "count", "sum", "insert", "update"],
-                "repetitions": 3, "write_rows": 10000, "warmup_repetitions": 1, "expected_sum_cents": 12345,
+                "repetitions": 3, "write_rows": 10000, "warmup_repetitions": 1, "expected_sum_cents": 12345, "sum_validation_mode": "prepared_dataset_oracle",
                 "timing_boundary": "client-observed test boundary", "cache_policy": "not controlled",
                 "source_revision": "abc123", "workflow_run_id": "42", "workflow_run_number": "5",
                 "workflow_run_attempt": "1", "engine_order": "mysql,postgresql",
@@ -214,10 +214,6 @@ class PairedSummaryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "resource summary"):
             summarize(self.directory, 1_000_000)
 
-
-if __name__ == "__main__":
-    unittest.main()
-
     def test_rejects_runner_image_mismatch_between_engine_batches(self):
         path = self.directory / "postgresql-1m.metadata.json"
         data = json.loads(path.read_text())
@@ -225,3 +221,6 @@ if __name__ == "__main__":
         path.write_text(json.dumps(data))
         with self.assertRaisesRegex(ValueError, "runner environment profile"):
             summarize(self.directory, 1_000_000)
+
+if __name__ == "__main__":
+    unittest.main()
