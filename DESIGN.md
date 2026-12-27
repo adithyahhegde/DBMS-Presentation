@@ -68,7 +68,7 @@ The current visual language remains appropriate for a technical research dashboa
 
 ## Current evidence snapshot — 28 December 2026
 
-Current catalogue: 18 paired 1M timing sessions; 12 storage-observed sessions (#16, #17, #18, #25, #26, #27, #28, #29, #30, #31, #32, #33). Latest successful paired run: #33 (workflow run ID 52169143701; source revision `5a994abd6619cb0bcdb8207229ecb6176a977f5a`).
+Current catalogue: 18 paired 1M timing sessions; 12 storage-observed sessions (#16, #17, #18, #25, #26, #27, #28, #29, #30, #31, #32, #33). Latest successful paired run: #33 (workflow run ID 52169143701).
 
 Run #33 used PostgreSQL 17.12 and MySQL 8.4.13 on the same ephemeral GitHub-hosted Ubuntu 26 runner, sequentially, with each database container limited to 2 CPU cores and 8 GiB memory. One untimed warm-up and three measured repetitions were completed for each of six statements. All 36 measured repetitions passed operation-level result validation.
 
