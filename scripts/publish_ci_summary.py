@@ -20,6 +20,17 @@ def publish(summary_path: Path, manifest_path: Path, run_url: str, artifact_url:
         raise ValueError("Expected exactly MySQL and PostgreSQL")
     if set(summary.get("workload_summary", {})) != set(ENGINES):
         raise ValueError("Missing engine workload summaries")
+    method = summary.get("method")
+    if not isinstance(method, dict):
+        raise ValueError("Missing benchmark method metadata")
+    sum_mode = method.get("sum_validation_mode")
+    expected_sum_cents = method.get("expected_sum_cents")
+    if sum_mode not in ("prepared_dataset_oracle", "external_dataset_non_null_only"):
+        raise ValueError("Missing or unsupported SUM validation mode")
+    if sum_mode == "prepared_dataset_oracle" and (not isinstance(expected_sum_cents, int) or isinstance(expected_sum_cents, bool) or expected_sum_cents < 0):
+        raise ValueError("Prepared SUM oracle must be a non-negative integer number of cents")
+    if sum_mode == "external_dataset_non_null_only" and expected_sum_cents is not None:
+        raise ValueError("External SUM validation must not claim a preparation oracle")
     profile = summary.get("runner_profile")
     if not isinstance(profile, dict) or profile.get("provider") != "GitHub-hosted Actions runner":
         raise ValueError("Missing normalized runner profile")
@@ -39,6 +50,12 @@ def publish(summary_path: Path, manifest_path: Path, run_url: str, artifact_url:
             validation = summary["workload_summary"][engine][workload].get("result_validation")
             if not isinstance(validation, list) or len(validation) != 3 or any(not isinstance(item, dict) or item.get("passed") is not True or item.get("repetition") != index for index, item in enumerate(validation, 1)):
                 raise ValueError(f"Missing or failed per-repetition result validation for {engine}/{workload}")
+            if workload == "sum":
+                if sum_mode == "prepared_dataset_oracle":
+                    if any(item.get("sum_non_null") is not True or item.get("sum_cents") != expected_sum_cents or item.get("expected_sum_match") is not True for item in validation):
+                        raise ValueError(f"Prepared SUM oracle evidence is missing or inconsistent for {engine}")
+                elif any(item.get("sum_non_null") is not True or "sum_cents" in item or "expected_sum_match" in item for item in validation):
+                    raise ValueError(f"External SUM evidence overstates preparation validation for {engine}")
             value = summary["workload_summary"][engine][workload].get("mean_ms")
             if not isinstance(value, (int, float)) or isinstance(value, bool) or value <= 0:
                 raise ValueError(f"Invalid mean for {engine}/{workload}")
