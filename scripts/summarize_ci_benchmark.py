@@ -278,7 +278,7 @@ def summarize(directory: Path, scale: int) -> tuple[dict, list[dict]]:
     runs = {engine: validate_engine(directory, engine, scale) for engine in EXPECTED_ENGINES}
     mysql_meta, mysql_rows, _ = runs["mysql"]
     pg_meta, pg_rows, _ = runs["postgresql"]
-    shared_fields = ("source_revision", "workflow_run_id", "workflow_run_number", "workflow_run_attempt", "scale_rows", "repetitions", "warmup_repetitions", "write_rows", "timing_boundary")
+    shared_fields = ("source_revision", "workflow_run_id", "workflow_run_number", "workflow_run_attempt", "scale_rows", "repetitions", "warmup_repetitions", "write_rows", "expected_sum_cents", "sum_validation_mode", "timing_boundary")
     for field in shared_fields:
         if mysql_meta.get(field) != pg_meta.get(field):
             raise ValueError(f"Paired runs disagree on {field}")
