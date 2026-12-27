@@ -115,3 +115,8 @@ The workflow concurrency group uses GitHub Actions queue mode so additional benc
 ### Docker byte-unit parsing
 
 Docker-reported memory strings are converted with decimal arithmetic before scaling to integer bytes. This avoids binary floating-point rounding for large fractional-unit values; fractional bytes are truncated only at the final integer-byte boundary.
+
+
+## Memory sampler implementation note
+
+The CI wrapper keeps one `docker stats --format "{{.MemUsage}}"` stream open for the engine batch and timestamps each line as it arrives. This avoids serializing a new `docker stats --no-stream` process and daemon request with every observation. A final one-shot observation is taken after the benchmark process exits. The recorded cadence is still measured from observed line-arrival timestamps; it is not a hard real-time guarantee, and transient peaks between daemon updates may be missed. On Linux, Docker CLI memory usage subtracts cache. The sampling-mode field in the resource metadata identifies the streaming method; host-disk samples are taken on those same stream updates plus the boundary observations.
