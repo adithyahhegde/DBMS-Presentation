@@ -126,6 +126,18 @@ class PublishSummaryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Missing or failed per-repetition result validation"):
             publish(self.summary, self.manifest, "https://example.test/run", "https://example.test/artifact")
 
+    def test_rejects_missing_memory_sampling_quality(self):
+        self.data["engines"]["mysql"]["batch_memory"].pop("sampling_quality")
+        self.summary.write_text(json.dumps(self.data))
+        with self.assertRaisesRegex(ValueError, "sampling quality"):
+            publish(self.summary, self.manifest, "https://example.test/run", "https://example.test/artifact")
+
+    def test_rejects_memory_peak_claim_without_sampling_caveat(self):
+        self.data["engines"]["postgresql"]["batch_memory"]["peak_definition"] = "absolute peak"
+        self.summary.write_text(json.dumps(self.data))
+        with self.assertRaisesRegex(ValueError, "peak definition"):
+            publish(self.summary, self.manifest, "https://example.test/run", "https://example.test/artifact")
+
     def test_publishes_runner_profile_for_environment_comparison(self):
         result = publish(self.summary, self.manifest, "https://example.test/run", "https://example.test/artifact")
         self.assertEqual(result["runs"][0]["runner_profile"]["runner_image_version"], "20261201.1")

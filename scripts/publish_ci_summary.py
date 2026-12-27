@@ -62,6 +62,22 @@ def publish(summary_path: Path, manifest_path: Path, run_url: str, artifact_url:
         memory = summary["engines"][engine].get("batch_memory", {})
         if memory.get("metric") != "peak_database_container_memory_bytes" or not isinstance(memory.get("peak_usage_bytes"), int) or memory["peak_usage_bytes"] <= 0:
             raise ValueError(f"Missing batch memory observation for {engine}")
+        sample_count = memory.get("sample_count")
+        interval = memory.get("sample_interval_seconds")
+        quality = memory.get("sampling_quality")
+        if not isinstance(sample_count, int) or isinstance(sample_count, bool) or sample_count < 2:
+            raise ValueError(f"Invalid batch memory sample count for {engine}")
+        if not isinstance(interval, (int, float)) or isinstance(interval, bool) or not math.isfinite(interval) or interval < 0.5:
+            raise ValueError(f"Invalid requested memory sample interval for {engine}")
+        if not isinstance(quality, dict) or quality.get("requested_interval_seconds") != interval:
+            raise ValueError(f"Missing or inconsistent memory sampling quality for {engine}")
+        gap_values = [quality.get("observed_span_seconds"), quality.get("minimum_observed_gap_seconds"), quality.get("maximum_observed_gap_seconds")]
+        if any(not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(value) or value <= 0 for value in gap_values):
+            raise ValueError(f"Invalid observed memory sample cadence for {engine}")
+        if quality["maximum_observed_gap_seconds"] < quality["minimum_observed_gap_seconds"] or quality["observed_span_seconds"] < quality["maximum_observed_gap_seconds"]:
+            raise ValueError(f"Inconsistent observed memory sample cadence for {engine}")
+        if memory.get("peak_definition") != "maximum observed Docker stats sample; transient peaks between samples may be missed":
+            raise ValueError(f"Memory peak definition is missing or overstated for {engine}")
         disk = summary["engines"][engine].get("host_disk_observation")
         if not isinstance(disk, dict) or disk.get("metric") != "host_root_filesystem_free_bytes":
             raise ValueError(f"Missing host disk observation for {engine}")
