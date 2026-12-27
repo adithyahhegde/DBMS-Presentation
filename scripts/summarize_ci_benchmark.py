@@ -52,6 +52,34 @@ def normalize_runner_profile(hosted_runner: object, root_filesystem_total_bytes:
     }
 
 
+def validate_result_validation(row: dict, engine: str, workload: str, repetition: int, expected_rows: int, write_rows: int, expected_sum_cents: int | None = None) -> dict:
+    """Require per-repetition correctness evidence for each operation."""
+    try:
+        evidence = json.loads(row.get("result_validation", ""))
+    except (TypeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"{engine}/{workload}: result validation is missing or invalid JSON") from exc
+    if not isinstance(evidence, dict) or evidence.get("passed") is not True:
+        raise ValueError(f"{engine}/{workload}: result validation did not pass")
+    evidence_repetition = evidence.get("repetition")
+    if not isinstance(evidence_repetition, int) or isinstance(evidence_repetition, bool) or evidence_repetition != repetition:
+        raise ValueError(f"{engine}/{workload}: result validation repetition does not match the measurement row")
+    if workload in ("select", "join"):
+        valid = evidence.get("rows_fetched") == expected_rows and evidence.get("expected_rows_match") is True
+    elif workload == "count":
+        valid = evidence.get("count_result") == expected_rows and evidence.get("expected_rows_match") is True
+    elif workload == "sum":
+        if expected_sum_cents is None:
+            valid = evidence.get("sum_non_null") is True and "sum_cents" not in evidence and "expected_sum_match" not in evidence
+        else:
+            valid = (evidence.get("sum_non_null") is True
+                     and evidence.get("sum_cents") == expected_sum_cents
+                     and evidence.get("expected_sum_match") is True)
+    else:
+        valid = evidence.get("verified_write_rows") == write_rows
+    if not valid:
+        raise ValueError(f"{engine}/{workload}: result validation evidence does not match the expected result shape")
+    return evidence
+
 def validate_engine(directory: Path, engine: str, scale: int) -> tuple[dict, list[dict], dict]:
     stem = f"{engine}-{scale // 1_000_000}m"
     metadata = read_json(directory / f"{stem}.metadata.json")
@@ -73,18 +101,22 @@ def validate_engine(directory: Path, engine: str, scale: int) -> tuple[dict, lis
         raise ValueError(f"{engine}: exact engine and driver versions are required")
     if metadata.get("table_row_counts", {}).get("sales_order") != scale:
         raise ValueError(f"{engine}: sales_order row count does not match requested scale")
-    if metadata.get("table_row_counts", {}).get("write_probe_baseline") != metadata.get("write_rows"):
+    write_rows = metadata.get("write_rows")
+    if not isinstance(write_rows, int) or isinstance(write_rows, bool) or write_rows <= 0:
+        raise ValueError(f"{engine}: expected write batch size must be a positive integer")
+    if metadata.get("table_row_counts", {}).get("write_probe_baseline") != write_rows:
         raise ValueError(f"{engine}: write-probe baseline does not match metadata")
     if not metadata.get("source_revision") or not metadata.get("workflow_run_id"):
         raise ValueError(f"{engine}: source revision and workflow run ID are required")
     normalize_runner_profile(metadata.get("hosted_runner"), metadata.get("host_disk_observation", {}).get("total_bytes_at_start") if isinstance(metadata.get("host_disk_observation"), dict) else None)
 
-    required = {"workload", "repetition", "duration_ms", "record_type", "result_type", "run_id", "engine", "scale_rows", "status", "timing_boundary"}
+    required = {"workload", "repetition", "duration_ms", "record_type", "result_type", "run_id", "engine", "scale_rows", "status", "timing_boundary", "result_validation"}
     if not rows or not required.issubset(rows[0]):
         raise ValueError(f"{engine}: measurement CSV is empty or missing required columns")
     if len(rows) != len(EXPECTED_WORKLOADS) * EXPECTED_REPETITIONS:
         raise ValueError(f"{engine}: expected 18 measurement rows, found {len(rows)}")
     counts = {workload: 0 for workload in EXPECTED_WORKLOADS}
+    validation_by_workload = {workload: [] for workload in EXPECTED_WORKLOADS}
     seen = set()
     for row in rows:
         workload = row["workload"]
@@ -106,6 +138,13 @@ def validate_engine(directory: Path, engine: str, scale: int) -> tuple[dict, lis
             raise ValueError(f"{engine}: measurement provenance does not match metadata")
         if row["timing_boundary"] != metadata.get("timing_boundary"):
             raise ValueError(f"{engine}: timing boundary differs from run metadata")
+        expected_sum_cents = metadata.get("expected_sum_cents")
+        if expected_sum_cents is not None and (not isinstance(expected_sum_cents, int) or isinstance(expected_sum_cents, bool) or expected_sum_cents < 0):
+            raise ValueError(f"{engine}: prepared SUM oracle must be a non-negative integer number of cents")
+        expected_sum_mode = "prepared_dataset_oracle" if expected_sum_cents is not None else "external_dataset_non_null_only"
+        if metadata.get("sum_validation_mode") != expected_sum_mode:
+            raise ValueError(f"{engine}: SUM validation mode does not match the available preparation oracle")
+        validation_by_workload[workload].append({"repetition": repetition, **validate_result_validation(row, engine, workload, repetition, scale, write_rows, expected_sum_cents)})
         seen.add((workload, repetition))
         counts[workload] += 1
     if any(count != EXPECTED_REPETITIONS for count in counts.values()):
@@ -167,6 +206,7 @@ def validate_engine(directory: Path, engine: str, scale: int) -> tuple[dict, lis
         raise ValueError(f"{engine}: database storage measurement boundary is unclear")
     if resources.get("database_storage_observation") != storage:
         raise ValueError(f"{engine}: resource summary database storage observation does not match run metadata")
+    resources["result_validation"] = {workload: sorted(items, key=lambda item: item["repetition"]) for workload, items in validation_by_workload.items()}
     return metadata, rows, resources
 
 
@@ -241,7 +281,7 @@ def summarize(directory: Path, scale: int) -> tuple[dict, list[dict]]:
     runs = {engine: validate_engine(directory, engine, scale) for engine in EXPECTED_ENGINES}
     mysql_meta, mysql_rows, _ = runs["mysql"]
     pg_meta, pg_rows, _ = runs["postgresql"]
-    shared_fields = ("source_revision", "workflow_run_id", "workflow_run_number", "workflow_run_attempt", "scale_rows", "repetitions", "warmup_repetitions", "write_rows", "timing_boundary")
+    shared_fields = ("source_revision", "workflow_run_id", "workflow_run_number", "workflow_run_attempt", "scale_rows", "repetitions", "warmup_repetitions", "write_rows", "expected_sum_cents", "sum_validation_mode", "timing_boundary")
     for field in shared_fields:
         if mysql_meta.get(field) != pg_meta.get(field):
             raise ValueError(f"Paired runs disagree on {field}")
@@ -269,9 +309,9 @@ def summarize(directory: Path, scale: int) -> tuple[dict, list[dict]]:
             mean = statistics.mean(values)
             median = statistics.median(values)
             stdev = statistics.stdev(values)
-            item = {"engine": engine, "workload": workload, "repetitions_ms": values, "mean_ms": round(mean, 3), "median_ms": round(median, 3), "sample_stdev_ms": round(stdev, 3), "min_ms": round(min(values), 3), "max_ms": round(max(values), 3), "coefficient_of_variation_pct": round(stdev / mean * 100, 2) if mean else None}
+            item = {"engine": engine, "workload": workload, "repetitions_ms": values, "result_validation": runs[engine][2]["result_validation"][workload], "mean_ms": round(mean, 3), "median_ms": round(median, 3), "sample_stdev_ms": round(stdev, 3), "min_ms": round(min(values), 3), "max_ms": round(max(values), 3), "coefficient_of_variation_pct": round(stdev / mean * 100, 2) if mean else None}
             by_engine[engine][workload] = item
-            detail_rows.append({k: v for k, v in item.items() if k != "repetitions_ms"} | {"mysql_over_postgresql_mean_ratio": None, "lower_mean_engine": None})
+            detail_rows.append({k: v for k, v in item.items() if k not in ("repetitions_ms", "result_validation")} | {"result_validation_passed": all(check.get("passed") is True for check in item["result_validation"]), "result_validation_evidence_json": json.dumps(item["result_validation"], sort_keys=True), "mysql_over_postgresql_mean_ratio": None, "lower_mean_engine": None})
     comparisons = []
     for workload in EXPECTED_WORKLOADS:
         mysql_mean = by_engine["mysql"][workload]["mean_ms"]
@@ -292,9 +332,10 @@ def summarize(directory: Path, scale: int) -> tuple[dict, list[dict]]:
         "source_revision": mysql_meta["source_revision"],
         "runner_profile": mysql_runner_profile,
         "scale_rows": scale,
-        "engines": {engine: {"version": runs[engine][0]["engine_version"], "driver_version": runs[engine][0]["driver_version"], "run_id": runs[engine][0]["run_id"], "engine_order": runs[engine][0]["engine_order"], "batch_memory": runs[engine][2], "host_disk_observation": runs[engine][0]["host_disk_observation"], "database_storage_observation": runs[engine][0]["database_storage_observation"]} for engine in EXPECTED_ENGINES},
-        "method": {"repetitions": EXPECTED_REPETITIONS, "warmups": 1, "timing_boundary": mysql_meta["timing_boundary"], "cache_policy": mysql_meta["cache_policy"], "schema": "simplified customer/sales_order/write_probe", "memory_scope": "Peak database-container memory across the entire engine batch; not attributable to individual workloads."},
+        "engines": {engine: {"version": runs[engine][0]["engine_version"], "driver_version": runs[engine][0]["driver_version"], "run_id": runs[engine][0]["run_id"], "engine_order": runs[engine][0]["engine_order"], "batch_memory": {key: value for key, value in runs[engine][2].items() if key != "result_validation"}, "host_disk_observation": runs[engine][0]["host_disk_observation"], "database_storage_observation": runs[engine][0]["database_storage_observation"]} for engine in EXPECTED_ENGINES},
+        "method": {"repetitions": EXPECTED_REPETITIONS, "warmups": 1, "write_rows": int(mysql_meta.get("write_rows", 0)), "sum_validation_mode": "prepared_dataset_oracle" if mysql_meta.get("expected_sum_cents") is not None else "external_dataset_non_null_only", "expected_sum_cents": mysql_meta.get("expected_sum_cents"), "timing_boundary": mysql_meta["timing_boundary"], "cache_policy": mysql_meta["cache_policy"], "schema": "simplified customer/sales_order/write_probe", "memory_scope": "Peak database-container memory across the entire engine batch; not attributable to individual workloads."},
         "workload_summary": by_engine,
+        "result_validation_contract": "per-repetition result-shape checks; not a row-by-row content equivalence audit",
         "paired_descriptive_comparison": comparisons,
         "interpretation_warning": "Do not infer a universal winner. This is one run, database defaults differ, cache state is uncontrolled, and measured timing includes full client fetch for SELECT/JOIN and commit for writes.",
         "scale_guard_evidence": guard_evidence
