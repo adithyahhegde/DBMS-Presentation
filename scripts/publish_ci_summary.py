@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Publish a validated paired-run summary into the static dashboard catalogue."""
 from __future__ import annotations
-import argparse, json
+import argparse, json, math
 from pathlib import Path
 
 ENGINES = ("mysql", "postgresql")
