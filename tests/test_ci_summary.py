@@ -22,7 +22,7 @@ class PairedSummaryTests(unittest.TestCase):
                 "driver_version": "test-driver", "scale_rows": 1_000_000,
                 "table_row_counts": {"customer": 5000, "sales_order": 1_000_000, "write_probe_baseline": 10000},
                 "workloads": ["select", "join", "count", "sum", "insert", "update"],
-                "repetitions": 3, "write_rows": 10000, "warmup_repetitions": 1,
+                "repetitions": 3, "write_rows": 10000, "warmup_repetitions": 1, "expected_sum_cents": 12345, "sum_validation_mode": "prepared_dataset_oracle",
                 "timing_boundary": "client-observed test boundary", "cache_policy": "not controlled",
                 "source_revision": "abc123", "workflow_run_id": "42", "workflow_run_number": "5",
                 "workflow_run_attempt": "1", "engine_order": "mysql,postgresql",
@@ -56,13 +56,97 @@ class PairedSummaryTests(unittest.TestCase):
                 "database_storage_observation": metadata["database_storage_observation"]}
             (self.directory / f"{stem}.resources.json").write_text(json.dumps(resources))
             with (self.directory / f"{stem}.csv").open("w", newline="") as f:
-                writer = csv.DictWriter(f, fieldnames=["workload", "repetition", "duration_ms", "record_type", "result_type", "run_id", "engine", "scale_rows", "status", "timing_boundary"])
+                writer = csv.DictWriter(f, fieldnames=["workload", "repetition", "duration_ms", "record_type", "result_type", "run_id", "engine", "scale_rows", "status", "timing_boundary", "result_validation"])
                 writer.writeheader()
                 for index, workload in enumerate(metadata["workloads"], 1):
                     for repetition, duration in enumerate((index * 10, index * 10 + 1, index * 10 + 2), 1):
+                        evidence = {"passed": True, "repetition": repetition}
+                        if workload in ("select", "join"):
+                            evidence.update({"rows_fetched": 1_000_000, "expected_rows_match": True})
+                        elif workload == "count":
+                            evidence.update({"count_result": 1_000_000, "expected_rows_match": True})
+                        elif workload == "sum":
+                            evidence.update({"sum_non_null": True, "sum_cents": 12345, "expected_sum_match": True})
+                        else:
+                            evidence["verified_write_rows"] = 10000
                         writer.writerow({"workload": workload, "repetition": repetition, "duration_ms": duration * (1 if engine == "postgresql" else 2),
                             "record_type": "measurement", "result_type": "empirical_client_observation", "run_id": metadata["run_id"],
-                            "engine": engine, "scale_rows": 1_000_000, "status": "completed", "timing_boundary": metadata["timing_boundary"]})
+                            "engine": engine, "scale_rows": 1_000_000, "status": "completed", "timing_boundary": metadata["timing_boundary"], "result_validation": json.dumps(evidence)})
+
+    def test_rejects_different_preparation_oracles_between_engines(self):
+        # Keep PostgreSQL's own SUM evidence internally valid so the paired
+        # metadata comparison, rather than row-level validation, is exercised.
+        path = self.directory / "postgresql-1m.metadata.json"
+        metadata = json.loads(path.read_text(encoding="utf-8"))
+        metadata["expected_sum_cents"] = 12346
+        path.write_text(json.dumps(metadata), encoding="utf-8")
+
+        csv_path = self.directory / "postgresql-1m.csv"
+        with csv_path.open(newline="", encoding="utf-8") as handle:
+            rows = list(csv.DictReader(handle))
+            fields = list(rows[0])
+        for row in rows:
+            if row["workload"] == "sum":
+                evidence = json.loads(row["result_validation"])
+                evidence["sum_cents"] = 12346
+                row["result_validation"] = json.dumps(evidence)
+        with csv_path.open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, fieldnames=fields)
+            writer.writeheader()
+            writer.writerows(rows)
+
+        with self.assertRaisesRegex(ValueError, "Paired runs disagree on expected_sum_cents"):
+            summarize(self.directory, 1_000_000)
+
+    def test_rejects_sum_validation_mode_that_disagrees_with_oracle_presence(self):
+        for engine in ("mysql", "postgresql"):
+            path = self.directory / f"{engine}-1m.metadata.json"
+            metadata = json.loads(path.read_text(encoding="utf-8"))
+            metadata["sum_validation_mode"] = "external_dataset_non_null_only"
+            path.write_text(json.dumps(metadata), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "SUM validation mode does not match"):
+            summarize(self.directory, 1_000_000)
+
+    def test_rejects_sum_mismatch_against_preparation_oracle(self):
+        path = self.directory / "mysql-1m.csv"
+        with path.open(newline="", encoding="utf-8") as handle:
+            rows = list(csv.DictReader(handle))
+            fields = list(rows[0])
+        target = next(row for row in rows if row["workload"] == "sum" and row["repetition"] == "2")
+        evidence = json.loads(target["result_validation"])
+        evidence["sum_cents"] = 12344
+        target["result_validation"] = json.dumps(evidence)
+        with path.open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, fieldnames=fields)
+            writer.writeheader()
+            writer.writerows(rows)
+        with self.assertRaisesRegex(ValueError, "result validation evidence"):
+            summarize(self.directory, 1_000_000)
+
+    def test_rejects_validation_evidence_from_a_different_repetition(self):
+        path = self.directory / "mysql-1m.csv"
+        with path.open(newline="", encoding="utf-8") as handle:
+            rows = list(csv.DictReader(handle))
+            fields = list(rows[0])
+        target = next(row for row in rows if row["workload"] == "select" and row["repetition"] == "2")
+        evidence = json.loads(target["result_validation"])
+        evidence["repetition"] = 1
+        target["result_validation"] = json.dumps(evidence)
+        with path.open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, fieldnames=fields)
+            writer.writeheader()
+            writer.writerows(rows)
+        with self.assertRaisesRegex(ValueError, "repetition does not match"):
+            summarize(self.directory, 1_000_000)
+
+    def test_rejects_zero_write_batch_metadata(self):
+        path = self.directory / "mysql-1m.metadata.json"
+        metadata = json.loads(path.read_text(encoding="utf-8"))
+        metadata["write_rows"] = 0
+        metadata["table_row_counts"]["write_probe_baseline"] = 0
+        path.write_text(json.dumps(metadata), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "write batch size must be a positive integer"):
+            summarize(self.directory, 1_000_000)
 
     def test_summarizes_exact_paired_measurements(self):
         summary, rows = summarize(self.directory, 1_000_000)
@@ -147,10 +231,6 @@ class PairedSummaryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "resource summary"):
             summarize(self.directory, 1_000_000)
 
-
-if __name__ == "__main__":
-    unittest.main()
-
     def test_rejects_runner_image_mismatch_between_engine_batches(self):
         path = self.directory / "postgresql-1m.metadata.json"
         data = json.loads(path.read_text())
@@ -158,3 +238,6 @@ if __name__ == "__main__":
         path.write_text(json.dumps(data))
         with self.assertRaisesRegex(ValueError, "runner environment profile"):
             summarize(self.directory, 1_000_000)
+
+if __name__ == "__main__":
+    unittest.main()
