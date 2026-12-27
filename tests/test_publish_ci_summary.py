@@ -145,8 +145,9 @@ class PublishSummaryTests(unittest.TestCase):
             publish(self.summary, self.manifest, "https://example.test/run", "https://example.test/artifact")
 
     def test_rejects_impossible_memory_sample_cadence(self):
-        quality = self.data["engines"]["postgresql"]["batch_memory"]["sampling_quality"]
-        quality["sample_count"] = 20
+        memory = self.data["engines"]["postgresql"]["batch_memory"]
+        memory["sample_count"] = 20
+        memory["sampling_quality"]["sample_count"] = 20
         self.summary.write_text(json.dumps(self.data))
         with self.assertRaisesRegex(ValueError, "cannot describe the same observation sequence"):
             publish(self.summary, self.manifest, "https://example.test/run", "https://example.test/artifact")

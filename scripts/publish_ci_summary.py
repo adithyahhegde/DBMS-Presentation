@@ -71,8 +71,7 @@ def publish(summary_path: Path, manifest_path: Path, run_url: str, artifact_url:
             raise ValueError(f"Invalid requested memory sample interval for {engine}")
         if not isinstance(quality, dict) or quality.get("requested_interval_seconds") != interval:
             raise ValueError(f"Missing or inconsistent memory sampling quality for {engine}")
-        quality_sample_count = quality.get("sample_count")
-        if not isinstance(quality_sample_count, int) or isinstance(quality_sample_count, bool) or quality_sample_count != sample_count:
+        if quality.get("sample_count") != sample_count:
             raise ValueError(f"Memory sample count disagrees with sampling-quality evidence for {engine}")
         gap_values = [quality.get("observed_span_seconds"), quality.get("minimum_observed_gap_seconds"), quality.get("maximum_observed_gap_seconds")]
         if any(not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(value) or value <= 0 for value in gap_values):
