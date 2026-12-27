@@ -4,11 +4,18 @@ function formatMs(value){return Number(value).toLocaleString("en-IN",{maximumFra
 const WITHIN_RUN_CV_LIMIT_PCT=10;
 function withinRunCv(run,engine,workload){const values=run?.workload_summary?.[engine]?.[workload]?.repetitions_ms;if(!Array.isArray(values)||values.length<2)return null;const mean=values.reduce((sum,value)=>sum+value,0)/values.length;if(!(mean>0))return null;const variance=values.reduce((sum,value)=>sum+(value-mean)**2,0)/(values.length-1);return Math.sqrt(variance)/mean*100;}
 function comparisonQuality(run,workload){const cvs=ENGINES.map(engine=>withinRunCv(run,engine,workload));if(run?.method?.repetitions!==3||cvs.some(value=>value===null))return {eligible:false,cvs,label:"Withheld · three repetitions required"};if(cvs.some(value=>value>WITHIN_RUN_CV_LIMIT_PCT))return {eligible:false,cvs,label:"Withheld · CV > 10%"};return {eligible:true,cvs,label:"Comparable"};}
-function validResultEvidence(check,workload,scale,writeRows,repetition){
+function validResultEvidence(check,workload,scale,writeRows,repetition,method){
  if(!check||typeof check!=="object"||check.passed!==true||check.repetition!==repetition)return false;
  if(workload==="select"||workload==="join")return Number.isSafeInteger(check.rows_fetched)&&check.rows_fetched===scale&&check.expected_rows_match===true;
  if(workload==="count")return Number.isSafeInteger(check.count_result)&&check.count_result===scale&&check.expected_rows_match===true;
- if(workload==="sum")return check.sum_non_null===true;
+ if(workload==="sum"){
+  if(check.sum_non_null!==true)return false;
+  if(method.sum_validation_mode==="prepared_dataset_oracle")
+   return Number.isSafeInteger(method.expected_sum_cents)&&method.expected_sum_cents>=0&&Number.isSafeInteger(check.sum_cents)&&check.sum_cents===method.expected_sum_cents&&check.expected_sum_match===true;
+  if(method.sum_validation_mode==="external_dataset_non_null_only")
+   return !Object.hasOwn(check,"sum_cents")&&!Object.hasOwn(check,"expected_sum_match");
+  return false;
+ }
  if(workload==="insert"||workload==="update")return Number.isSafeInteger(writeRows)&&writeRows>0&&Number.isSafeInteger(check.verified_write_rows)&&check.verified_write_rows===writeRows;
  return false;
 }
@@ -49,7 +56,7 @@ function validSession(run){
   if(!summary||Object.keys(summary).length!==WORKLOADS.length||!WORKLOADS.every(workload=>Object.hasOwn(summary,workload)))return false;
   for(const workload of WORKLOADS){
    const item=summary[workload],values=item?.repetitions_ms,mean=item?.mean_ms;
-   if(item?.result_validation!==undefined&&(!Array.isArray(item.result_validation)||item.result_validation.length!==method.repetitions||!Number.isSafeInteger(method.write_rows)||method.write_rows<=0||item.result_validation.some((check,index)=>!validResultEvidence(check,workload,run.scale_rows,method.write_rows,index+1))))return false;
+   if(item?.result_validation!==undefined&&(!Array.isArray(item.result_validation)||item.result_validation.length!==method.repetitions||!Number.isSafeInteger(method.write_rows)||method.write_rows<=0||item.result_validation.some((check,index)=>!validResultEvidence(check,workload,run.scale_rows,method.write_rows,index+1,method))))return false;
    if(!Array.isArray(values)||values.length!==method.repetitions||
       !values.every(value=>typeof value==="number"&&Number.isFinite(value)&&value>0)||
       typeof mean!=="number"||!Number.isFinite(mean)||mean<=0)return false;
