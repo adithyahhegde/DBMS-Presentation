@@ -48,7 +48,7 @@ class ReplicationMatrixTests(unittest.TestCase):
         self.assertNotIn("full validation", self.matrix.lower())
 
     def test_matrix_is_reachable_from_dashboard_and_project_docs(self):
-        self.assertIn('href="REPLICATION_MATRIX.md"', self.dashboard)
+        self.assertIn('href="https://github.com/adithyahhegde/DBMS-Presentation/blob/main/REPLICATION_MATRIX.md"', self.dashboard)
         self.assertIn("paper-to-lab replication matrix", self.dashboard.lower())
         self.assertIn("[REPLICATION_MATRIX.md](REPLICATION_MATRIX.md)", self.readme)
         self.assertIn("REPLICATION_MATRIX.md", (ROOT / "DESIGN.md").read_text())
