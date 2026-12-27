@@ -31,6 +31,8 @@ class RunnerTests(unittest.TestCase):
         c=Connection()
         prepare(c,"postgresql",10,batch_size=5,write_rows=3)
         self.assertEqual([row[0] for row in c.c.batches[-1]],[1,2,3])
+        from decimal import Decimal
+        self.assertTrue(all(isinstance(row[1],Decimal) and row[1] == Decimal("10.00") for row in c.c.batches[-1]))
 
     def test_mysql_analyze_result_set_is_consumed(self):
         c=Connection()
@@ -63,7 +65,11 @@ class RunnerTests(unittest.TestCase):
         c=Connection()
         measure_one(c,"insert",3)
         self.assertEqual([row[0] for row in c.c.batches[0]],[1,2,3])
+        from decimal import Decimal
+        self.assertTrue(all(isinstance(row[1],Decimal) and row[1] == Decimal("10.00") for row in c.c.batches[0]))
         self.assertEqual([row[0] for row in c.c.batches[1]],[4,5,6])
+        from decimal import Decimal
+        self.assertTrue(all(isinstance(row[1],Decimal) and row[1] == Decimal("25.00") for row in c.c.batches[1]))
 
     def test_failed_write_verification_surfaces(self):
         with self.assertRaises(RuntimeError):
