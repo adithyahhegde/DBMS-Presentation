@@ -1114,3 +1114,19 @@ Source reviewed 2026-12-26: https://www.sciencedirect.com/science/article/pii/S1
 - Independently recomputed six-operation means, sample standard deviations and CV values for both engines from the 36 raw measurements.
 - Cross-checked the report's memory, storage, disk and scale-preflight values against the artifact JSON.
 - No benchmark was dispatched during this documentation update; no new performance measurements were created.
+
+
+## 2026-12-28 — Run #33 evidence synchronization and CI regression repair
+
+### Completed
+- Inspected the latest main commit, run #33's successful Actions job and artifact metadata, the current catalogue, documentation and failing CI logs.
+- Confirmed run #33 completed against PostgreSQL 17.12 and MySQL 8.4.13: six measured statements, three repetitions each, and 36 passing operation-validation records.
+- Synchronized the README, benchmark specification, scale-feasibility report and design record to the current run #33 catalogue snapshot. Corrected the scale report's storage-session count and preflight run reference.
+- Replaced stale run #32 identifiers in documentation evidence tests and the Node catalogue test. CV assertions now read the current published values instead of pinning old run-specific values.
+- Updated the Chromium catalogue test to check all six operation CV values from the newest catalogue session.
+
+### CI failure evidence
+- The post-run #33 main-branch Chromium workflow failed because one assertion still expected an older UPDATE CV of 38.17%; run #33 correctly publishes PostgreSQL UPDATE CV 16.63%.
+- The first PR #37 CI attempt also exposed stale Node and Python documentation assertions for run #32, its workflow ID and the old 3M preflight wording.
+- These browser, Node and documentation expectations have been repaired on PR #37. Fresh CI workflows are running; they are not yet claimed as passed.
+- No benchmark was dispatched by this repair. No 3M experiment was started; 5M remains disabled.

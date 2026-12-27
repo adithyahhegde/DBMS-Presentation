@@ -16,15 +16,15 @@ Database storage is measured with two boundary snapshots of the exact Docker dat
 
 ## Current catalogue snapshot
 
-Current catalogue: 18 paired 1M timing sessions; 12 storage-observed sessions (#16, #17, #18, #25, #26, #27, #28, #29, #30, #31, #32, #33). Latest successful paired run: #33 (workflow run ID 52169143701; source revision `5a994abd6619cb0bcdb8207229ecb6176a977f5a`).
+Current catalogue: 18 paired 1M timing sessions; 12 storage-observed sessions (#16, #17, #18, #25, #26, #27, #28, #29, #30, #31, #32, #33). Latest successful paired run: #33 (workflow run ID 52169143701).
 
-The eleven storage-observed sessions use PostgreSQL 17.12 and MySQL 8.4.13. The comparable runner profile is one GitHub-hosted Ubuntu 26 image profile, with host-memory readings spanning 15,982–15,983 MiB under the 1 MiB tolerance.
+The twelve storage-observed sessions use PostgreSQL 17.12 and MySQL 8.4.13. The comparable runner profile is one GitHub-hosted Ubuntu 26 image profile, with host-memory readings spanning 15,982–15,983 MiB under the 1 MiB tolerance.
 
 The latest successful run #33 used workflow ID `52169143701`, source revision `5a994abd6619cb0bcdb8207229ecb6176a977f5a`, and artifact ID `18000070580`. Its uploaded artifact ZIP SHA-256 is `05a036ba94b6e2b3014a59a3485749c28331e71c44f395ae518fbd786883575b`. Run #33 recorded a minimum root-filesystem free-space observation of 89,460,215,808 B across the two engine batches.
 
 ## Observed 1M storage evidence
 
-The largest observed database-volume growth per engine across the eleven qualifying sessions is:
+The largest observed database-volume growth per engine across the twelve qualifying sessions is:
 
 | Engine | Worst observed growth |
 |---|---:|
@@ -32,7 +32,7 @@ The largest observed database-volume growth per engine across the eleven qualify
 | MySQL | 176,581,834 B |
 | Combined | 589,504,878 B |
 
-The refreshed run #32 preflight reports a conservative historical minimum root-filesystem free-space basis of **89,443,606,528 B**. The latest run itself recorded a root filesystem total of 154,993,672,192 B and minimum free space of 89,463,775,232 B during its two engine batches.
+The refreshed run #33 preflight reports a conservative historical minimum root-filesystem free-space basis of **89,443,606,528 B**. The latest run itself recorded a root filesystem total of 154,993,672,192 B and minimum free space of 89,463,775,232 B during its two engine batches.
 
 These are observations from the runner process. They do not imply that the entire historical free-space amount will be available on a future job.
 
