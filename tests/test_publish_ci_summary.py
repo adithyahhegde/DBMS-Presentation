@@ -13,7 +13,7 @@ class PublishSummaryTests(unittest.TestCase):
         workload_summary = {}
         for engine in ("mysql", "postgresql"):
             engines[engine] = {
-                "batch_memory": {"metric": "peak_database_container_memory_bytes", "peak_usage_bytes": 4096, "sample_count": 10, "sample_interval_seconds": 1.0, "sampling_quality": {"sample_count": 10, "requested_interval_seconds": 1.0, "observed_span_seconds": 9.0, "minimum_observed_gap_seconds": 0.9, "maximum_observed_gap_seconds": 1.1}, "peak_definition": "maximum observed Docker stats sample; transient peaks between samples may be missed", "scope": "entire engine batch"},
+                "batch_memory": {"metric": "peak_database_container_memory_bytes", "peak_usage_bytes": 4096, "container_memory_limit_bytes": 8000000, "sample_count": 10, "sample_interval_seconds": 1.0, "sampling_quality": {"sample_count": 10, "requested_interval_seconds": 1.0, "observed_span_seconds": 9.0, "minimum_observed_gap_seconds": 0.9, "maximum_observed_gap_seconds": 1.1}, "peak_definition": "maximum observed Docker stats sample; transient peaks between samples may be missed", "scope": "entire engine benchmark batch; not attributable to an individual SQL statement", "source": "docker stats .MemUsage on a Linux GitHub-hosted runner; Docker CLI memory usage subtracts cache"},
                 "host_disk_observation": {"metric": "host_root_filesystem_free_bytes", "scope": "runner root filesystem; shared host capacity",
                     "total_bytes_at_start": 10000, "free_bytes_at_start": 8000, "minimum_free_bytes_observed": 7000,
                     "free_bytes_at_end": 7500, "sample_count": 10, "sample_interval_seconds": 1.0},
@@ -130,6 +130,24 @@ class PublishSummaryTests(unittest.TestCase):
         self.data["engines"]["mysql"]["batch_memory"].pop("sampling_quality")
         self.summary.write_text(json.dumps(self.data))
         with self.assertRaisesRegex(ValueError, "sampling quality"):
+            publish(self.summary, self.manifest, "https://example.test/run", "https://example.test/artifact")
+
+    def test_rejects_batch_memory_limit_that_disagrees_with_runner_profile(self):
+        self.data["engines"]["mysql"]["batch_memory"]["container_memory_limit_bytes"] = 7000000
+        self.summary.write_text(json.dumps(self.data))
+        with self.assertRaisesRegex(ValueError, "disagrees with the normalized runner profile"):
+            publish(self.summary, self.manifest, "https://example.test/run", "https://example.test/artifact")
+
+    def test_rejects_batch_memory_peak_above_container_limit(self):
+        self.data["engines"]["postgresql"]["batch_memory"]["peak_usage_bytes"] = 8000001
+        self.summary.write_text(json.dumps(self.data))
+        with self.assertRaisesRegex(ValueError, "exceeds the database-container limit"):
+            publish(self.summary, self.manifest, "https://example.test/run", "https://example.test/artifact")
+
+    def test_rejects_batch_memory_scope_that_implies_per_statement_attribution(self):
+        self.data["engines"]["mysql"]["batch_memory"]["scope"] = "individual SQL statement"
+        self.summary.write_text(json.dumps(self.data))
+        with self.assertRaisesRegex(ValueError, "scope is missing or overstated"):
             publish(self.summary, self.manifest, "https://example.test/run", "https://example.test/artifact")
 
     def test_rejects_memory_peak_claim_without_sampling_caveat(self):
