@@ -52,7 +52,7 @@ def normalize_runner_profile(hosted_runner: object, root_filesystem_total_bytes:
     }
 
 
-def validate_result_validation(row: dict, engine: str, workload: str, expected_rows: int, write_rows: int) -> dict:
+def validate_result_validation(row: dict, engine: str, workload: str, repetition: int, expected_rows: int, write_rows: int) -> dict:
     """Require per-repetition correctness evidence for each operation."""
     try:
         evidence = json.loads(row.get("result_validation", ""))
@@ -60,6 +60,9 @@ def validate_result_validation(row: dict, engine: str, workload: str, expected_r
         raise ValueError(f"{engine}/{workload}: result validation is missing or invalid JSON") from exc
     if not isinstance(evidence, dict) or evidence.get("passed") is not True:
         raise ValueError(f"{engine}/{workload}: result validation did not pass")
+    evidence_repetition = evidence.get("repetition")
+    if not isinstance(evidence_repetition, int) or isinstance(evidence_repetition, bool) or evidence_repetition != repetition:
+        raise ValueError(f"{engine}/{workload}: result validation repetition does not match the measurement row")
     if workload in ("select", "join"):
         valid = evidence.get("rows_fetched") == expected_rows and evidence.get("expected_rows_match") is True
     elif workload == "count":
@@ -93,7 +96,10 @@ def validate_engine(directory: Path, engine: str, scale: int) -> tuple[dict, lis
         raise ValueError(f"{engine}: exact engine and driver versions are required")
     if metadata.get("table_row_counts", {}).get("sales_order") != scale:
         raise ValueError(f"{engine}: sales_order row count does not match requested scale")
-    if metadata.get("table_row_counts", {}).get("write_probe_baseline") != metadata.get("write_rows"):
+    write_rows = metadata.get("write_rows")
+    if not isinstance(write_rows, int) or isinstance(write_rows, bool) or write_rows <= 0:
+        raise ValueError(f"{engine}: expected write batch size must be a positive integer")
+    if metadata.get("table_row_counts", {}).get("write_probe_baseline") != write_rows:
         raise ValueError(f"{engine}: write-probe baseline does not match metadata")
     if not metadata.get("source_revision") or not metadata.get("workflow_run_id"):
         raise ValueError(f"{engine}: source revision and workflow run ID are required")
@@ -127,7 +133,7 @@ def validate_engine(directory: Path, engine: str, scale: int) -> tuple[dict, lis
             raise ValueError(f"{engine}: measurement provenance does not match metadata")
         if row["timing_boundary"] != metadata.get("timing_boundary"):
             raise ValueError(f"{engine}: timing boundary differs from run metadata")
-        validation_by_workload[workload].append({"repetition": repetition, **validate_result_validation(row, engine, workload, scale, int(metadata.get("write_rows", 0)))})
+        validation_by_workload[workload].append({"repetition": repetition, **validate_result_validation(row, engine, workload, repetition, scale, write_rows)})
         seen.add((workload, repetition))
         counts[workload] += 1
     if any(count != EXPECTED_REPETITIONS for count in counts.values()):
