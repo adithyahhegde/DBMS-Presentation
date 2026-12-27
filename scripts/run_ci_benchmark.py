@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from decimal import Decimal
 import json
 import os
 import platform
@@ -27,7 +28,7 @@ def parse_bytes(value: str) -> int:
     unit = match.group(2).upper()
     if unit not in UNITS:
         raise ValueError("Unsupported Docker memory unit: " + unit)
-    return int(float(match.group(1)) * UNITS[unit])
+    return int(Decimal(match.group(1)) * UNITS[unit])
 
 
 def parse_memory_usage(value: str) -> tuple[int, int]:
