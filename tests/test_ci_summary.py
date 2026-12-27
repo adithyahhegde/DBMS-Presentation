@@ -81,6 +81,15 @@ class PairedSummaryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Paired runs disagree on expected_sum_cents"):
             summarize(self.directory, 1_000_000)
 
+    def test_rejects_sum_validation_mode_that_disagrees_with_oracle_presence(self):
+        for engine in ("mysql", "postgresql"):
+            path = self.directory / f"{engine}-1m.metadata.json"
+            metadata = json.loads(path.read_text(encoding="utf-8"))
+            metadata["sum_validation_mode"] = "external_dataset_non_null_only"
+            path.write_text(json.dumps(metadata), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "SUM validation mode does not match"):
+            summarize(self.directory, 1_000_000)
+
     def test_rejects_sum_mismatch_against_preparation_oracle(self):
         path = self.directory / "mysql-1m.csv"
         with path.open(newline="", encoding="utf-8") as handle:
