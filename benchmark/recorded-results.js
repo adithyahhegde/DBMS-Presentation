@@ -37,6 +37,29 @@ function validSession(run){
      !Number.isSafeInteger(disk.free_bytes_at_end)||disk.free_bytes_at_end<0||disk.free_bytes_at_end>disk.total_bytes_at_start||
      !Number.isInteger(disk.sample_count)||disk.sample_count<2||
      !Number.isFinite(disk.sample_interval_seconds)||disk.sample_interval_seconds<0.5))return false;
+  const storage=run.engines[engine].database_storage_observation;
+  if(storage!==undefined&&(!storage||storage.engine!==engine||
+     storage.metric!=="database_data_volume_bytes"||
+     typeof storage.data_directory!=="string"||!storage.data_directory.startsWith("/")||
+     typeof storage.mount_type!=="string"||!storage.mount_type.trim()||
+     typeof storage.source!=="string"||!storage.source.trim()||
+     typeof storage.measurement_boundary!=="string"||!storage.measurement_boundary.trim()||
+     typeof storage.sampling_method!=="string"||!storage.sampling_method.trim()||
+     !String(storage.scope||"").includes("database data mount")||
+     !Number.isSafeInteger(storage.volume_bytes_at_start)||storage.volume_bytes_at_start<0||
+     !Number.isSafeInteger(storage.volume_bytes_at_end)||storage.volume_bytes_at_end<0||
+     !Number.isSafeInteger(storage.volume_growth_bytes)||
+     storage.volume_growth_bytes!==storage.volume_bytes_at_end-storage.volume_bytes_at_start||
+     !Number.isSafeInteger(storage.container_writable_layer_bytes_at_start)||storage.container_writable_layer_bytes_at_start<0||
+     !Number.isSafeInteger(storage.container_writable_layer_bytes_at_end)||storage.container_writable_layer_bytes_at_end<0||
+     !Number.isSafeInteger(storage.container_writable_layer_growth_bytes)||
+     storage.container_writable_layer_growth_bytes!==storage.container_writable_layer_bytes_at_end-storage.container_writable_layer_bytes_at_start))return false;
+  const nestedStorage=memory.database_storage_observation;
+  if((storage===undefined)!==(nestedStorage===undefined))return false;
+  if(storage&&nestedStorage&&[
+    "engine","metric","volume_bytes_at_start","volume_bytes_at_end","volume_growth_bytes",
+    "container_writable_layer_bytes_at_start","container_writable_layer_bytes_at_end","container_writable_layer_growth_bytes"
+  ].some(key=>storage[key]!==nestedStorage[key]))return false;
   const summary=run.workload_summary[engine];
   if(!summary||Object.keys(summary).length!==WORKLOADS.length||!WORKLOADS.every(workload=>Object.hasOwn(summary,workload)))return false;
   for(const workload of WORKLOADS){
