@@ -84,6 +84,19 @@ def publish(summary_path: Path, manifest_path: Path, run_url: str, artifact_url:
         maximum_span = (sample_count - 1) * quality["maximum_observed_gap_seconds"]
         if quality["observed_span_seconds"] + rounding_tolerance < minimum_span or quality["observed_span_seconds"] - rounding_tolerance > maximum_span:
             raise ValueError(f"Memory sample count and cadence cannot describe the same observation sequence for {engine}")
+        memory_limit = memory.get("container_memory_limit_bytes")
+        if not isinstance(memory_limit, int) or isinstance(memory_limit, bool) or memory_limit <= 0:
+            raise ValueError(f"Invalid database-container memory limit for {engine}")
+        if memory_limit != limits["memory_limit_bytes"]:
+            raise ValueError(f"Batch memory limit disagrees with the normalized runner profile for {engine}")
+        if memory["peak_usage_bytes"] > memory_limit:
+            raise ValueError(f"Observed batch memory exceeds the database-container limit for {engine}")
+        memory_scope = memory.get("scope")
+        memory_source = memory.get("source")
+        if not isinstance(memory_scope, str) or "entire engine benchmark batch" not in memory_scope or "not attributable to an individual SQL statement" not in memory_scope:
+            raise ValueError(f"Batch memory scope is missing or overstated for {engine}")
+        if not isinstance(memory_source, str) or "docker stats" not in memory_source or "subtracts cache" not in memory_source:
+            raise ValueError(f"Batch memory source or cache definition is missing for {engine}")
         if memory.get("peak_definition") != "maximum observed Docker stats sample; transient peaks between samples may be missed":
             raise ValueError(f"Memory peak definition is missing or overstated for {engine}")
         disk = summary["engines"][engine].get("host_disk_observation")
