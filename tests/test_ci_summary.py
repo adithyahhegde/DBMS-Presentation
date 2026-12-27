@@ -73,6 +73,14 @@ class PairedSummaryTests(unittest.TestCase):
                             "record_type": "measurement", "result_type": "empirical_client_observation", "run_id": metadata["run_id"],
                             "engine": engine, "scale_rows": 1_000_000, "status": "completed", "timing_boundary": metadata["timing_boundary"], "result_validation": json.dumps(evidence)})
 
+    def test_rejects_different_preparation_oracles_between_engines(self):
+        path = self.directory / "postgresql-1m.metadata.json"
+        metadata = json.loads(path.read_text(encoding="utf-8"))
+        metadata["expected_sum_cents"] = 12346
+        path.write_text(json.dumps(metadata), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "Paired runs disagree on expected_sum_cents"):
+            summarize(self.directory, 1_000_000)
+
     def test_rejects_sum_mismatch_against_preparation_oracle(self):
         path = self.directory / "mysql-1m.csv"
         with path.open(newline="", encoding="utf-8") as handle:
