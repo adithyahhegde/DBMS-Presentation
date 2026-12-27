@@ -40,7 +40,7 @@ class RunnerTests(unittest.TestCase):
     def test_focused_scope(self):
         self.assertEqual(SCALES,(1000000,3000000,5000000))
         self.assertEqual(WORKLOADS,("select","join","count","sum","insert","update"))
-        self.assertEqual(SPEC_VERSION,"1.2")
+        self.assertEqual(SPEC_VERSION,"1.3")
     def test_warmups_are_excluded_from_measured_repetitions(self):
         from unittest.mock import patch
         conn=Connection()
