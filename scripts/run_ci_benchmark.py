@@ -119,9 +119,8 @@ def docker_stats(container_id: str) -> tuple[int, int]:
     return parse_memory_usage(result.stdout.strip())
 
 
-
 def memory_sampling_quality(samples: list[dict], requested_interval_seconds: float) -> dict:
-    """Describe observed Docker sampling cadence without implying continuous peak capture."""
+    """Validate each Docker observation and describe cadence without implying continuous capture."""
     if not isinstance(requested_interval_seconds, (int, float)) or isinstance(requested_interval_seconds, bool):
         raise ValueError("Requested memory sample interval must be numeric.")
     if not (0 < requested_interval_seconds < float("inf")):
@@ -129,11 +128,23 @@ def memory_sampling_quality(samples: list[dict], requested_interval_seconds: flo
     if not isinstance(samples, list) or len(samples) < 2:
         raise ValueError("At least two memory samples are required to describe sampling cadence.")
     elapsed = []
+    limits = set()
     for sample in samples:
-        value = sample.get("elapsed_seconds") if isinstance(sample, dict) else None
+        if not isinstance(sample, dict):
+            raise ValueError("Each memory sample must be an object.")
+        value = sample.get("elapsed_seconds")
+        usage = sample.get("usage_bytes")
+        limit = sample.get("limit_bytes")
         if not isinstance(value, (int, float)) or isinstance(value, bool) or not (0 <= value < float("inf")):
             raise ValueError("Memory sample elapsed times must be finite non-negative numbers.")
+        if not isinstance(usage, int) or isinstance(usage, bool) or usage < 0:
+            raise ValueError("Memory sample usage must be a non-negative integer byte count.")
+        if not isinstance(limit, int) or isinstance(limit, bool) or limit <= 0:
+            raise ValueError("Memory sample limit must be a positive integer byte count.")
         elapsed.append(float(value))
+        limits.add(limit)
+    if len(limits) != 1:
+        raise ValueError("Container memory limit changed during the engine batch.")
     gaps = [later - earlier for earlier, later in zip(elapsed, elapsed[1:])]
     if any(gap <= 0 for gap in gaps):
         raise ValueError("Memory sample elapsed times must be strictly increasing.")
