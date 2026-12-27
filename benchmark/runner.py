@@ -145,7 +145,7 @@ def collect_measurements(conn,workloads,repetitions,write_rows,warmups=1,progres
             report(workload,workload_index,"warmup_complete",warmup)
         for repetition in range(1,repetitions+1):
             report(workload,workload_index,"measurement",repetition)
-            validation={}
+            validation={"repetition":repetition}
             duration=measure_one(conn,workload,write_rows,expected_rows=expected_rows,validation=validation,expected_sum_cents=expected_sum_cents)
             records.append({"workload":workload,"repetition":repetition,"duration_ms":round(duration,3),"result_validation":json.dumps(validation,sort_keys=True)})
             measured_completed+=1
