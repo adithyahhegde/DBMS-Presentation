@@ -127,6 +127,16 @@ class RunnerTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError,"expected 4 rows, got 3"):
             measure_one(Connection(verified=3),"count",3,expected_rows=4)
 
+    def test_prepare_returns_independent_deterministic_sum_oracle(self):
+        import random
+        rng=random.Random(20261224)
+        expected=0
+        for _ in range(10):
+            rng.randint(1,5000)
+            expected+=rng.randint(100,250000)
+            rng.randrange(3)
+        self.assertEqual(prepare(Connection(),"postgresql",10,batch_size=5,write_rows=3),expected)
+
     def test_sum_rejects_null_result(self):
         class NullCursor(Cursor):
             def fetchone(self): return (None,)
