@@ -147,7 +147,7 @@ class RunnerTests(unittest.TestCase):
         measure_one(OracleConnection(),"sum",3,validation=validation,expected_sum_cents=12345)
         self.assertEqual(validation["sum_cents"],12345)
         self.assertTrue(validation["expected_sum_match"])
-        with self.assertRaisesRegex(RuntimeError,"expected 12345 cents, got 12344 cents"):
+        with self.assertRaisesRegex(RuntimeError,"expected 12344 cents, got 12345 cents"):
             measure_one(OracleConnection(),"sum",3,expected_sum_cents=12344)
 
     def test_external_sum_without_preparation_oracle_is_only_non_null_checked(self):
