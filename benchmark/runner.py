@@ -42,7 +42,7 @@ def prepare(conn,engine,rows,batch_size=5000,write_rows=10000):
                 status=("paid","pending","refunded")[rng.randrange(3)]
                 batch.append((customer_id,Decimal(amount_cents).scaleb(-2),status,base))
             cur.executemany(sql,batch); conn.commit()
-        cur.executemany("INSERT INTO write_probe (probe_id,amount,marker) VALUES (%s,%s,%s)",[(i,10.0,0) for i in range(1,write_rows+1)])
+        cur.executemany("INSERT INTO write_probe (probe_id,amount,marker) VALUES (%s,%s,%s)",[(i,Decimal("10.00"),0) for i in range(1,write_rows+1)])
         conn.commit()
         if engine=="postgresql":
             cur.execute("ANALYZE customer")
@@ -66,7 +66,7 @@ def measure_one(conn,workload,write_rows=10000,expected_rows=None,validation=Non
     with conn.cursor() as cur:
         if workload in ("insert","update"):
             cur.execute("DELETE FROM write_probe")
-            cur.executemany("INSERT INTO write_probe (probe_id,amount,marker) VALUES (%s,%s,%s)",[(i,10.0,0) for i in range(1,write_rows+1)])
+            cur.executemany("INSERT INTO write_probe (probe_id,amount,marker) VALUES (%s,%s,%s)",[(i,Decimal("10.00"),0) for i in range(1,write_rows+1)])
             conn.commit()
         start=time.perf_counter_ns()
         if workload in ("select","join"):
@@ -100,7 +100,7 @@ def measure_one(conn,workload,write_rows=10000,expected_rows=None,validation=Non
                 checks["sum_cents"]=actual_cents
                 checks["expected_sum_match"]=True
         elif workload=="insert":
-            cur.executemany("INSERT INTO write_probe (probe_id,amount,marker) VALUES (%s,%s,%s)",[(i+write_rows,25.0,1) for i in range(1,write_rows+1)]); conn.commit()
+            cur.executemany("INSERT INTO write_probe (probe_id,amount,marker) VALUES (%s,%s,%s)",[(i+write_rows,Decimal("25.00"),1) for i in range(1,write_rows+1)]); conn.commit()
         elif workload=="update":
             cur.execute("UPDATE write_probe SET amount=amount+1.25,marker=1 WHERE probe_id<=%s",(write_rows,)); conn.commit()
         else: raise ValueError("Unknown workload: "+workload)
