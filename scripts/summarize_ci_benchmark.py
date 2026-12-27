@@ -52,7 +52,7 @@ def normalize_runner_profile(hosted_runner: object, root_filesystem_total_bytes:
     }
 
 
-def validate_result_validation(row: dict, engine: str, workload: str, repetition: int, expected_rows: int, write_rows: int) -> dict:
+def validate_result_validation(row: dict, engine: str, workload: str, repetition: int, expected_rows: int, write_rows: int, expected_sum_cents: int | None = None) -> dict:
     """Require per-repetition correctness evidence for each operation."""
     try:
         evidence = json.loads(row.get("result_validation", ""))
@@ -68,7 +68,12 @@ def validate_result_validation(row: dict, engine: str, workload: str, repetition
     elif workload == "count":
         valid = evidence.get("count_result") == expected_rows and evidence.get("expected_rows_match") is True
     elif workload == "sum":
-        valid = evidence.get("sum_non_null") is True
+        if expected_sum_cents is None:
+            valid = evidence.get("sum_non_null") is True and "sum_cents" not in evidence and "expected_sum_match" not in evidence
+        else:
+            valid = (evidence.get("sum_non_null") is True
+                     and evidence.get("sum_cents") == expected_sum_cents
+                     and evidence.get("expected_sum_match") is True)
     else:
         valid = evidence.get("verified_write_rows") == write_rows
     if not valid:
@@ -133,7 +138,10 @@ def validate_engine(directory: Path, engine: str, scale: int) -> tuple[dict, lis
             raise ValueError(f"{engine}: measurement provenance does not match metadata")
         if row["timing_boundary"] != metadata.get("timing_boundary"):
             raise ValueError(f"{engine}: timing boundary differs from run metadata")
-        validation_by_workload[workload].append({"repetition": repetition, **validate_result_validation(row, engine, workload, repetition, scale, write_rows)})
+        expected_sum_cents = metadata.get("expected_sum_cents")
+        if expected_sum_cents is not None and (not isinstance(expected_sum_cents, int) or isinstance(expected_sum_cents, bool) or expected_sum_cents < 0):
+            raise ValueError(f"{engine}: prepared SUM oracle must be a non-negative integer number of cents")
+        validation_by_workload[workload].append({"repetition": repetition, **validate_result_validation(row, engine, workload, repetition, scale, write_rows, expected_sum_cents)})
         seen.add((workload, repetition))
         counts[workload] += 1
     if any(count != EXPECTED_REPETITIONS for count in counts.values()):
@@ -322,7 +330,7 @@ def summarize(directory: Path, scale: int) -> tuple[dict, list[dict]]:
         "runner_profile": mysql_runner_profile,
         "scale_rows": scale,
         "engines": {engine: {"version": runs[engine][0]["engine_version"], "driver_version": runs[engine][0]["driver_version"], "run_id": runs[engine][0]["run_id"], "engine_order": runs[engine][0]["engine_order"], "batch_memory": {key: value for key, value in runs[engine][2].items() if key != "result_validation"}, "host_disk_observation": runs[engine][0]["host_disk_observation"], "database_storage_observation": runs[engine][0]["database_storage_observation"]} for engine in EXPECTED_ENGINES},
-        "method": {"repetitions": EXPECTED_REPETITIONS, "warmups": 1, "write_rows": int(mysql_meta.get("write_rows", 0)), "timing_boundary": mysql_meta["timing_boundary"], "cache_policy": mysql_meta["cache_policy"], "schema": "simplified customer/sales_order/write_probe", "memory_scope": "Peak database-container memory across the entire engine batch; not attributable to individual workloads."},
+        "method": {"repetitions": EXPECTED_REPETITIONS, "warmups": 1, "write_rows": int(mysql_meta.get("write_rows", 0)), "sum_validation_mode": "prepared_dataset_oracle" if mysql_meta.get("expected_sum_cents") is not None else "external_dataset_non_null_only", "expected_sum_cents": mysql_meta.get("expected_sum_cents"), "timing_boundary": mysql_meta["timing_boundary"], "cache_policy": mysql_meta["cache_policy"], "schema": "simplified customer/sales_order/write_probe", "memory_scope": "Peak database-container memory across the entire engine batch; not attributable to individual workloads."},
         "workload_summary": by_engine,
         "result_validation_contract": "per-repetition result-shape checks; not a row-by-row content equivalence audit",
         "paired_descriptive_comparison": comparisons,
