@@ -56,10 +56,10 @@ function validSession(run){
      storage.container_writable_layer_growth_bytes!==storage.container_writable_layer_bytes_at_end-storage.container_writable_layer_bytes_at_start))return false;
   const nestedStorage=memory.database_storage_observation;
   if((storage===undefined)!==(nestedStorage===undefined))return false;
-  if(storage&&nestedStorage&&[
-    "engine","metric","volume_bytes_at_start","volume_bytes_at_end","volume_growth_bytes",
-    "container_writable_layer_bytes_at_start","container_writable_layer_bytes_at_end","container_writable_layer_growth_bytes"
-  ].some(key=>storage[key]!==nestedStorage[key]))return false;
+  if(storage&&nestedStorage){
+   const storageKeys=Object.keys(storage).sort(),nestedKeys=Object.keys(nestedStorage).sort();
+   if(storageKeys.length!==nestedKeys.length||storageKeys.some((key,index)=>key!==nestedKeys[index]||storage[key]!==nestedStorage[key]))return false;
+  }
   const summary=run.workload_summary[engine];
   if(!summary||Object.keys(summary).length!==WORKLOADS.length||!WORKLOADS.every(workload=>Object.hasOwn(summary,workload)))return false;
   for(const workload of WORKLOADS){
