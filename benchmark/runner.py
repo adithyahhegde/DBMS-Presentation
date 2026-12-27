@@ -90,7 +90,6 @@ def measure_one(conn,workload,write_rows=10000,expected_rows=None,validation=Non
             if observed is None: raise RuntimeError("SUM verification failed: sales_amount returned NULL.")
             checks["sum_non_null"]=True
             if expected_sum_cents is not None:
-                from decimal import Decimal
                 actual_cents=Decimal(str(observed))*100
                 if actual_cents != actual_cents.to_integral_value():
                     raise RuntimeError("SUM verification failed: aggregate has fractional cents.")
