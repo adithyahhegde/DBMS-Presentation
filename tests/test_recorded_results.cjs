@@ -1,4 +1,11 @@
 const test=require("node:test");const assert=require("node:assert/strict");const {renderCatalogue,renderSessionComparison}=require("../benchmark/recorded-results.js");
+function evidenceFor(workload,repetition,scale=1000000,writeRows=10000){
+ const base={repetition,passed:true};
+ if(workload==="select"||workload==="join")return {...base,rows_fetched:scale,expected_rows_match:true};
+ if(workload==="count")return {...base,count_result:scale,expected_rows_match:true};
+ if(workload==="sum")return {...base,sum_non_null:true,sum_cents:12345,expected_sum_match:true};
+ return {...base,verified_write_rows:writeRows};
+}
 function fakeDocument(){const ids=["recorded-status","recorded-body","recorded-meta","recorded-memory","recorded-run-link","recorded-session-body","recorded-session-meta","recorded-memory-history","recorded-raw-export"];const values=Object.fromEntries(ids.map(id=>[id,{textContent:"",innerHTML:"",hidden:false,href:"",title:"",disabled:false,onclick:null}]));return {getElementById:id=>values[id],values};}
 function setMeasurements(item,values){
  const mean=values.reduce((a,b)=>a+b,0)/values.length,sorted=[...values].sort((a,b)=>a-b);
@@ -29,7 +36,7 @@ function sample(){
  return {result_type:"empirical_client_observation_catalogue",runs:[{
   workflow_run_id:"42",workflow_run_number:8,source_revision:"abc123",scale_rows:1000000,
   run_url:"https://github.com/a/b/actions/runs/42",
-  method:{schema:"simplified customer/sales_order/write_probe",timing_boundary:"client fetch and commit",repetitions:3,warmups:1},
+  method:{schema:"simplified customer/sales_order/write_probe",timing_boundary:"client fetch and commit",repetitions:3,warmups:1,write_rows:10000,sum_validation_mode:"prepared_dataset_oracle",expected_sum_cents:12345},
   engines,workload_summary:{mysql:JSON.parse(JSON.stringify(workloads)),postgresql:JSON.parse(JSON.stringify(workloads))}
  }]};
 }
@@ -234,4 +241,48 @@ test("requires exact parity for every duplicated database storage provenance fie
  const extraKey=JSON.parse(JSON.stringify(run));
  extraKey.engines.postgresql.batch_memory.database_storage_observation.unexpected="extra";
  assert.equal(validSession(extraKey),false,"must reject additional duplicated metadata");
+});
+
+test("raw CSV preserves per-repetition validation evidence when present",()=>{
+ const {buildRawObservationCsv}=require("../benchmark/recorded-results.js");
+ const run=sample().runs[0];
+ for(const engine of ["mysql","postgresql"])for(const workload of ["select","join","count","sum","insert","update"])run.workload_summary[engine][workload].result_validation=[1,2,3].map(repetition=>evidenceFor(workload,repetition));
+ const csv=buildRawObservationCsv([run]);
+ assert.match(csv,/validation_status,validation_passed,validation_evidence_json/);
+ assert.match(csv,/result-shape-validated,true/);
+ assert.match(csv,/rows_fetched/);
+});
+test("rejects a new-format session with a failed repetition validation",()=>{
+ const run=sample().runs[0];
+ run.workload_summary.mysql.select.result_validation=[{repetition:1,passed:true},{repetition:2,passed:false},{repetition:3,passed:true}];
+ assert.equal(require("../benchmark/recorded-results.js").validSession(run),false);
+});
+test("validates workload-specific result evidence rather than trusting a passed flag",()=>{
+ const {validSession}=require("../benchmark/recorded-results.js");
+ const run=sample().runs[0];
+ for(const engine of ["mysql","postgresql"])for(const workload of ["select","join","count","sum","insert","update"])
+  run.workload_summary[engine][workload].result_validation=[1,2,3].map(repetition=>evidenceFor(workload,repetition));
+ assert.equal(validSession(run),true);
+ const bad=JSON.parse(JSON.stringify(run));bad.workload_summary.mysql.join.result_validation[1].rows_fetched=999999;assert.equal(validSession(bad),false);
+ const badWrite=JSON.parse(JSON.stringify(run));badWrite.workload_summary.postgresql.insert.result_validation[0].verified_write_rows=9999;assert.equal(validSession(badWrite),false);
+ const badCount=JSON.parse(JSON.stringify(run));badCount.workload_summary.mysql.count.result_validation[2].expected_rows_match=false;assert.equal(validSession(badCount),false);
+});
+test("browser validates prepared SUM oracle cents instead of only non-null status",()=>{
+ const {validSession}=require("../benchmark/recorded-results.js");const run=sample().runs[0];
+ for(const engine of ["mysql","postgresql"])run.workload_summary[engine].sum.result_validation=[1,2,3].map(repetition=>evidenceFor("sum",repetition));
+ assert.equal(validSession(run),true);
+ const mismatch=JSON.parse(JSON.stringify(run));mismatch.workload_summary.mysql.sum.result_validation[1].sum_cents=12344;assert.equal(validSession(mismatch),false);
+ const missing=JSON.parse(JSON.stringify(run));delete missing.workload_summary.postgresql.sum.result_validation[0].expected_sum_match;assert.equal(validSession(missing),false);
+});
+test("browser accepts external SUM non-null evidence without inventing an oracle",()=>{
+ const {validSession}=require("../benchmark/recorded-results.js");const run=sample().runs[0];
+ run.method.sum_validation_mode="external_dataset_non_null_only";run.method.expected_sum_cents=null;
+ for(const engine of ["mysql","postgresql"])run.workload_summary[engine].sum.result_validation=[1,2,3].map(repetition=>({repetition,passed:true,sum_non_null:true}));
+ assert.equal(validSession(run),true);
+ const overstated=JSON.parse(JSON.stringify(run));overstated.workload_summary.mysql.sum.result_validation[0].sum_cents=12345;assert.equal(validSession(overstated),false);
+});
+test("raw CSV explicitly distinguishes legacy measurements without result validation",()=>{
+ const {buildRawObservationCsv}=require("../benchmark/recorded-results.js");
+ const csv=buildRawObservationCsv([sample().runs[0]]);
+ assert.match(csv,/legacy-no-result-validation,,/);
 });
