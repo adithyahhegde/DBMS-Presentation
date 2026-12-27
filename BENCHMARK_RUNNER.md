@@ -111,3 +111,7 @@ Each measured SELECT and JOIN fetches the complete result and counts rows while 
 The runner writes a result_validation JSON object on every measured CSV row. Validation is outside the reported timing interval where possible. Before a paired summary is emitted, the CI summarizer requires all 18 rows per engine to contain workload-appropriate passing evidence. The static catalogue publisher repeats the requirement for all three repetitions of every operation. Raw recorded-observation exports preserve the evidence JSON beside its timing row. This is a result-shape check, not a full row-content equivalence audit. Legacy sessions predating the validation contract remain identifiable as legacy; they are not retroactively certified.
 
 The workflow concurrency group uses GitHub Actions queue mode so additional benchmark runs wait rather than silently replacing an already-pending run. GitHub documents a maximum of 100 queued runs per concurrency group; a full queue rejects additional runs. This is operational protection, not a guarantee of runner availability.
+
+### Docker byte-unit parsing
+
+Docker-reported memory strings are converted with decimal arithmetic before scaling to integer bytes. This avoids binary floating-point rounding for large fractional-unit values; fractional bytes are truncated only at the final integer-byte boundary.
