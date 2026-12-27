@@ -1130,3 +1130,22 @@ Source reviewed 2026-12-26: https://www.sciencedirect.com/science/article/pii/S1
 - The first PR #37 CI attempt also exposed stale Node and Python documentation assertions for run #32, its workflow ID and the old 3M preflight wording.
 - These browser, Node and documentation expectations have been repaired on PR #37. Fresh CI workflows are running; they are not yet claimed as passed.
 - No benchmark was dispatched by this repair. No 3M experiment was started; 5M remains disabled.
+
+
+## 2026-12-28 — Streaming Docker memory sampler
+
+### Motivation
+- Run #33 requested one-second samples but recorded approximately 2.001–2.008 second gaps. The prior loop launched a fresh `docker stats --no-stream` process synchronously for every observation, adding CLI/daemon request latency to each cycle.
+- Docker's current official CLI documentation describes `docker stats` as a live stream and documents `--no-stream` as the one-shot mode. The stream is therefore the better fit for continuous batch observation.
+
+### Changes on PR branch
+- Keep one formatted Docker stats stream open for the duration of the engine benchmark.
+- Timestamp and parse each emitted memory observation without launching a new stats process per sample.
+- Keep one final one-shot memory observation after the benchmark process exits, so the batch endpoint is still sampled.
+- Record the sampler mode explicitly in memory metadata and identify that disk snapshots are tied to stream updates plus boundaries.
+- Add unit coverage for streaming-line parsing, timestamping and malformed values.
+
+### Limitations
+- The Docker daemon controls stream update cadence; a one-second target is not a real-time guarantee. Observed gaps remain mandatory evidence.
+- Docker CLI memory usage on Linux subtracts cache. Transient peaks between updates may still be missed.
+- No new empirical benchmark has yet exercised this branch. A fresh 1M run after merge is required before comparing its observed cadence with run #33.
