@@ -1,6 +1,7 @@
 import unittest
+from decimal import Decimal
 from unittest.mock import patch
-from scripts.run_ci_benchmark import disk_capacity_snapshot, docker_storage_snapshot, parse_bytes, parse_memory_usage, storage_observation
+from scripts.run_ci_benchmark import disk_capacity_snapshot, docker_storage_snapshot, parse_bytes, parse_memory_usage, storage_observation, memory_sampling_quality
 
 
 class DockerMemoryParserTests(unittest.TestCase):
@@ -14,6 +15,12 @@ class DockerMemoryParserTests(unittest.TestCase):
         usage, limit = parse_memory_usage("123.4MiB / 8GiB")
         self.assertEqual(usage, int(123.4 * 1024**2))
         self.assertEqual(limit, 8 * 1024**3)
+
+    def test_large_fractional_unit_conversion_avoids_float_rounding(self):
+        value = "9007199.254740993GB"
+        expected = int(Decimal("9007199.254740993") * 1000**3)
+        self.assertGreater(expected, 2**53)
+        self.assertEqual(parse_bytes(value), expected)
 
     @patch("scripts.run_ci_benchmark.shutil.disk_usage")
     def test_disk_capacity_snapshot_reports_host_filesystem_values(self, disk_usage):
@@ -51,6 +58,50 @@ class DockerMemoryParserTests(unittest.TestCase):
         self.assertEqual(result["container_writable_layer_growth_bytes"], 15)
         self.assertIn("two boundary snapshots", result["sampling_method"])
         self.assertNotIn("peak", result["metric"])
+
+    def test_memory_sampling_quality_reports_actual_observed_gaps(self):
+        samples = [
+            {"elapsed_seconds": 0.0, "usage_bytes": 100, "limit_bytes": 1000},
+            {"elapsed_seconds": 1.0, "usage_bytes": 200, "limit_bytes": 1000},
+            {"elapsed_seconds": 3.4, "usage_bytes": 300, "limit_bytes": 1000},
+        ]
+        quality = memory_sampling_quality(samples, 1.0)
+        self.assertEqual(quality["sample_count"], 3)
+        self.assertEqual(quality["requested_interval_seconds"], 1.0)
+        self.assertEqual(quality["observed_span_seconds"], 3.4)
+        self.assertEqual(quality["minimum_observed_gap_seconds"], 1.0)
+        self.assertEqual(quality["maximum_observed_gap_seconds"], 2.4)
+
+    def test_memory_sampling_quality_rejects_non_monotonic_samples(self):
+        samples = [
+            {"elapsed_seconds": 1.0, "usage_bytes": 100, "limit_bytes": 1000},
+            {"elapsed_seconds": 1.0, "usage_bytes": 200, "limit_bytes": 1000},
+        ]
+        with self.assertRaisesRegex(ValueError, "strictly increasing"):
+            memory_sampling_quality(samples, 1.0)
+
+    def test_memory_sampling_quality_requires_multiple_samples(self):
+        with self.assertRaisesRegex(ValueError, "At least two"):
+            memory_sampling_quality([{"elapsed_seconds": 0.0, "usage_bytes": 1, "limit_bytes": 100}], 1.0)
+
+    def test_memory_sampling_quality_rejects_missing_or_invalid_byte_values(self):
+        invalid = [
+            {"elapsed_seconds": 0.0, "usage_bytes": -1, "limit_bytes": 100},
+            {"elapsed_seconds": 0.0, "usage_bytes": True, "limit_bytes": 100},
+            {"elapsed_seconds": 0.0, "usage_bytes": 1, "limit_bytes": 0},
+            {"elapsed_seconds": 0.0, "usage_bytes": 1},
+        ]
+        for sample in invalid:
+            with self.subTest(sample=sample), self.assertRaises(ValueError):
+                memory_sampling_quality([sample, {"elapsed_seconds": 1.0, "usage_bytes": 2, "limit_bytes": 100}], 1.0)
+
+    def test_memory_sampling_quality_rejects_container_limit_changes(self):
+        samples = [
+            {"elapsed_seconds": 0.0, "usage_bytes": 100, "limit_bytes": 1000},
+            {"elapsed_seconds": 1.0, "usage_bytes": 200, "limit_bytes": 2000},
+        ]
+        with self.assertRaisesRegex(ValueError, "limit changed"):
+            memory_sampling_quality(samples, 1.0)
 
     def test_rejects_unknown_format_or_unit(self):
         with self.assertRaises(ValueError):
