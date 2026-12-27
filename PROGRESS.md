@@ -1114,3 +1114,18 @@ Source reviewed 2026-12-26: https://www.sciencedirect.com/science/article/pii/S1
 - Independently recomputed six-operation means, sample standard deviations and CV values for both engines from the 36 raw measurements.
 - Cross-checked the report's memory, storage, disk and scale-preflight values against the artifact JSON.
 - No benchmark was dispatched during this documentation update; no new performance measurements were created.
+
+
+## 2026-12-28 — Recorded-results browser assertion reconciliation
+
+### Finding
+- Re-inspected the exact commit `a8020fdd` and its Chromium workflow logs. The browser test still pinned one CV value (`38.17%`) from an older catalogue cohort, while published run #33 contains different per-operation CV values.
+- The failure was isolated to `test_recorded_results_renders_validated_catalogue`; the other twelve Chromium tests in that job passed. Static/live client validation and Chromium installation also passed.
+
+### Change
+- Replaced the stale one-value assertion with data-driven assertions over all six workload summaries and both engines from the newest catalogue entry.
+- Kept the test anchored to the latest published workflow number and retained the comparison-withheld assertion. The test verifies current catalogue values without freezing a historical CV.
+
+### Validation status
+- Failed source run: https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/52176252673
+- This correction is submitted on a dedicated branch; it is not yet merged or verified by a fresh Chromium run.
