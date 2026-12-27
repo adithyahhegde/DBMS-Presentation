@@ -151,6 +151,12 @@ class PublishSummaryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "cannot describe the same observation sequence"):
             publish(self.summary, self.manifest, "https://example.test/run", "https://example.test/artifact")
 
+    def test_rejects_non_integer_memory_quality_sample_count(self):
+        self.data["engines"]["mysql"]["batch_memory"]["sampling_quality"]["sample_count"] = 10.0
+        self.summary.write_text(json.dumps(self.data))
+        with self.assertRaisesRegex(ValueError, "sample count disagrees"):
+            publish(self.summary, self.manifest, "https://example.test/run", "https://example.test/artifact")
+
     def test_publishes_runner_profile_for_environment_comparison(self):
         result = publish(self.summary, self.manifest, "https://example.test/run", "https://example.test/artifact")
         self.assertEqual(result["runs"][0]["runner_profile"]["runner_image_version"], "20261201.1")
