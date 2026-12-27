@@ -26,7 +26,7 @@ class PublishSummaryTests(unittest.TestCase):
                     "container_writable_layer_bytes_at_start": 20, "container_writable_layer_bytes_at_end": 35,
                     "container_writable_layer_growth_bytes": 15}
             }
-            workload_summary[engine] = {w: {"mean_ms": 10.0, "result_validation": [{"repetition": i, "passed": True} for i in (1, 2, 3)]} for w in ("select", "join", "count", "sum", "insert", "update")}
+            workload_summary[engine] = {w: {"mean_ms": 10.0, "result_validation": ([{"repetition": i, "passed": True, "sum_non_null": True, "sum_cents": 12345, "expected_sum_match": True} for i in (1, 2, 3)] if w == "sum" else [{"repetition": i, "passed": True} for i in (1, 2, 3)])} for w in ("select", "join", "count", "sum", "insert", "update")}
         self.data = {"record_type": "paired_run_summary", "result_type": "empirical_client_observation_summary",
             "workflow_run_id": "123", "workflow_run_number": 7, "source_revision": "abc123",
             "scale_rows": 1_000_000, "claim_boundary": "descriptive", "method": {"repetitions": 3, "sum_validation_mode": "prepared_dataset_oracle", "expected_sum_cents": 12345},
