@@ -16,6 +16,20 @@ class DockerMemoryParserTests(unittest.TestCase):
         self.assertEqual(usage, int(123.4 * 1024**2))
         self.assertEqual(limit, 8 * 1024**3)
 
+    def test_docker_stats_cursor_control_prefix_is_removed(self):
+        # Docker's interactive stats renderer may emit CSI cursor-home before a value.
+        usage, limit = parse_memory_usage("\\x1b[H24.51MiB / 8GiB\\r\\n")
+        self.assertEqual(usage, int(24.51 * 1024**2))
+        self.assertEqual(limit, 8 * 1024**3)
+
+    def test_docker_stats_sgr_and_cursor_sequences_are_removed(self):
+        usage, limit = parse_memory_usage("\\x1b[32m123.4MiB\\x1b[0m / \\x1b[H8GiB")
+        self.assertEqual(usage, int(123.4 * 1024**2))
+        self.assertEqual(limit, 8 * 1024**3)
+
+    def test_docker_stats_nonprinting_controls_do_not_corrupt_values(self):
+        self.assertEqual(parse_bytes("24.51MiB\\x00\\x07\\r"), int(24.51 * 1024**2))
+
     def test_large_fractional_unit_conversion_avoids_float_rounding(self):
         value = "9007199.254740993GB"
         expected = int(Decimal("9007199.254740993") * 1000**3)
