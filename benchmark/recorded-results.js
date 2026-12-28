@@ -241,7 +241,7 @@ function renderLatestProvenance(run,doc){
  const profile=run.runner_profile||{},method=run.method||{},engines=run.engines||{};
  const gib=bytes=>Number.isFinite(bytes)?(bytes/1073741824).toFixed(2)+" GiB":"not recorded";
  const mib=bytes=>Number.isFinite(bytes)?(bytes/1048576).toFixed(0)+" MiB":"not recorded";
- const text=value=>typeof value==="string"&&value.trim()?value:"not recorded";
+ const text=value=>(typeof value==="string"&&value.trim())||typeof value==="number"&&Number.isFinite(value)?String(value):"not recorded";
  const items=[
   ["Workflow run","#"+text(run.workflow_run_number)+" · "+text(run.workflow_run_id)],
   ["Source revision",text(run.source_revision)],
