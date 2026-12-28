@@ -1208,3 +1208,22 @@ Source reviewed 2026-12-26: https://www.sciencedirect.com/science/article/pii/S1
 ### Claim boundary
 - One paired 1M session on a shared ephemeral hosted runner. The within-run repetitions are not independent experiment sessions. Cache state is not controlled. The schema and environment differ from the original four-engine dedicated-VM paper experiment.
 - This is a focused partial replication / partial validation, not a validation of the paper's conclusions or a universal database ranking.
+
+
+## 2026-12-28 — Run #36 browser regression and replication-matrix refresh
+
+### Investigation
+- Inspected the latest main commit, catalogue publication commit, Run #36 report, browser workflow jobs and full failing job log.
+- The post-publication browser workflow `52250714483` failed in `test_recorded_results_renders_validated_catalogue`. Chromium installation and the other 12 browser tests succeeded.
+- Exact failure: the test asserted that the newest catalogue entry had workflow number `33`, while the validated catalogue correctly placed Run #36 first. This was a stale test expectation, not a dashboard rendering or catalogue validation defect.
+
+### Changes prepared on `fix/run36-browser-catalogue-regression`
+- Replaced the hard-coded run-number assertion with a data-driven assertion against the latest catalogue entry and the rendered run metadata.
+- Updated `REPLICATION_MATRIX.md` from 18/12 sessions and Run #33 to 19/13 storage-observed sessions and Run #36, matching the published catalogue, README, scale report and Run #36 report.
+- No benchmark values, source data, dashboard UI, or deployment settings were changed.
+
+### Verification and claim boundary
+- The failing workflow log confirms 12 of 13 browser tests passed; the only failure was the obsolete `33` assertion.
+- The corrected browser test has not yet run. CI must verify the branch before merge.
+- No new database experiment was dispatched. Run #36 remains the latest validated empirical cohort.
+- GitHub Pages remains disabled and the API remains undeployed.
