@@ -125,3 +125,10 @@ The CI wrapper keeps one `docker stats --format "{{.MemUsage}}"` stream open for
 ## Streaming Docker output compatibility
 
 A failed 1M workflow on 28 December 2026 (run 52212164814) showed that the Docker stats stream can prefix a formatted memory value with an ANSI CSI cursor-position sequence (for example, `ESC[H`). The memory parser now removes ANSI CSI and non-printing terminal control characters before parsing units. This is output normalization only: the numeric value and its Docker-reported unit are preserved. Regression tests cover cursor controls, SGR colour sequences and stray non-printing bytes. A failed workflow that stops during parsing is not an empirical benchmark and its partial artifact must not be added to the results catalogue.
+
+
+## Docker stats frame-control records
+
+The streaming CLI can emit standalone terminal frame-control records such as CSI erase-line (ESC[K) between formatted memory values. These records contain no MEM USAGE / LIMIT measurement. The collector strips terminal controls and ignores a line only when nothing remains; any non-empty malformed payload still fails closed. Ignored frame updates do not increment memory or host-disk sample counts. A valid formatted observation remains the only input to the sampled peak and cadence calculation.
+
+Docker documents stats as a live stream and supports custom Go-template output. The Linux CLI memory value is cache-adjusted; it is not the raw cgroup total. See https://docs.docker.com/reference/cli/docker/container/stats/.

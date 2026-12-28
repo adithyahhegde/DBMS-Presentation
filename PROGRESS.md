@@ -1149,3 +1149,25 @@ Source reviewed 2026-12-26: https://www.sciencedirect.com/science/article/pii/S1
 - The Docker daemon controls stream update cadence; a one-second target is not a real-time guarantee. Observed gaps remain mandatory evidence.
 - Docker CLI memory usage on Linux subtracts cache. Transient peaks between updates may still be missed.
 - No new empirical benchmark has yet exercised this branch. A fresh 1M run after merge is required before comparing its observed cadence with run #33.
+
+
+## 2026-12-28 — Ignore Docker terminal frame-control-only records
+
+### Failure investigation
+- Re-inspected main at `36c2f359238b7443dae6904c57c3b896216dea1d`, merged PRs, the latest controlled benchmark run #35, and its failed job log.
+- Run #35 initialized both real database services successfully, then failed before the SQL runner completed. The stream contained a standalone ANSI CSI erase-line record (`ESC[K`); stripping controls correctly reduced it to an empty string, but the collector still passed that empty frame update to the strict `MEM USAGE / LIMIT` parser.
+- This differs from the earlier ANSI-prefix case: a valid measurement preceded by a control sequence must be parsed, while a control-only frame update must be ignored as no observation.
+
+### Changes on the fix branch
+- Make `append_memory_sample` return whether it appended a real observation.
+- Ignore only records that become empty after terminal-control normalization.
+- Keep non-empty malformed records as hard errors; do not fabricate or carry forward a previous measurement.
+- Only take a host-disk snapshot when a valid memory observation was appended.
+- Add tests for standalone `ESC[K`, whitespace after control removal, valid observations after ignored frames, and continued strict rejection of malformed payloads.
+- Document the observed frame-update behavior and distinguish Docker CLI cache-adjusted memory from raw cgroup totals.
+
+### Evidence and limits
+- Failed main benchmark run #35: workflow `52219496931`; failed in the memory-stream loop before SQL workload completion. Its small diagnostic artifact is not empirical evidence.
+- Python runner/API, API-only and static/browser workflows on the merged revision succeeded: `52219496891`, `52219496933` and `52219496911`. The controlled benchmark workflow itself failed.
+- No new database measurements are added. Run #33 remains the latest successful published empirical cohort.
+- No 3M dispatch or 5M run was attempted. No deployment was performed.

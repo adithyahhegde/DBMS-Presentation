@@ -129,14 +129,20 @@ def docker_stats(container_id: str) -> tuple[int, int]:
 
 
 
-def append_memory_sample(samples: list[dict], elapsed_seconds: float, memory_usage_line: str) -> None:
-    """Append one timestamped observation emitted by the streaming Docker stats CLI."""
-    usage, limit = parse_memory_usage(memory_usage_line.strip())
+def append_memory_sample(samples: list[dict], elapsed_seconds: float, memory_usage_line: str) -> bool:
+    """Append a valid observation; ignore terminal-only frame updates."""
+    normalized = strip_terminal_control_sequences(memory_usage_line).strip()
+    # Docker's interactive renderer may emit standalone CSI erase-line (ESC[K)
+    # records. They carry no measurement; non-empty malformed payloads stay fatal.
+    if not normalized:
+        return False
+    usage, limit = parse_memory_usage(normalized)
     samples.append({
         "elapsed_seconds": round(float(elapsed_seconds), 3),
         "usage_bytes": usage,
         "limit_bytes": limit,
     })
+    return True
 
 
 def memory_sampling_quality(samples: list[dict], requested_interval_seconds: float) -> dict:
@@ -255,8 +261,8 @@ def main() -> int:
                     "Docker stats stream ended before the benchmark completed "
                     f"(exit code {stats_process.poll()})."
                 )
-            append_memory_sample(samples, time.monotonic() - started, line)
-            disk_samples.append(disk_capacity_snapshot("/"))
+            if append_memory_sample(samples, time.monotonic() - started, line):
+                disk_samples.append(disk_capacity_snapshot("/"))
         return_code = process.wait()
     finally:
         if process is not None and process.poll() is None:
