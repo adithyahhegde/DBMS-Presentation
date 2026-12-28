@@ -1,4 +1,5 @@
 import json
+import re
 import unittest
 from pathlib import Path
 
@@ -56,6 +57,30 @@ class PublicLiveConsoleContractTests(unittest.TestCase):
         self.assertIn("five-minute global cooldown", console_readme)
         self.assertIn("Production is not synchronized with this source", console_readme)
         self.assertIn("production URL therefore remains protected", console_readme)
+
+    def test_all_github_nonterminal_workflow_states_block_new_dispatch(self):
+        backend = (ROOT / "appdeploy-live-console/backend/index.ts").read_text(encoding="utf-8")
+        match = re.search(r'const ACTIVE_RUN_STATUSES = new Set\\(\\[(.*?)\\]\\);', backend, re.S)
+        self.assertIsNotNone(match, "backend must declare the complete nonterminal run-state set")
+        statuses = set(re.findall(r'"([^"]+)"', match.group(1)))
+        self.assertTrue(
+            {"dispatching", "requested", "waiting", "pending", "queued", "in_progress"}.issubset(statuses),
+            f"missing active workflow states: {statuses}",
+        )
+        self.assertIn("return ACTIVE_RUN_STATUSES.has(status);", backend)
+
+        frontend = (ROOT / "appdeploy-live-console/src/main.ts").read_text(encoding="utf-8")
+        for status in ("requested", "waiting", "pending", "queued", "dispatching"):
+            self.assertIn('"' + status + '"', frontend)
+        self.assertIn("Benchmark awaiting runner", frontend)
+        self.assertIn("another benchmark cannot be dispatched yet", frontend)
+
+    def test_appdeploy_qa_covers_a_waiting_workflow(self):
+        tests = json.loads((ROOT / "appdeploy-live-console/tests/tests.json").read_text(encoding="utf-8"))
+        waiting = [test for test in tests if test["name"] == "Keep a waiting GitHub workflow active"]
+        self.assertEqual(len(waiting), 1)
+        self.assertIn("waiting", json.dumps(waiting[0]).lower())
+        self.assertIn("no second workflow is dispatched", waiting[0]["expected"].lower())
 
 
 if __name__ == "__main__":

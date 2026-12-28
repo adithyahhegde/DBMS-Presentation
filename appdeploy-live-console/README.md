@@ -18,10 +18,11 @@ The production AppDeploy deployment currently has no `GITHUB_ACTIONS_TOKEN` secr
 - Six measured SQL statements: SELECT, JOIN, COUNT, SUM, INSERT and UPDATE.
 - One untimed warm-up and three measured repetitions per statement.
 - Server-side single-active-run guard and five-minute global cooldown.
+- GitHub `requested`, `waiting`, `pending`, `queued` and `in_progress` states all count as active; waiting runs cannot be bypassed by a second public request.
 - No arbitrary SQL, database credentials, 3M dispatch or 5M dispatch.
 - A successful result is shown only after the matching GitHub Actions run succeeds and its validated summary appears in `data/recorded-results.json`.
 
-The backend uses a chosen-ID singleton control record and conditional updates to coordinate concurrent requests. The GitHub token is read only by backend code through AppDeploy secrets and is never returned to the browser.
+The backend uses a chosen-ID singleton control record and conditional updates to coordinate concurrent requests. It treats every nonterminal GitHub workflow state (`requested`, `waiting`, `pending`, `queued` and `in_progress`) as active until GitHub reports completion; this prevents a waiting run from being bypassed after the cooldown expires. The GitHub token is read only by backend code through AppDeploy secrets and is never returned to the browser.
 
 ## Measurement and claim boundary
 

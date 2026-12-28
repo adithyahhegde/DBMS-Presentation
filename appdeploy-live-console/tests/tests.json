@@ -95,5 +95,52 @@
       "Scroll to the timing table"
     ],
     "expected": "The main action remains visible and the wide results table scrolls horizontally without breaking the page."
+  },
+  {
+    "name": "Keep a waiting GitHub workflow active",
+    "sanity": true,
+    "viewport": "desktop",
+    "covers": [
+      "GitHub waiting status",
+      "run restoration",
+      "single-active-run guard"
+    ],
+    "description": "A workflow awaiting approval or runner capacity remains visible and blocks another dispatch.",
+    "qa_faults": [
+      {
+        "method": "GET",
+        "path": "/api/benchmarks/active",
+        "status": 200,
+        "body_json": {
+          "status": "waiting",
+          "run_id": "99999999999",
+          "progress": {
+            "completed_steps": 1,
+            "total_steps": 8,
+            "active_step": "Waiting for approval or runner capacity"
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/api/benchmarks/99999999999",
+        "status": 200,
+        "body_json": {
+          "status": "waiting",
+          "run_id": "99999999999",
+          "progress": {
+            "completed_steps": 1,
+            "total_steps": 8,
+            "active_step": "Waiting for approval or runner capacity"
+          }
+        }
+      }
+    ],
+    "steps": [
+      "Open the console while the active workflow is waiting",
+      "Inspect the status label and primary action",
+      "Confirm the console continues monitoring the existing run"
+    ],
+    "expected": "The status reads WAITING with an awaiting-runner explanation, the Run benchmark action remains disabled, and no second workflow is dispatched."
   }
 ]
