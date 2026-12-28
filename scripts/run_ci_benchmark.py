@@ -223,28 +223,42 @@ def main() -> int:
     # produced roughly two-second gaps despite a one-second target.
     stats_process = subprocess.Popen(
         ["docker", "stats", "--format", "{{.MemUsage}}", args.container_id],
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1,
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1,
     )
-    process = subprocess.Popen(command)
+    process = None
     started = time.monotonic()
     try:
+        # Start the workload inside the cleanup scope: if process creation
+        # fails, the already-running Docker stats child is still reaped.
+        process = subprocess.Popen(command)
         if stats_process.stdout is None:
             raise RuntimeError("Docker stats stream did not expose stdout.")
         while process.poll() is None:
             readable, _, _ = select.select([stats_process.stdout], [], [], 0.1)
             if not readable:
+                if stats_process.poll() is not None:
+                    raise RuntimeError(
+                        "Docker stats stream exited before the benchmark completed "
+                        f"(exit code {stats_process.returncode})."
+                    )
                 continue
             line = stats_process.stdout.readline()
             if not line:
-                detail = stats_process.stderr.read().strip() if stats_process.stderr else ""
-                raise RuntimeError("Docker stats stream ended before the benchmark completed." + (f" {detail}" if detail else ""))
+                raise RuntimeError(
+                    "Docker stats stream ended before the benchmark completed "
+                    f"(exit code {stats_process.poll()})."
+                )
             append_memory_sample(samples, time.monotonic() - started, line)
             disk_samples.append(disk_capacity_snapshot("/"))
         return_code = process.wait()
     finally:
-        if process.poll() is None:
+        if process is not None and process.poll() is None:
             process.terminate()
-            process.wait(timeout=10)
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=5)
         if stats_process.poll() is None:
             stats_process.terminate()
         try:
@@ -254,8 +268,6 @@ def main() -> int:
             stats_process.wait(timeout=5)
         if stats_process.stdout:
             stats_process.stdout.close()
-        if stats_process.stderr:
-            stats_process.stderr.close()
 
     if return_code:
         return return_code
