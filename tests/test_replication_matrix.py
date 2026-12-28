@@ -54,7 +54,7 @@ class ReplicationMatrixTests(unittest.TestCase):
         self.assertIn("REPLICATION_MATRIX.md", (ROOT / "DESIGN.md").read_text())
 
     def test_readme_scale_snapshot_matches_published_catalogue(self):
-        self.assertIn("18 paired 1M timing sessions; 12 storage-observed sessions", self.readme)
+        self.assertIn("19 paired 1M timing sessions; 13 storage-observed sessions", self.readme)
         self.assertIn("Latest successful paired run: #36 (workflow run ID 52241964192)", self.readme)
         self.assertNotIn("16 paired 1M timing sessions; 10 storage-observed sessions", self.readme)
         self.assertNotIn("Latest successful paired run: #31", self.readme)
@@ -62,7 +62,7 @@ class ReplicationMatrixTests(unittest.TestCase):
     def test_readme_preflight_threshold_matches_current_storage_evidence(self):
         self.assertIn("currently thirteen qualify", self.readme)
         self.assertNotIn("currently ten qualify", self.readme)
-        self.assertIn("thirteen independent storage-observed sessions", self.readme)
+        self.assertIn("13 independent storage-observed sessions", self.readme)
 
     def test_benchmark_spec_uses_latest_preflight_run(self):
         spec = (ROOT / "BENCHMARK_SPEC.md").read_text(encoding="utf-8")
