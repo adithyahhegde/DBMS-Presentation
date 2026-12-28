@@ -40,7 +40,7 @@ The composition is intentionally asymmetric: a compact experiment-control rail s
 - Recorded empirical results are accepted only from validated paired PostgreSQL/MySQL GitHub Actions runs and retain links to source workflows and raw artifacts.
 - The optional API mode requires an externally deployed API and prepared databases. It is not deployed by this repository. Its memory field is unavailable; never substitute simulated estimates.
 - Hosted Actions timing is client-observed: SELECT/JOIN include complete result fetch, COUNT/SUM include scalar result fetch, and INSERT/UPDATE include commit.
-- Hosted Actions memory is a one-second-sampled peak of each database container across the entire engine batch, including preparation, warm-up and measured workloads. It is not attributable to an individual SQL statement.
+- Hosted Actions memory is a sampled peak of each database container across the entire engine batch, including preparation, warm-up and measured workloads. The collector requests a one-second interval, but actual Docker stream cadence is variable and published sample gaps must be inspected. It is not attributable to an individual SQL statement.
 - Database-volume growth uses two boundary snapshots of the exact data mount, not continuous peak disk usage. Host free space is shared infrastructure, not database-specific memory or storage.
 - Do not claim that one RDBMS is universally fastest. A single run is descriptive; variability and environment limits must remain visible.
 - The project is a **focused partial replication / partial validation**, not a full reproduction or validation of the original paper's four-engine findings.
@@ -99,7 +99,7 @@ The dashboard remains a distinct teaching and evidence-inspection interface. Git
 
 ## Latest empirical run
 
-Run-specific raw measurements, validation evidence and resource limitations are maintained in [RUN_33_RESULTS.md](RUN_33_RESULTS.md). The current evidence snapshot above is the canonical summary; older cohorts remain available in the recorded catalogue.
+Run-specific raw measurements, validation evidence and resource limitations are maintained in [RUN_36_RESULTS.md](RUN_36_RESULTS.md). The current evidence snapshot above is the canonical summary; [RUN_33_RESULTS.md](RUN_33_RESULTS.md) remains an earlier cohort and older sessions remain available in the recorded catalogue.
 
 
 ## Within-run comparison reliability
