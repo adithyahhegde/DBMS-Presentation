@@ -60,7 +60,7 @@ class PublicLiveConsoleContractTests(unittest.TestCase):
 
     def test_all_github_nonterminal_workflow_states_block_new_dispatch(self):
         backend = (ROOT / "appdeploy-live-console/backend/index.ts").read_text(encoding="utf-8")
-        match = re.search(r'const ACTIVE_RUN_STATUSES = new Set\(\[(.*?)\\]\\);', backend, re.S)
+        match = re.search(r'const ACTIVE_RUN_STATUSES = new Set\(\[(.*?)\]\);', backend, re.S)
         self.assertIsNotNone(match, "backend must declare the complete nonterminal run-state set")
         statuses = set(re.findall(r'"([^"]+)"', match.group(1)))
         self.assertTrue(
