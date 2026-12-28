@@ -16,6 +16,7 @@ class ApiTests(unittest.TestCase):
   health=self.client.get("/api/v1/health").json()
   self.assertEqual(health["status"],"ok")
   self.assertEqual(health["max_scale_rows"],1000000)
+  self.assertEqual(health["max_active_jobs"],1)
   self.assertEqual(health["scale_limit_source"],"DB_BENCHMARK_MAX_SCALE_ROWS")
   e=self.client.get("/api/v1/engines").json()["engines"];self.assertEqual([x["engine"] for x in e],["postgresql","mysql"]);self.assertIn("credentials_configured",e[0])
  def test_submission_requires_token(self):
@@ -60,6 +61,27 @@ class ApiTests(unittest.TestCase):
    r=client.post("/api/v1/benchmark-jobs",headers=self.auth(),json={"mode":"live","engines":["postgresql","mysql"],"scale_rows":1000000,"workloads":["count"]})
   self.assertEqual(r.status_code,202);job=r.json()["job_id"]
   self.assertEqual(client.get(f"/api/v1/benchmark-jobs/{job}/results",headers=self.auth()).status_code,409);client.close()
+ def test_single_worker_rejects_a_second_active_job(self):
+  class QueuedExecutor:
+   def submit(self,fn,*args): self.pending=(fn,args)
+  root=Path(self.temp.name)/"single-worker"
+  client=TestClient(create_app(root,token="test-secret",executor=QueuedExecutor()))
+  env={"DB_POSTGRESQL_NAME":"pg","DB_POSTGRESQL_USER":"u","DB_POSTGRESQL_PASSWORD":"p",
+       "DB_MYSQL_NAME":"my","DB_MYSQL_USER":"u","DB_MYSQL_PASSWORD":"p"}
+  body={"mode":"live","engines":["postgresql","mysql"],"scale_rows":1000000,"workloads":["count"]}
+  with patch.dict(os.environ,env),patch("benchmark.api.importlib.util.find_spec",return_value=object()):
+   first=client.post("/api/v1/benchmark-jobs",json=body,headers=self.auth())
+   second=client.post("/api/v1/benchmark-jobs",json=body,headers=self.auth())
+   self.assertEqual(first.status_code,202)
+   self.assertEqual(second.status_code,429)
+   self.assertIn("already queued or running",second.json()["detail"])
+   with connect_store(client.app.state.store_path) as conn:
+    self.assertEqual(conn.execute("SELECT COUNT(*) FROM jobs WHERE status IN ('queued','running')").fetchone()[0],1)
+    conn.execute("UPDATE jobs SET status='completed' WHERE job_id=?",(first.json()["job_id"],))
+   third=client.post("/api/v1/benchmark-jobs",json=body,headers=self.auth())
+   self.assertEqual(third.status_code,202)
+  client.close()
+
  def test_partial_results_are_persisted_truthfully(self):
   store=self.client.app.state.store_path;data=Path(self.temp.name)/"data";job="test-job"
   payload={"engines":["postgresql","mysql"],"scale_rows":1000000,"workloads":["count"],"repetitions":1,"write_rows":10}
