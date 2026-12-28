@@ -3,7 +3,7 @@ on:
   push:
     paths: ["benchmark/**", "tests/**", "Dockerfile", ".github/workflows/benchmark-api-tests.yml"]
   pull_request:
-    paths: ["benchmark/**", "tests/**", ".github/workflows/benchmark-api-tests.yml"]
+    paths: ["benchmark/**", "tests/**", "Dockerfile", ".github/workflows/benchmark-api-tests.yml"]
 permissions:
   contents: read
 jobs:
@@ -35,4 +35,4 @@ jobs:
             sleep 2
           done
           python -c "import json; d=json.load(open('/tmp/api-health.json')); assert d['status']=='ok' and d['max_active_jobs']==1"
-          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8000/api/v1/benchmark-jobs -H 'Content-Type: application/json' -d '{\"mode\":\"live\",\"engines\":[\"postgresql\",\"mysql\"],\"scale_rows\":1000000,\"workloads\":[\"count\"]}')" = "401"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8000/api/v1/benchmark-jobs -H 'Content-Type: application/json' -d '{"mode":"live","engines":["postgresql","mysql"],"scale_rows":1000000,"workloads":["count"]}')" = "401"
