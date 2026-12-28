@@ -18,11 +18,6 @@ The recorded-results catalogue is updated after each validated 1M paired Postgre
 - [RUN_37_RESULTS.md](RUN_37_RESULTS.md) records the latest successful real PostgreSQL/MySQL 1M cohort and its limitations. [RUN_36_RESULTS.md](RUN_36_RESULTS.md) is retained as the preceding documented cohort and sampling baseline.
 - This repository's recorded catalogue contains actual PostgreSQL/MySQL Actions observations. The illustrative simulator remains synthetic. The deployed AppDeploy console starts the controlled GitHub Actions benchmark; the separate experimental FastAPI service remains undeployed.
 
-## Public real-benchmark console
-
-Open https://db-performance-lab-live-console-4b2v93.v2.appdeploy.ai/. No sign-in is required. The console dispatches and monitors the controlled GitHub Actions workflow, then reads the matching validated run from the results catalogue. A global single-active-run guard and five-minute cooldown limit repeated public submissions. Only the 1M paired PostgreSQL 17 / MySQL 8.4 benchmark is exposed; 3M remains manually gated and 5M remains disabled.
-
-The backend uses the encrypted AppDeploy secret `GITHUB_ACTIONS_TOKEN`, restricted to this repository with Actions read/write permission. The token is never sent to the browser.
 
 ## Browser dashboard
 
@@ -36,7 +31,7 @@ Open index.html in a modern browser or serve the repository folder with Python's
 
 ## Public live benchmark console
 
-The AppDeploy console opens without sign-in and exposes one fixed 1M paired PostgreSQL 17 / MySQL 8.4 benchmark. It uses public status/result routes, a server-side single-active-run guard and a five-minute global cooldown. It does not expose arbitrary SQL, database credentials, 3M dispatch or 5M dispatch.
+Open https://db-performance-lab-live-console-4b2v93.v2.appdeploy.ai/. The console opens without sign-in and exposes one fixed 1M paired PostgreSQL 17 / MySQL 8.4 benchmark. It uses public status/result routes, a server-side single-active-run guard and a five-minute global cooldown. It does not expose arbitrary SQL, database credentials, 3M dispatch or 5M dispatch.
 
 Live dispatch requires the encrypted AppDeploy secret `GITHUB_ACTIONS_TOKEN`, restricted to this repository with Actions read/write permission. The token is never sent to the browser. Until this secret is configured, the console can load but cannot dispatch or retrieve authenticated GitHub Actions run details. Do not paste the token into chat or commit it.
 
