@@ -32,7 +32,7 @@ class PublicLiveConsoleContractTests(unittest.TestCase):
         tests = json.loads((ROOT / "appdeploy-live-console/tests/tests.json").read_text(encoding="utf-8"))
         names = " ".join(test["name"].lower() for test in tests)
         self.assertIn("without sign-in", names)
-        self.assertIn("global cooldown", names)
+        self.assertIn("global benchmark cooldown", names)
 
 
 if __name__ == "__main__":
