@@ -44,6 +44,8 @@ class PublicLiveConsoleContractTests(unittest.TestCase):
         self.assertIn("no AppDeploy sign-in is required", console_readme)
         self.assertIn("GITHUB_ACTIONS_TOKEN", console_readme)
         self.assertIn("five-minute global cooldown", console_readme)
+        self.assertIn("Production is not synchronized with this source", console_readme)
+        self.assertIn("production URL therefore remains protected", console_readme)
 
 
 if __name__ == "__main__":
