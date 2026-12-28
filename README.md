@@ -31,9 +31,11 @@ Open index.html in a modern browser or serve the repository folder with Python's
 
 ## Public live benchmark console
 
-Open https://db-performance-lab-live-console-4b2v93.v2.appdeploy.ai/. No sign-in is required to open the console; it exposes one fixed 1M paired PostgreSQL 17 / MySQL 8.4 benchmark. It uses public status/result routes, a server-side single-active-run guard and a five-minute cooldown applied globally across users. It does not expose arbitrary SQL, database credentials, 3M dispatch or 5M dispatch.
+Open https://db-performance-lab-live-console-4b2v93.v2.appdeploy.ai/. The repository source is designed to open without sign-in and exposes one fixed 1M paired PostgreSQL 17 / MySQL 8.4 benchmark, with public status/result routes, a server-side single-active-run guard and a five-minute cooldown applied globally across users. It does not expose arbitrary SQL, database credentials, 3M dispatch or 5M dispatch.
 
-Live dispatch requires the encrypted AppDeploy secret `GITHUB_ACTIONS_TOKEN`, restricted to this repository with Actions read/write permission. The token is never sent to the browser. Until this secret is configured, the console can load but cannot dispatch or retrieve authenticated GitHub Actions run details. Do not paste the token into chat or commit it.
+**Production deployment is currently stale.** The deployed AppDeploy snapshot still imports `requireAuth` in the backend and `auth` in the frontend; its deployed QA file still expects sign-in. Therefore the production URL is still protected and does not yet match the public repository source. The AppDeploy account connection is currently a guest session, so production synchronization is blocked.
+
+Live dispatch also requires the encrypted AppDeploy secret `GITHUB_ACTIONS_TOKEN`, restricted to this repository with Actions read/write permission. The production secret inventory was empty when checked on 28 December 2026. Until both the deployment is synchronized and this secret is securely configured, the console cannot dispatch or retrieve authenticated GitHub Actions run details. Do not paste the token into chat or commit it.
 
 
 ## Real execution
