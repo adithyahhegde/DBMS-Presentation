@@ -62,7 +62,7 @@ class ReplicationMatrixTests(unittest.TestCase):
     def test_readme_preflight_threshold_matches_current_storage_evidence(self):
         self.assertIn("currently thirteen qualify", self.readme)
         self.assertNotIn("currently ten qualify", self.readme)
-        self.assertIn("13 independent storage-observed sessions", self.readme)
+        self.assertIn("14 independent storage-observed sessions", self.readme)
 
     def test_benchmark_spec_uses_latest_preflight_run(self):
         spec = (ROOT / "BENCHMARK_SPEC.md").read_text(encoding="utf-8")

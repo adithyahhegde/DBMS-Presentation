@@ -155,7 +155,7 @@ test("latest catalogue withholds lower-mean labels for unstable SUM and INSERT p
  assert.ok(latest.workload_summary.mysql.update.coefficient_of_variation_pct<=10);
  const doc=fakeDocument();renderCatalogue(data,doc);
  const html=doc.values["recorded-body"].innerHTML;
- assert.equal((html.match(/Withheld · CV > 10%/g)||[]).length,4);
+ assert.equal((html.match(/Withheld · CV > 10%/g)||[]).length,2);
  assert.match(html,new RegExp(`CV ${latest.workload_summary.postgresql.sum.coefficient_of_variation_pct.toFixed(2)}%`));
  assert.match(html,new RegExp(`CV ${latest.workload_summary.mysql.insert.coefficient_of_variation_pct.toFixed(2)}%`));
 });
