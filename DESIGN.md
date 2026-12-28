@@ -29,6 +29,7 @@ The composition is intentionally asymmetric: a compact experiment-control rail s
 - Dataset controls may show 1M, 3M and 5M as target scales, but availability must reflect the actual execution path: 1M is the automatic hosted scale; 3M is manually gated by evidence preflight, explicit confirmation and two live disk guards; 5M is disabled.
 - Use horizontal bars for categorical execution-time comparisons. Do not connect unrelated workload categories with a line.
 - Use explicit engine names, operation labels, units and evidence provenance.
+- Put latest-session protocol and provenance in a native, collapsed disclosure populated only from the validated catalogue; include source revision, engine/driver versions, runner limits, timing/cache policy and the batch scope/cadence caveats for memory.
 - Keep controls beside the results they affect.
 - Use semantic labels, table headers, visible focus styles and a reduced-motion fallback.
 - At narrow widths, reflow controls above results and keep wide tables horizontally scrollable rather than clipping columns.
