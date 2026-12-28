@@ -1,6 +1,6 @@
 # API reliability, scale limits and credential isolation
 
-This remains a single-process prototype, not a durable production queue. It is not deployed.
+This remains a single-process prototype, not a durable production queue. It is not deployed. Admission is limited to one queued/running job because the service has one in-process worker; a second submission receives HTTP 429 until the active job reaches a terminal state.
 
 ## Dataset-scale safety
 
@@ -34,7 +34,7 @@ The browser shows the active engine, SQL operation, warm-up or measured repetiti
 
 ## Job and credential reliability
 
-- SQLite connections are explicitly closed; WAL mode and a bounded busy timeout are enabled.
+- SQLite connections are explicitly closed; WAL mode and a bounded busy timeout are enabled. Job admission uses `BEGIN IMMEDIATE` around the active-job check and insert, preventing concurrent requests from both passing the one-job limit.
 - On startup, jobs left queued/running by a previous process are marked failed with an interruption notice. They are not replayed automatically because an interrupted write test may have changed database state.
 - Unexpected worker setup/execution failures and executor submission failures are persisted as failed/partial where the result store remains available.
 - Timeouts become bounded job errors.
