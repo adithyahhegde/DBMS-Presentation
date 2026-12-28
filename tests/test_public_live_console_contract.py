@@ -1,0 +1,39 @@
+import json
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class PublicLiveConsoleContractTests(unittest.TestCase):
+    def test_backend_is_public_but_keeps_server_side_github_secret(self):
+        backend = (ROOT / "appdeploy-live-console/backend/index.ts").read_text(encoding="utf-8")
+        self.assertNotIn("requireAuth", backend)
+        self.assertIn('secrets.readSecret("GITHUB_ACTIONS_TOKEN")', backend)
+        self.assertIn("WORKFLOW_ID = 466785241", backend)
+        self.assertIn("Only the validated 1M-row benchmark is enabled", backend)
+
+    def test_public_trigger_is_single_run_and_rate_limited(self):
+        backend = (ROOT / "appdeploy-live-console/backend/index.ts").read_text(encoding="utf-8")
+        self.assertIn("GLOBAL_COOLDOWN_MS = 5 * 60 * 1000", backend)
+        self.assertIn("return json(result,429)", backend)
+        self.assertIn("Another benchmark request was accepted", backend)
+        self.assertIn("Another user started a benchmark at the same time", backend)
+
+    def test_frontend_has_no_sign_in_dependency(self):
+        frontend = (ROOT / "appdeploy-live-console/src/main.ts").read_text(encoding="utf-8")
+        self.assertIn('import { api } from "@appdeploy/client";', frontend)
+        self.assertNotIn("auth.", frontend)
+        self.assertNotIn("sign-in", frontend.lower())
+        self.assertIn("void restoreRun();", frontend)
+        self.assertIn("Run benchmark", frontend)
+
+    def test_qa_covers_public_launch_and_cooldown(self):
+        tests = json.loads((ROOT / "appdeploy-live-console/tests/tests.json").read_text(encoding="utf-8"))
+        names = " ".join(test["name"].lower() for test in tests)
+        self.assertIn("without sign-in", names)
+        self.assertIn("global cooldown", names)
+
+
+if __name__ == "__main__":
+    unittest.main()

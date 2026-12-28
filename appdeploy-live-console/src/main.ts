@@ -1,5 +1,5 @@
 import "./styles.css";
-import { api, auth } from "@appdeploy/client";
+import { api } from "@appdeploy/client";
 
 type Status = {
   run_id?: string; request_id?: string; status: string; run_url?: string; message?: string;
@@ -29,7 +29,6 @@ app.innerHTML = `
 <div class="shell">
   <header class="topbar">
     <a class="brand" href="https://github.com/adithyahhegde/DBMS-Presentation" target="_blank" rel="noreferrer"><span class="brand-mark">DB</span>DB Performance Lab</a>
-    <div class="account"><span id="account-state">Restoring sign-in…</span><button id="sign-out" class="text-button" hidden>Sign out</button></div>
   </header>
   <section class="hero">
     <p class="eyebrow">Research companion · Real database execution</p>
@@ -37,11 +36,7 @@ app.innerHTML = `
     <p class="intro">Start a controlled PostgreSQL/MySQL benchmark on GitHub-hosted infrastructure. Real database servers are provisioned for every run; no local installation or database credentials are required.</p>
     <div class="links"><a href="https://adithyahhegde.github.io/DBMS-Presentation/" target="_blank" rel="noreferrer">Open research dashboard ↗</a><a href="https://github.com/adithyahhegde/DBMS-Presentation/actions" target="_blank" rel="noreferrer">View GitHub Actions ↗</a></div>
   </section>
-  <section id="signed-out" class="panel sign-in" hidden>
-    <div><p class="section-label">Access required</p><h2>Sign in to start a real run</h2><p class="muted">Signing in protects the benchmark trigger. The research dashboard remains public.</p></div>
-    <button id="sign-in" class="primary">Sign in to continue <span>↗</span></button>
-  </section>
-  <main id="console" hidden>
+  <main id="console">
     <section class="panel">
       <div class="heading"><div><p class="section-label">01 / Controlled benchmark</p><h2>Paired database execution</h2><p class="muted">A complete paired run executes all six SQL statements against actual database servers.</p></div><span class="tag">1M rows · Fixed protocol</span></div>
       <div class="protocol">
@@ -50,7 +45,7 @@ app.innerHTML = `
         <div><span>Workloads</span><strong>SELECT · JOIN · COUNT · SUM · INSERT · UPDATE</strong></div>
         <div><span>Repetitions</span><strong>1 warm-up + 3 measured / statement</strong></div>
       </div>
-      <div class="actions"><button id="start-run" class="primary">Start real benchmark <span>↗</span></button><p class="muted">Only predefined SQL is executed. 3M remains separately gated; 5M is disabled.</p></div>
+      <div class="actions"><button id="start-run" class="primary">Run benchmark <span>↗</span></button><p class="muted">Only predefined SQL is executed. 3M remains separately gated; 5M is disabled.</p></div>
       <div id="error-message" class="error" role="alert" hidden></div>
     </section>
     <section class="panel" aria-live="polite">
@@ -81,16 +76,11 @@ function el<T extends HTMLElement>(id:string):T {
   if (!node) throw new Error("Missing UI element: " + id);
   return node as T;
 }
-const account = el<HTMLSpanElement>("account-state");
-const signInPanel = el<HTMLElement>("signed-out");
-const consolePanel = el<HTMLElement>("console");
-const signInButton = el<HTMLButtonElement>("sign-in");
-const signOutButton = el<HTMLButtonElement>("sign-out");
+
 const startButton = el<HTMLButtonElement>("start-run");
 const errorBox = el<HTMLDivElement>("error-message");
 const resultsPanel = el<HTMLElement>("results-panel");
 const exportButton = el<HTMLButtonElement>("export-results");
-let authenticated = false;
 let watching = false;
 let lastResult:ResultResponse|null = null;
 let generation = 0;
@@ -226,7 +216,7 @@ async function monitor(requestGeneration:number,initialRunId?:string) {
   } catch(error) {
     showError(error instanceof Error?error.message:"Benchmark status could not be refreshed.");
   } finally {
-    watching=false;startButton.disabled=false;startButton.innerHTML='Start real benchmark <span>↗</span>';
+    watching=false;startButton.disabled=false;startButton.innerHTML='Run benchmark <span>↗</span>';
   }
 }
 async function restoreRun() {
@@ -252,8 +242,7 @@ async function restoreRun() {
 }
 async function startBenchmark() {
   clearError();
-  if(!authenticated) { showError("Sign in before starting a real database benchmark.");return; }
-  startButton.disabled=true;startButton.textContent="Submitting benchmark…";
+  startButton.disabled=true;startButton.textContent="Starting benchmark…";
   resultsPanel.hidden=true;lastResult=null;generation++;
   const mine=generation;
   setStatus("dispatching","Submitting paired benchmark","Requesting a new GitHub-hosted database run.","Waiting for GitHub Actions to accept the request.");
@@ -261,30 +250,15 @@ async function startBenchmark() {
     const {data}=await api.post("/api/benchmarks",{scale_rows:1000000});
     void monitor(mine,(data as Status).run_id);
   } catch(error) {
-    showError(error instanceof Error?error.message:"The benchmark request was rejected.");
-    startButton.disabled=false;startButton.innerHTML='Start real benchmark <span>↗</span>';
+    const detail = error as {message?:string;response?:{data?:{error?:string;message?:string}}};
+    const message = detail.response?.data?.error || detail.response?.data?.message || detail.message || "The benchmark request was rejected.";
+    showError(message);
+    startButton.disabled=false;startButton.innerHTML='Run benchmark <span>↗</span>';
+    if(message.toLowerCase().includes("wait") || message.toLowerCase().includes("recently")) return;
     const current=await api.get("/api/benchmarks/active").catch(()=>null);
     if(current?.data?.run_id) { generation++;startButton.disabled=true;void monitor(generation,String(current.data.run_id)); }
-  }
-}
-async function boot() {
-  try {
-    const user=await auth.getUser();
-    authenticated=!!user;
-    account.textContent=user?"Signed in":"Sign in required";
-    signInPanel.hidden=authenticated;consolePanel.hidden=!authenticated;signOutButton.hidden=!authenticated;
-    if(authenticated) await restoreRun();
-  } catch(error) {
-    account.textContent="Sign-in unavailable";
-    showError(error instanceof Error?error.message:"Could not restore sign-in. Refresh and try again.");
-  }
-}
-signInButton.addEventListener("click",async()=>{
-  signInButton.disabled=true;
-  try { await auth.signInWithRedirect(); }
-  catch(error) { showError(error instanceof Error?error.message:"Sign-in could not start. Try again.");signInButton.disabled=false; }
-});
-signOutButton.addEventListener("click",async()=>{await auth.signOut();window.location.reload();});
+  }}
 startButton.addEventListener("click",()=>void startBenchmark());
 exportButton.addEventListener("click",exportCsv);
-void boot();
+void restoreRun();
+

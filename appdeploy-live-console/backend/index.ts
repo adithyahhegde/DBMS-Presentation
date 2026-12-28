@@ -1,4 +1,4 @@
-import { router, json, error, requireAuth, secrets, db } from "@appdeploy/sdk";
+import { router, json, error, secrets, db } from "@appdeploy/sdk";
 
 const REPOSITORY = "adithyahhegde/DBMS-Presentation";
 const WORKFLOW = "benchmark-integration.yml";
@@ -7,6 +7,7 @@ const CATALOGUE_URL = "https://raw.githubusercontent.com/adithyahhegde/DBMS-Pres
 const CONTROL_TABLE = "benchmark_control";
 const CONTROL_ID = "global";
 const FIXED_SCALE = 1000000;
+const GLOBAL_COOLDOWN_MS = 5 * 60 * 1000;
 
 type Control = {
   status: string;
@@ -14,7 +15,6 @@ type Control = {
   run_id: string | null;
   run_url: string | null;
   requested_at: string | null;
-  owner_user_id: string | null;
   error: string | null;
   updated_at: string | null;
 };
@@ -78,19 +78,14 @@ async function gh<T>(value: string, path: string, init: RequestInit = {}): Promi
   }
 }
 async function control(): Promise<Control> {
-  const [existing] = await db.get<Control>(CONTROL_TABLE, [CONTROL_ID], {consistent:true});
-  if (existing) return existing;
-  try {
-    await db.tx.add(CONTROL_TABLE, [{
-      id: CONTROL_ID, status: "idle", request_id: null, run_id: null, run_url: null,
-      requested_at: null, owner_user_id: null, error: null, updated_at: new Date().toISOString()
-    }]);
-  } catch {
-    // Another first request may have won the singleton-row creation race.
-  }
-  const [created] = await db.get<Control>(CONTROL_TABLE, [CONTROL_ID], {consistent:true});
-  if (!created) throw new Error("Benchmark control state could not be initialized.");
-  return created;
+  // Chosen-ID add is non-destructive; concurrent first calls cannot overwrite this singleton.
+  await db.tx.add(CONTROL_TABLE, [{
+    id: CONTROL_ID, status: "idle", request_id: null, run_id: null, run_url: null,
+    requested_at: null, error: null, updated_at: new Date().toISOString()
+  }]);
+  const [saved] = await db.get<Control>(CONTROL_TABLE, [CONTROL_ID], {consistent:true});
+  if (!saved) throw new Error("Benchmark control state could not be initialized.");
+  return saved;
 }
 async function updateControl(match: Record<string, unknown>, record: Record<string, unknown>): Promise<boolean> {
   const [updated] = await db.tx.update(
@@ -158,7 +153,7 @@ async function currentResponse(current: Control) {
   }
   return await responseForRun(value,run);
 }
-async function dispatch(userId: string) {
+async function dispatch() {
   const value = await token();
   let saved = await control();
 
@@ -193,10 +188,22 @@ async function dispatch(userId: string) {
     const claimed = await updateControl(
       {status:saved.status,request_id:saved.request_id},
       {status:other.status,request_id:requestId,run_id:String(other.id),run_url:other.html_url,
-       requested_at:other.created_at,owner_user_id:userId,error:null,updated_at:new Date().toISOString()}
+       requested_at:other.created_at,error:null,updated_at:new Date().toISOString()}
     );
     if (!claimed) throw new Error("Another benchmark request was accepted. Refresh the active run status.");
     return {...await responseForRun(value,other),adopted_existing_run:true};
+  }
+
+  if (saved.requested_at) {
+    const age = Date.now() - Date.parse(saved.requested_at);
+    if (Number.isFinite(age) && age >= 0 && age < GLOBAL_COOLDOWN_MS) {
+      const remaining = Math.ceil((GLOBAL_COOLDOWN_MS - age) / 1000);
+      return {
+        status:"cooldown",
+        cooldown_remaining_seconds:remaining,
+        message:"A benchmark was started recently. Please wait " + remaining + " seconds before starting another run."
+      };
+    }
   }
 
   const requestId = "dpl-" + crypto.randomUUID();
@@ -204,7 +211,7 @@ async function dispatch(userId: string) {
   const claimed = await updateControl(
     {status:saved.status,request_id:saved.request_id},
     {status:"dispatching",request_id:requestId,run_id:null,run_url:null,requested_at:requestedAt,
-     owner_user_id:userId,error:null,updated_at:requestedAt}
+     error:null,updated_at:requestedAt}
   );
   if (!claimed) throw new Error("Another user started a benchmark at the same time. Refresh before retrying.");
 
@@ -232,23 +239,20 @@ async function dispatch(userId: string) {
 
 export const handler = router({
   "GET /api/_healthcheck": [async () => json({service:"db-performance-lab-live-console",status:"ok"})],
-  "GET /api/session": [
-    requireAuth(),
-    async ({user}) => json({signed_in:true,user_id:user!.userId})
-  ],
   "POST /api/benchmarks": [
-    requireAuth(),
-    async ({body,user}) => {
+    async ({body}) => {
       const payload = (body || {}) as {scale_rows?:unknown};
-      if (payload.scale_rows !== FIXED_SCALE) return error("Only the validated 1M-row classroom benchmark is enabled.",400);
-      try { return json(await dispatch(user!.userId),202); }
-      catch (failure) {
+      if (payload.scale_rows !== FIXED_SCALE) return error("Only the validated 1M-row benchmark is enabled.",400);
+      try {
+        const result = await dispatch();
+        if (result.status === "cooldown") return json(result,429);
+        return json(result,202);
+      } catch (failure) {
         return error(failure instanceof Error ? failure.message : "The benchmark could not be started.",409);
       }
     }
   ],
   "GET /api/benchmarks/active": [
-    requireAuth(),
     async () => {
       try {
         const saved = await control();
@@ -276,7 +280,6 @@ export const handler = router({
     }
   ],
   "GET /api/benchmarks/:runId": [
-    requireAuth(),
     async ({params}) => {
       if (!/^[0-9]{6,}$/.test(params.runId)) return error("Invalid benchmark run ID.",400);
       try {
@@ -290,7 +293,6 @@ export const handler = router({
     }
   ],
   "GET /api/benchmarks/:runId/results": [
-    requireAuth(),
     async ({params}) => {
       if (!/^[0-9]{6,}$/.test(params.runId)) return error("Invalid benchmark run ID.",400);
       try {
