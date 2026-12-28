@@ -1,5 +1,14 @@
 # API reliability, scale limits and credential isolation
 
+## Container deployment baseline
+
+The repository includes a Docker image for the experimental API. It runs as an unprivileged UID, exposes port 8000, stores SQLite job state under `/var/lib/db-performance-lab`, and includes an HTTP health check at `/api/v1/health`. The image defaults to a 1M-row ceiling and one Uvicorn process. Mount a persistent writable volume at that data path; the image's declared Docker volume alone does not guarantee persistence on a cloud host.
+
+The API must run as a **single instance with one process/worker**. Its in-process executor and startup recovery are not a distributed queue. Do not scale horizontally or configure multiple Uvicorn workers. The API serializes job admission and rejects a second queued/running job with HTTP 429.
+
+See [API_DEPLOYMENT.md](API_DEPLOYMENT.md) for the container run command, required environment variables, and pre-publication checks.
+
+
 This remains a single-process prototype, not a durable production queue. It is not deployed. Admission is limited to one queued/running job because the service has one in-process worker; a second submission receives HTTP 429 until the active job reaches a terminal state.
 
 ## Dataset-scale safety
