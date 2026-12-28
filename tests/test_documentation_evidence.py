@@ -64,6 +64,9 @@ class DocumentationEvidenceTests(unittest.TestCase):
         self.assertIn("four dashboard categories expand to six separately timed statements", spec.lower())
         self.assertNotIn("five concrete tests", spec)
         self.assertNotIn("eventual implementation must keep equivalent logical work", spec)
+        self.assertIn("requested one-second interval", spec)
+        self.assertIn("actual sample count and minimum/maximum observed gaps", spec)
+        self.assertNotIn("sampled once per second", spec)
 
     def test_dashboard_and_api_documentation_state_six_statements_and_scale_ceiling(self):
         readme = (ROOT / "README.md").read_text()
@@ -120,6 +123,11 @@ class DocumentationEvidenceTests(unittest.TestCase):
         self.assertNotIn("publisher full text is unavailable", design.lower())
         self.assertNotIn("thirteen paired 1M timing sessions", design.lower())
         self.assertNotIn("seven sessions (#16", design.lower())
+        self.assertIn("[RUN_36_RESULTS.md](RUN_36_RESULTS.md)", design)
+        self.assertNotIn("maintained in [RUN_33_RESULTS.md]", design)
+        self.assertIn("actual Docker stream cadence is variable", design)
+        self.assertIn("maximum observed gaps", design)
+        self.assertNotIn("using `docker stats` once per second", design)
 
     def test_latest_catalogue_session_has_six_workloads_three_repetitions_and_resource_scope(self):
         latest = self.latest
