@@ -23,7 +23,7 @@ This matrix separates what the 2025 article reports from what this repository ac
 ## What the current evidence can support
 
 - The controlled workflow has executed actual SQL against PostgreSQL and MySQL containers; the browser's illustrative simulator is a separate teaching model and is not empirical evidence.
-- The published catalogue currently contains **19 paired 1M timing sessions**, of which **13 have storage observations for both engines**. The latest published paired run is #36 (workflow run ID [52241964192](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/52241964192)).
+- The published catalogue currently contains **20 paired 1M timing sessions**, of which **14 have storage observations for both engines**. The latest published paired run is #37 (workflow run ID [52293901128](https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/52293901128)).
 - Each latest-run engine/workload summary contains three measured repetitions. Repetitions inside one workflow are not independent sessions.
 - The dashboard withholds a lower-mean comparison when either engine's within-run sample CV exceeds the project's 10% display threshold. This is a conservative project display rule, not a paper rule or statistical significance test.
 - Batch memory is reported separately from per-statement execution times. It must not be interpreted as memory consumed by a particular SQL statement.

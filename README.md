@@ -14,7 +14,7 @@ The recorded-results catalogue is updated after each validated 1M paired Postgre
 
 ## Research source and claim boundary
 
-- [PAPER_SOURCE_NOTES.md](PAPER_SOURCE_NOTES.md) records the original article's verified methods and the lab's deviations. The [REPLICATION_MATRIX.md](REPLICATION_MATRIX.md) gives a side-by-side comparison of the paper and implemented experiment. The ScienceDirect full text was reviewed on 26 December 2026. The matching Library PDF is still a presentation deck with placeholders, not the article. Article-reported specifications must be kept separate from this lab's measurements.
+- [PAPER_SOURCE_NOTES.md](PAPER_SOURCE_NOTES.md) records the original article's verified methods and the lab's deviations. The [REPLICATION_MATRIX.md](REPLICATION_MATRIX.md) gives a side-by-side comparison of the paper and implemented experiment. The ScienceDirect full text was reviewed again on 28 December 2026. The matching Library PDF is still a presentation deck with placeholders, not the article. Article-reported specifications must be kept separate from this lab's measurements.
 - [RUN_37_RESULTS.md](RUN_37_RESULTS.md) records the latest successful real PostgreSQL/MySQL 1M cohort and its limitations. [RUN_36_RESULTS.md](RUN_36_RESULTS.md) is retained as the preceding documented cohort and sampling baseline.
 - This repository's recorded catalogue contains actual PostgreSQL/MySQL Actions observations. The illustrative simulator remains synthetic; API live mode is separate and the API is not deployed.
 
