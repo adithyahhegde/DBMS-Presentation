@@ -234,7 +234,8 @@ class DashboardBrowserTests(unittest.TestCase):
         # observations instead of pinning the browser test to an older run's
         # UPDATE value (which legitimately changes with each empirical run).
         latest = catalogue["runs"][0]
-        self.assertEqual(latest["workflow_run_number"], "33")
+        self.assertTrue(latest.get("workflow_run_number"))
+        self.assertIn(f"RUN #{latest['workflow_run_number']}", self.page.locator("#recorded-meta").inner_text())
         for workload in ("select", "join", "count", "sum", "insert", "update"):
             for engine in ("postgresql", "mysql"):
                 cv = latest["workload_summary"][engine][workload]["coefficient_of_variation_pct"]

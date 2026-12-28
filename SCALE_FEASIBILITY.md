@@ -16,7 +16,7 @@ Database storage is measured with two boundary snapshots of the exact Docker dat
 
 ## Current catalogue snapshot
 
-Current catalogue: 19 paired 1M timing sessions; 13 storage-observed sessions. Latest successful paired run: #36 (workflow run ID 52241964192).
+Current catalogue: 19 paired 1M timing sessions; 13 storage-observed sessions (#16, #17, #18, #25, #26, #27, #28, #29, #30, #31, #32, #33, #36). Latest successful paired run: #36 (workflow run ID 52241964192).
 
 The thirteen storage-observed sessions use PostgreSQL 17.12 and MySQL 8.4.13. The comparable runner profile is one GitHub-hosted Ubuntu 26 image profile, with host-memory readings spanning 15,982–15,983 MiB under the 1 MiB tolerance.
 
@@ -24,7 +24,7 @@ The latest successful run #36 used workflow ID `52241964192`, source revision `4
 
 ## Observed 1M storage evidence
 
-The largest observed database-volume growth per engine across the twelve qualifying sessions is:
+The largest observed database-volume growth per engine across the thirteen qualifying sessions is:
 
 | Engine | Worst observed growth |
 |---|---:|
