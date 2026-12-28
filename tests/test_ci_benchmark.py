@@ -105,7 +105,7 @@ class DockerMemoryParserTests(unittest.TestCase):
 
     def test_streaming_stats_line_appends_timestamped_byte_observation(self):
         samples = []
-        append_memory_sample(samples, 1.25, "123.4MiB / 8GiB\\n")
+        append_memory_sample(samples, 1.25, "123.4MiB / 8GiB\n")
         self.assertEqual(samples, [{
             "elapsed_seconds": 1.25,
             "usage_bytes": int(123.4 * 1024**2),
@@ -113,7 +113,7 @@ class DockerMemoryParserTests(unittest.TestCase):
         }])
 
     def test_streaming_stats_line_rejects_unparseable_observation(self):
-        with self.assertRaisesRegex(ValueError, "Unrecognised Docker memory value"):
+        with self.assertRaisesRegex(ValueError, "Expected Docker MEM USAGE / LIMIT"):
             append_memory_sample([], 1.0, "not-a-memory-value")
 
     def test_rejects_unknown_format_or_unit(self):
