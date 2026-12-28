@@ -120,3 +120,8 @@ Docker-reported memory strings are converted with decimal arithmetic before scal
 ## Memory sampler implementation note
 
 The CI wrapper keeps one `docker stats --format "{{.MemUsage}}"` stream open for the engine batch and timestamps each line as it arrives. This avoids serializing a new `docker stats --no-stream` process and daemon request with every observation. A final one-shot observation is taken after the benchmark process exits. The recorded cadence is still measured from observed line-arrival timestamps; it is not a hard real-time guarantee, and transient peaks between daemon updates may be missed. On Linux, Docker CLI memory usage subtracts cache. The sampling-mode field in the resource metadata identifies the streaming method; host-disk samples are taken on those same stream updates plus the boundary observations.
+
+
+## Streaming Docker output compatibility
+
+A failed 1M workflow on 28 December 2026 (run 52212164814) showed that the Docker stats stream can prefix a formatted memory value with an ANSI CSI cursor-position sequence (for example, `ESC[H`). The memory parser now removes ANSI CSI and non-printing terminal control characters before parsing units. This is output normalization only: the numeric value and its Docker-reported unit are preserved. Regression tests cover cursor controls, SGR colour sequences and stray non-printing bytes. A failed workflow that stops during parsing is not an empirical benchmark and its partial artifact must not be added to the results catalogue.
