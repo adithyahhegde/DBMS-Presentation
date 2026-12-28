@@ -1,4 +1,5 @@
 name: Deploy DB Performance Lab to GitHub Pages
+# Keep this workflow independently triggerable for static dashboard publishing.
 on:
   workflow_dispatch:
   push:
