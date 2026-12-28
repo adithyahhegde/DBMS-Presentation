@@ -34,11 +34,12 @@ The backend uses the encrypted AppDeploy secret `GITHUB_ACTIONS_TOKEN`, restrict
 
 Open index.html in a modern browser or serve the repository folder with Python's static server.
 
-## Protected live benchmark console
+## Public live benchmark console
 
-A separate, sign-in protected console is deployed at https://db-performance-lab-live-console-4b2v93.v2.appdeploy.ai/. It starts and monitors the existing GitHub Actions workflow directly, so the paired PostgreSQL 17 and MySQL 8.4 service databases are provisioned for each run. It is separate from the illustrative simulation and does not use the experimental FastAPI service described below.
+The AppDeploy console opens without sign-in and exposes one fixed 1M paired PostgreSQL 17 / MySQL 8.4 benchmark. It uses public status/result routes, a server-side single-active-run guard and a five-minute global cooldown. It does not expose arbitrary SQL, database credentials, 3M dispatch or 5M dispatch.
 
-The console is fixed to the validated 1M-row protocol and all six SQL statements (one warm-up plus three measured repetitions each). It displays workflow progress, reads only the matching run from the validated results catalogue after a successful run, and exports the per-repetition timings. AppDeploy sign-in is required. Before dispatch is enabled, store a fine-grained GitHub token in AppDeploy's encrypted `GITHUB_ACTIONS_TOKEN` secret; restrict it to this repository with **Actions: Read and write** only. Never place the token in browser source or commit it to GitHub. The 3M manual trial and disabled 5M path are not exposed by this console.
+Live dispatch requires the encrypted AppDeploy secret `GITHUB_ACTIONS_TOKEN`, restricted to this repository with Actions read/write permission. The token is never sent to the browser. Until this secret is configured, the console can load but cannot dispatch or retrieve authenticated GitHub Actions run details. Do not paste the token into chat or commit it.
+
 
 ## Real execution
 
@@ -113,7 +114,7 @@ Keep credentials in environment variables. Never commit passwords, tokens, conne
 - API_DEPLOYMENT.md — container deployment checklist and operational constraints
 - DESIGN.md — visual direction and design review rules
 - PROGRESS.md — development evidence and limitations
-- appdeploy-live-console/ — deployed protected companion console source; live dispatch requires the encrypted repository-scoped GitHub Actions token in AppDeploy
+- appdeploy-live-console/ — public AppDeploy companion console source; live dispatch requires the encrypted repository-scoped GitHub Actions token in AppDeploy
 
 
 ## Recorded empirical results in the dashboard
