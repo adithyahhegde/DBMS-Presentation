@@ -260,6 +260,9 @@ class DashboardBrowserTests(unittest.TestCase):
         self.assertIn("measured repetitions", provenance)
         self.assertIn("entire engine benchmark batch", provenance)
         self.assertIn("max observed sample gap", provenance)
+        self.assertIn(f"{latest['method']['write_rows']:,}", provenance)
+        self.assertIn(f"{latest['engines']['postgresql']['batch_memory']['sample_count']} samples", provenance)
+        self.assertIn(f"{latest['runner_profile']['logical_cpu_count']} logical CPUs", provenance)
         self.assertIn("runner root filesystem", provenance)
 
     def test_repository_catalogue_shows_cross_session_summary(self):
