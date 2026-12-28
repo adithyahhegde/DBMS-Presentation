@@ -24,7 +24,7 @@ UNITS = {
 
 def strip_terminal_control_sequences(value: str) -> str:
     """Remove ANSI CSI sequences and non-printing terminal controls from Docker CLI output."""
-    value = re.sub(r"\x1b\\[[0-?]*[ -/]*[@-~]", "", value)
+    value = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", value)
     return re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", value).replace("\r", "")
 
 
