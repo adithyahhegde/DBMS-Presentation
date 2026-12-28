@@ -23,4 +23,5 @@ class DashboardWorkflowDispatchContractTests(unittest.TestCase):
     def test_only_successful_one_million_row_runs_publish_the_catalogue(self):
         workflow = (ROOT / ".github/workflows/benchmark-integration.yml").read_text(encoding="utf-8")
         self.assertIn("if: success() && github.ref == 'refs/heads/main' && steps.scale.outputs.rows == '1000000'", workflow)
-        self.assertIn("data/recorded-results.json", workflow)
+        publisher = (ROOT / "scripts/publish_ci_summary.sh").read_text(encoding="utf-8")
+        self.assertIn("--manifest data/recorded-results.json", publisher)

@@ -1,0 +1,468 @@
+[
+  {
+    "name": "Sign in and open the protected benchmark console",
+    "sanity": true,
+    "viewport": "desktop",
+    "covers": [
+      "sign-in restoration",
+      "protected benchmark controls",
+      "fixed benchmark protocol"
+    ],
+    "description": "Verifies an authenticated owner can reach the controlled benchmark console.",
+    "steps": [
+      "Open the live benchmark console",
+      "Choose Sign in to continue and complete the AppDeploy sign-in flow",
+      "Return to the console"
+    ],
+    "expected": "The sign-in prompt is replaced by protected controls and the fixed 1M paired-run protocol is visible."
+  },
+  {
+    "name": "Restore a completed run and display validated observations",
+    "viewport": "desktop",
+    "covers": [
+      "active-run restoration",
+      "empirical result display",
+      "validation evidence",
+      "raw CSV export"
+    ],
+    "description": "Verifies a completed run is restored after refresh with its per-repetition observations.",
+    "qa_faults": [
+      {
+        "method": "GET",
+        "path": "/api/benchmarks/active",
+        "status": 200,
+        "body_json": {
+          "run_id": "52241964192",
+          "request_id": "dpl-test-completed",
+          "status": "completed",
+          "run_url": "https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/52241964192",
+          "progress": {
+            "completed_steps": 13,
+            "total_steps": 13,
+            "active_step": "Benchmark job finished"
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/api/benchmarks/52241964192/results",
+        "status": 200,
+        "body_json": {
+          "result_type": "empirical_client_observation",
+          "run_id": "52241964192",
+          "run_url": "https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/52241964192",
+          "result": {
+            "workflow_run_id": "52241964192",
+            "workflow_run_number": "36",
+            "source_revision": "4084314dc624a56bdb3da9e1f684cd892a212c81",
+            "run_url": "https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/52241964192",
+            "scale_rows": 1000000,
+            "claim_boundary": "One paired 1M-row run on a shared ephemeral GitHub-hosted runner. Descriptive only.",
+            "method": {
+              "repetitions": 3,
+              "warmups": 1,
+              "timing_boundary": "client-observed; SELECT/JOIN include complete fetch; COUNT/SUM include scalar result fetch; INSERT/UPDATE include commit",
+              "schema": "simplified customer/sales_order/write_probe",
+              "memory_scope": "Peak database-container memory across the entire engine batch; not attributable to an individual workload."
+            },
+            "engines": {
+              "postgresql": {
+                "version": "17.12",
+                "batch_memory": {
+                  "peak_usage_bytes": 150000000,
+                  "scope": "entire engine benchmark batch"
+                }
+              },
+              "mysql": {
+                "version": "8.4.13",
+                "batch_memory": {
+                  "peak_usage_bytes": 620000000,
+                  "scope": "entire engine benchmark batch"
+                }
+              }
+            },
+            "workload_summary": {
+              "postgresql": {
+                "select": {
+                  "engine": "postgresql",
+                  "workload": "select",
+                  "repetitions_ms": [
+                    100,
+                    102,
+                    101
+                  ],
+                  "mean_ms": 101,
+                  "median_ms": 102,
+                  "sample_stdev_ms": 1,
+                  "coefficient_of_variation_pct": 0.9900990099009901,
+                  "result_validation": [
+                    {
+                      "repetition": 1,
+                      "passed": true
+                    },
+                    {
+                      "repetition": 2,
+                      "passed": true
+                    },
+                    {
+                      "repetition": 3,
+                      "passed": true
+                    }
+                  ]
+                },
+                "join": {
+                  "engine": "postgresql",
+                  "workload": "join",
+                  "repetitions_ms": [
+                    101,
+                    103,
+                    102
+                  ],
+                  "mean_ms": 102,
+                  "median_ms": 103,
+                  "sample_stdev_ms": 1,
+                  "coefficient_of_variation_pct": 0.9803921568627451,
+                  "result_validation": [
+                    {
+                      "repetition": 1,
+                      "passed": true
+                    },
+                    {
+                      "repetition": 2,
+                      "passed": true
+                    },
+                    {
+                      "repetition": 3,
+                      "passed": true
+                    }
+                  ]
+                },
+                "count": {
+                  "engine": "postgresql",
+                  "workload": "count",
+                  "repetitions_ms": [
+                    102,
+                    104,
+                    103
+                  ],
+                  "mean_ms": 103,
+                  "median_ms": 104,
+                  "sample_stdev_ms": 1,
+                  "coefficient_of_variation_pct": 0.9708737864077669,
+                  "result_validation": [
+                    {
+                      "repetition": 1,
+                      "passed": true
+                    },
+                    {
+                      "repetition": 2,
+                      "passed": true
+                    },
+                    {
+                      "repetition": 3,
+                      "passed": true
+                    }
+                  ]
+                },
+                "sum": {
+                  "engine": "postgresql",
+                  "workload": "sum",
+                  "repetitions_ms": [
+                    103,
+                    105,
+                    104
+                  ],
+                  "mean_ms": 104,
+                  "median_ms": 105,
+                  "sample_stdev_ms": 1,
+                  "coefficient_of_variation_pct": 0.9615384615384616,
+                  "result_validation": [
+                    {
+                      "repetition": 1,
+                      "passed": true
+                    },
+                    {
+                      "repetition": 2,
+                      "passed": true
+                    },
+                    {
+                      "repetition": 3,
+                      "passed": true
+                    }
+                  ]
+                },
+                "insert": {
+                  "engine": "postgresql",
+                  "workload": "insert",
+                  "repetitions_ms": [
+                    104,
+                    106,
+                    105
+                  ],
+                  "mean_ms": 105,
+                  "median_ms": 106,
+                  "sample_stdev_ms": 1,
+                  "coefficient_of_variation_pct": 0.9523809523809524,
+                  "result_validation": [
+                    {
+                      "repetition": 1,
+                      "passed": true
+                    },
+                    {
+                      "repetition": 2,
+                      "passed": true
+                    },
+                    {
+                      "repetition": 3,
+                      "passed": true
+                    }
+                  ]
+                },
+                "update": {
+                  "engine": "postgresql",
+                  "workload": "update",
+                  "repetitions_ms": [
+                    105,
+                    107,
+                    106
+                  ],
+                  "mean_ms": 106,
+                  "median_ms": 107,
+                  "sample_stdev_ms": 1,
+                  "coefficient_of_variation_pct": 0.9433962264150944,
+                  "result_validation": [
+                    {
+                      "repetition": 1,
+                      "passed": true
+                    },
+                    {
+                      "repetition": 2,
+                      "passed": true
+                    },
+                    {
+                      "repetition": 3,
+                      "passed": true
+                    }
+                  ]
+                }
+              },
+              "mysql": {
+                "select": {
+                  "engine": "mysql",
+                  "workload": "select",
+                  "repetitions_ms": [
+                    120,
+                    122,
+                    121
+                  ],
+                  "mean_ms": 121,
+                  "median_ms": 122,
+                  "sample_stdev_ms": 1,
+                  "coefficient_of_variation_pct": 0.8264462809917356,
+                  "result_validation": [
+                    {
+                      "repetition": 1,
+                      "passed": true
+                    },
+                    {
+                      "repetition": 2,
+                      "passed": true
+                    },
+                    {
+                      "repetition": 3,
+                      "passed": true
+                    }
+                  ]
+                },
+                "join": {
+                  "engine": "mysql",
+                  "workload": "join",
+                  "repetitions_ms": [
+                    121,
+                    123,
+                    122
+                  ],
+                  "mean_ms": 122,
+                  "median_ms": 123,
+                  "sample_stdev_ms": 1,
+                  "coefficient_of_variation_pct": 0.819672131147541,
+                  "result_validation": [
+                    {
+                      "repetition": 1,
+                      "passed": true
+                    },
+                    {
+                      "repetition": 2,
+                      "passed": true
+                    },
+                    {
+                      "repetition": 3,
+                      "passed": true
+                    }
+                  ]
+                },
+                "count": {
+                  "engine": "mysql",
+                  "workload": "count",
+                  "repetitions_ms": [
+                    122,
+                    124,
+                    123
+                  ],
+                  "mean_ms": 123,
+                  "median_ms": 124,
+                  "sample_stdev_ms": 1,
+                  "coefficient_of_variation_pct": 0.8130081300813009,
+                  "result_validation": [
+                    {
+                      "repetition": 1,
+                      "passed": true
+                    },
+                    {
+                      "repetition": 2,
+                      "passed": true
+                    },
+                    {
+                      "repetition": 3,
+                      "passed": true
+                    }
+                  ]
+                },
+                "sum": {
+                  "engine": "mysql",
+                  "workload": "sum",
+                  "repetitions_ms": [
+                    123,
+                    125,
+                    124
+                  ],
+                  "mean_ms": 124,
+                  "median_ms": 125,
+                  "sample_stdev_ms": 1,
+                  "coefficient_of_variation_pct": 0.8064516129032258,
+                  "result_validation": [
+                    {
+                      "repetition": 1,
+                      "passed": true
+                    },
+                    {
+                      "repetition": 2,
+                      "passed": true
+                    },
+                    {
+                      "repetition": 3,
+                      "passed": true
+                    }
+                  ]
+                },
+                "insert": {
+                  "engine": "mysql",
+                  "workload": "insert",
+                  "repetitions_ms": [
+                    124,
+                    126,
+                    125
+                  ],
+                  "mean_ms": 125,
+                  "median_ms": 126,
+                  "sample_stdev_ms": 1,
+                  "coefficient_of_variation_pct": 0.8,
+                  "result_validation": [
+                    {
+                      "repetition": 1,
+                      "passed": true
+                    },
+                    {
+                      "repetition": 2,
+                      "passed": true
+                    },
+                    {
+                      "repetition": 3,
+                      "passed": true
+                    }
+                  ]
+                },
+                "update": {
+                  "engine": "mysql",
+                  "workload": "update",
+                  "repetitions_ms": [
+                    125,
+                    127,
+                    126
+                  ],
+                  "mean_ms": 126,
+                  "median_ms": 127,
+                  "sample_stdev_ms": 1,
+                  "coefficient_of_variation_pct": 0.7936507936507936,
+                  "result_validation": [
+                    {
+                      "repetition": 1,
+                      "passed": true
+                    },
+                    {
+                      "repetition": 2,
+                      "passed": true
+                    },
+                    {
+                      "repetition": 3,
+                      "passed": true
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    ],
+    "steps": [
+      "Sign in to the console",
+      "Open the console when a previous run is complete",
+      "Inspect the SQL timing rows and resource scope",
+      "Export the raw timings CSV"
+    ],
+    "expected": "The console shows six SQL statements for both engines, three repetitions per row, validation status, separately scoped batch memory and a CSV export."
+  },
+  {
+    "name": "Show a recoverable message when a second benchmark is rejected",
+    "viewport": "desktop",
+    "covers": [
+      "single-active-run guard",
+      "HTTP 409 handling",
+      "user-visible dispatch failure"
+    ],
+    "description": "Verifies overlapping submissions are rejected without fabricated observations.",
+    "qa_faults": [
+      {
+        "method": "POST",
+        "path": "/api/benchmarks",
+        "status": 409,
+        "body_json": {
+          "error": "A paired database benchmark is already queued or running."
+        }
+      }
+    ],
+    "steps": [
+      "Sign in to the console",
+      "Start a benchmark while another run is active",
+      "Read the message returned by the server"
+    ],
+    "expected": "The console explains that another run is active and does not show invented results."
+  },
+  {
+    "name": "Use the benchmark console on a narrow mobile screen",
+    "viewport": "mobile",
+    "covers": [
+      "mobile layout",
+      "protocol readability",
+      "mobile results-table overflow"
+    ],
+    "description": "Verifies the protocol and results container adapt to a narrow screen.",
+    "steps": [
+      "Open the console at the mobile viewport",
+      "Sign in",
+      "Review the protocol and results area"
+    ],
+    "expected": "The controls remain readable and the wide results table scrolls horizontally without breaking the page."
+  }
+]
