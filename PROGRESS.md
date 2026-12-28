@@ -1171,3 +1171,40 @@ Source reviewed 2026-12-26: https://www.sciencedirect.com/science/article/pii/S1
 - Python runner/API, API-only and static/browser workflows on the merged revision succeeded: `52219496891`, `52219496933` and `52219496911`. The controlled benchmark workflow itself failed.
 - No new database measurements are added. Run #33 remains the latest successful published empirical cohort.
 - No 3M dispatch or 5M run was attempted. No deployment was performed.
+
+
+## 2026-12-28 — Run #36 published after streaming sampler integration
+
+### Repository and workflow verification
+- Re-inspected the current main history, merged PR #42, the successful paired benchmark workflow #36, its jobs, uploaded artifact and published catalogue commit.
+- Run #36 (workflow `52241964192`) completed on the merged empty-frame parser revision `4084314dc624a56bdb3da9e1f684cd892a212c81`.
+- Both real database containers initialized and ran sequentially: PostgreSQL 17.12 first, then MySQL 8.4.13. Each had 2 CPU cores and an 8 GiB memory ceiling on the same GitHub-hosted Ubuntu 26 x86_64 runner.
+- The workflow completed the six-operation paired experiment, all validation, summary generation, catalogue publication, 3M/5M preflight generation and artifact upload. The 90-day artifact is `db-performance-lab-1m-52241964192`, ID `18028756234`, SHA-256 `a228f5e93a0af3901f12040821db96dd05d3b03df7ff59032b0aa4dfa1cfec9e`.
+
+### Empirical result
+- One million `sales_order` rows; 5,000 customers; 10,000 write-probe baseline rows.
+- Six measured statements per engine (SELECT, JOIN, COUNT, SUM, INSERT, UPDATE), one untimed warm-up and three measured repetitions each.
+- All 36 measured operation-level validations passed: complete SELECT/JOIN fetch counts, COUNT, prepared-data integer-cents SUM oracle, and 10,000 verified write rows for INSERT/UPDATE.
+- The validated summary was published to `data/recorded-results.json` by commit `52364a308eefacac085942931a3760a757ba7e7e`.
+- The full run-specific means, medians, CVs, raw repetitions, memory observations, host/storage boundaries and interpretation limits are recorded in `RUN_36_RESULTS.md`.
+
+### Memory sampler evidence
+- PostgreSQL: 45 valid observations over 23.563 s; minimum gap 0.499 s, maximum gap 2.064 s; sampled peak 151,728,947 B.
+- MySQL: 49 valid observations over 25.557 s; minimum gap 0.499 s, maximum gap 2.058 s; sampled peak 604,084,633 B.
+- Compared with run #33's 16 samples over 30.067 s (PostgreSQL) and 18 over 34.077 s (MySQL), the streaming collector increased observation density substantially. Maximum gaps still reached about 2.06 s, so a one-second maximum interval is not guaranteed and transient peaks can be missed.
+- Docker CLI memory on Linux subtracts cache; this is not raw cgroup total memory. Memory scope is the entire engine batch, not individual queries.
+
+### Scale preflight
+- The artifact's 3M preflight counts 13 independent storage-observed sessions, one comparable runner profile, zero screening blockers and a projected additional combined volume of 1,179,009,756 B. Decision: `eligible_for_manual_trial_review`.
+- This is not authorization or automatic dispatch. A separate manually confirmed 3M run still requires both live disk guards. No 3M run was started. 5M remains disabled.
+
+### Verification and deployment
+- Post-merge runner/API/live-client workflow `52241964152`: passed.
+- Post-merge static dashboard/Chromium workflow `52241964153`: passed, including Chromium installation and browser interaction.
+- API-only workflow `52241964181`: passed.
+- Controlled benchmark workflow #36 `52241964192`: passed.
+- GitHub Pages remains unconfigured/disabled; API remains undeployed. The static catalogue is published in the repository, but public live API mode is not available.
+
+### Claim boundary
+- One paired 1M session on a shared ephemeral hosted runner. The within-run repetitions are not independent experiment sessions. Cache state is not controlled. The schema and environment differ from the original four-engine dedicated-VM paper experiment.
+- This is a focused partial replication / partial validation, not a validation of the paper's conclusions or a universal database ranking.
