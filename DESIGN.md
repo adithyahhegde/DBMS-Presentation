@@ -63,6 +63,7 @@ The current visual language remains appropriate for a technical research dashboa
 - Restore the primary action in a `finally` path. Expose run status with `role="status"` and `aria-live="polite"`.
 - Clear stale chart and table output when a new calculation fails.
 - In API mode, progressively reveal the API URL and session-only bearer token, restrict engines to PostgreSQL/MySQL, check service and engine configuration, submit fixed workload IDs, poll status and render API-returned observations.
+- In the public console source, treat GitHub `requested`, `waiting`, `pending`, `queued` and `in_progress` as active until a terminal result arrives. Keep the primary action disabled while monitoring; a waiting run must not be bypassed by a second dispatch.
 - Lock live controls while a submitted job is in progress so a mode change cannot relabel a result mid-run.
 - Require HTTPS for remote APIs. Do not persist credentials. The dashboard cannot provision databases or prepare remote schemas.
 - Make keyboard focus visible, preserve semantic table structure, support reduced motion and test at narrow mobile widths and browser zoom.
@@ -95,7 +96,7 @@ The automated Chromium journey suite covers the simulation result and provenance
 
 The benchmark workflow separately executes real PostgreSQL/MySQL containers on GitHub-hosted runners. The browser dashboard does not automatically consume those workflow artifacts as live API responses; recorded empirical results are loaded from the validated static catalogue.
 
-The public GitHub Pages research dashboard and AppDeploy companion console are deployed. The console opens without sign-in and exposes the fixed 1M paired benchmark through public status/results endpoints, a single-active-run guard and five-minute global cooldown. Its dispatch still requires the encrypted GitHub Actions token in AppDeploy. The separate experimental FastAPI service remains undeployed.
+The public GitHub Pages research dashboard is deployed. The intended AppDeploy companion console source is committed and designed for public access, but the production snapshot remains stale and protected: it still imports `requireAuth`/`auth` and its deployed QA file expects sign-in. The AppDeploy connection is a guest session and the production secret inventory has no `GITHUB_ACTIONS_TOKEN`; therefore anonymous live dispatch and result retrieval are not currently available from the deployed console. The repository source uses public status/results routes, a server-side single-active-run guard covering GitHub `requested`, `waiting`, `pending`, `queued` and `in_progress` states, and a five-minute global cooldown. The separate experimental FastAPI service remains undeployed.
 
 
 ## Latest empirical run

@@ -83,6 +83,12 @@ class PublicLiveConsoleContractTests(unittest.TestCase):
         self.assertIn("waiting", json.dumps(waiting[0]).lower())
         self.assertIn("no second workflow is dispatched", waiting[0]["expected"].lower())
 
+    def test_design_record_discloses_stale_protected_production_snapshot(self):
+        design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
+        self.assertIn("production snapshot remains stale and protected", design)
+        self.assertIn("production secret inventory has no `GITHUB_ACTIONS_TOKEN`", design)
+        self.assertIn("anonymous live dispatch and result retrieval are not currently available", design)
+        self.assertIn("GitHub `requested`, `waiting`, `pending`, `queued` and `in_progress`", design)
 
 if __name__ == "__main__":
     unittest.main()

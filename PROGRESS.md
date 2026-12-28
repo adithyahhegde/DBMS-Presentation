@@ -1272,3 +1272,28 @@ Source reviewed 2026-12-26: https://www.sciencedirect.com/science/article/pii/S1
 - Pages workflow `52288557351` completed its configuration check but skipped the deploy job because Pages is still disabled for the repository. This is not a deployment success. The experimental API also remains undeployed.
 - No new database benchmark was dispatched; Run #36 remains the latest validated empirical cohort.
 - No SQL workload, benchmark values, catalogue sessions, ranking logic, scale eligibility or deployment behavior changed. This feature adds no new empirical evidence.
+
+
+## 2026-12-28 — Keep waiting GitHub Actions runs active in the public console
+
+### Finding
+- GitHub's current workflow-runs REST documentation includes `requested`, `waiting` and `pending` as workflow status values in addition to `queued` and `in_progress`.
+- The console backend previously treated only its own `dispatching` state, `queued` and `in_progress` as active. A run waiting for approval or runner capacity could therefore stop blocking a new dispatch after the five-minute cooldown expired.
+
+### Changes
+- Added one explicit active-state set covering `dispatching`, `requested`, `waiting`, `pending`, `queued` and `in_progress`; the singleton guard and active-run adoption path now share this definition.
+- Updated the console status pill and monitoring copy so requested/waiting/pending runs are presented as awaiting a runner and remain monitored with the primary action disabled.
+- Added an AppDeploy QA scenario with mocked waiting-run responses, plus Python source-contract tests for the full nonterminal state set and the UI state mapping.
+- Corrected the design record to distinguish the intended public repository source from the still-protected production snapshot.
+
+### Verification
+- Final code revision before this documentation reconciliation: `900d5a23edf867df36b0a5109b5bc803a0dfc421`.
+- Runner/API/live-client workflow #595 passed: 228 Python tests (15 skipped), runner CLI, API import/OpenAPI, and live-client mapping/ranking/CSV tests.
+- API workflow #521 passed: API contract/job-lifecycle tests, OpenAPI generation and API container build/smoke test.
+- Static/browser workflow #486 passed: static checks, five Node live-client tests and 15 Chromium browser tests, including mobile overflow checks.
+- The new AppDeploy QA scenario is committed but has not been executed against production because the deployed AppDeploy snapshot is stale and the account connection remains a guest session.
+
+### Remaining limitations
+- Production AppDeploy snapshot version `1798461718439` remains protected and does not match the repository source. The production secret inventory still lacks `GITHUB_ACTIONS_TOKEN`; no deployment was attempted.
+- No new database benchmark was dispatched in this development run. Run #37 remains the latest published paired 1M empirical cohort. The 3M path remains manually gated; 5M remains disabled.
+- This change improves public dispatch state handling only. It does not add a new performance result or validate the paper's full four-engine conclusions.
