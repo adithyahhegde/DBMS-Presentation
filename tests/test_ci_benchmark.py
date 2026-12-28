@@ -128,17 +128,17 @@ class DockerMemoryParserTests(unittest.TestCase):
 
     def test_streaming_stats_ignores_standalone_erase_line_frame_update(self):
         samples = []
-        self.assertFalse(append_memory_sample(samples, 1.0, "\\x1b[K\\r\\n"))
+        self.assertFalse(append_memory_sample(samples, 1.0, "\x1b[K\r\n"))
         self.assertEqual(samples, [])
 
     def test_streaming_stats_ignores_whitespace_after_control_sequence_removal(self):
         samples = []
-        self.assertFalse(append_memory_sample(samples, 1.0, "\\x1b[0m  \\r\\n"))
+        self.assertFalse(append_memory_sample(samples, 1.0, "\x1b[0m  \r\n"))
         self.assertEqual(samples, [])
 
     def test_streaming_stats_does_not_count_control_only_lines_as_samples(self):
         samples = []
-        self.assertFalse(append_memory_sample(samples, 1.0, "\\x1b[K"))
+        self.assertFalse(append_memory_sample(samples, 1.0, "\x1b[K"))
         self.assertTrue(append_memory_sample(samples, 2.0, "24.51MiB / 8GiB"))
         self.assertEqual(len(samples), 1)
 
