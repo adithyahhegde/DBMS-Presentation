@@ -35,6 +35,16 @@ class PublicLiveConsoleContractTests(unittest.TestCase):
         self.assertIn("global benchmark cooldown", names)
 
 
+    def test_raw_export_includes_timing_memory_and_run_provenance(self):
+        frontend = (ROOT / "appdeploy-live-console/src/main.ts").read_text(encoding="utf-8")
+        self.assertIn('"batch_memory_observation"', frontend)
+        self.assertIn('"peak_container_memory"', frontend)
+        self.assertIn('"client_observed_duration"', frontend)
+        self.assertIn('"source_revision"', frontend)
+        self.assertIn('"measurement_scope"', frontend)
+        self.assertIn("run.method.memory_scope", frontend) if "run.method.memory_scope" in frontend else self.assertIn("memory.scope", frontend)
+        self.assertIn("Export raw results CSV", frontend)
+
     def test_documentation_has_one_consistent_public_access_contract(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         console_readme = (ROOT / "appdeploy-live-console/README.md").read_text(encoding="utf-8")
