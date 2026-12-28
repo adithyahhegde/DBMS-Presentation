@@ -93,7 +93,9 @@ class DocumentationEvidenceTests(unittest.TestCase):
         self.assertIn("independently verified buffer-cache / OS page-cache flush", notes)
         self.assertIn("does not precisely identify the memory API", notes)
         self.assertIn("units, or per-query attribution procedure", notes)
-        self.assertIn("ScienceDirect full text was reviewed again on 28 December 2026", readme)
+        self.assertIn("ScienceDirect full text was reviewed on 26 December 2026", readme)
+        self.assertIn("https://db-performance-lab-live-console-4b2v93.v2.appdeploy.ai/", readme)
+        self.assertIn("Actions: Read and write", readme)
         self.assertNotIn("publisher's full text was not accessible", spec)
 
     def test_runner_ssd_capacity_is_not_misrepresented_as_free_space(self):

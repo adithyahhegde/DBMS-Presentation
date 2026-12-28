@@ -14,7 +14,7 @@ The recorded-results catalogue is updated after each validated 1M paired Postgre
 
 ## Research source and claim boundary
 
-- [PAPER_SOURCE_NOTES.md](PAPER_SOURCE_NOTES.md) records the original article's verified methods and the lab's deviations. The [REPLICATION_MATRIX.md](REPLICATION_MATRIX.md) gives a side-by-side comparison of the paper and implemented experiment. The ScienceDirect full text was reviewed again on 28 December 2026. The matching Library PDF is still a presentation deck with placeholders, not the article. Article-reported specifications must be kept separate from this lab's measurements.
+- [PAPER_SOURCE_NOTES.md](PAPER_SOURCE_NOTES.md) records the original article's verified methods and the lab's deviations. The [REPLICATION_MATRIX.md](REPLICATION_MATRIX.md) gives a side-by-side comparison of the paper and implemented experiment. The ScienceDirect full text was reviewed on 26 December 2026. The matching Library PDF is still a presentation deck with placeholders, not the article. Article-reported specifications must be kept separate from this lab's measurements.
 - [RUN_37_RESULTS.md](RUN_37_RESULTS.md) records the latest successful real PostgreSQL/MySQL 1M cohort and its limitations. [RUN_36_RESULTS.md](RUN_36_RESULTS.md) is retained as the preceding documented cohort and sampling baseline.
 - This repository's recorded catalogue contains actual PostgreSQL/MySQL Actions observations. The illustrative simulator remains synthetic; API live mode is separate and the API is not deployed.
 
@@ -27,6 +27,12 @@ The recorded-results catalogue is updated after each validated 1M paired Postgre
 - Export the current simulation as CSV; every row is marked illustrative. The recorded-results section also exports all published per-repetition timings and separately typed batch-memory, host-disk and database-storage observations with run provenance. It refuses to export a malformed or duplicate catalogue rather than silently omitting evidence.
 
 Open index.html in a modern browser or serve the repository folder with Python's static server.
+
+## Protected live benchmark console
+
+A separate, sign-in protected console is deployed at https://db-performance-lab-live-console-4b2v93.v2.appdeploy.ai/. It starts and monitors the existing GitHub Actions workflow directly, so the paired PostgreSQL 17 and MySQL 8.4 service databases are provisioned for each run. It is separate from the illustrative simulation and does not use the experimental FastAPI service described below.
+
+The console is fixed to the validated 1M-row protocol and all six SQL statements (one warm-up plus three measured repetitions each). It displays workflow progress, reads only the matching run from the validated results catalogue after a successful run, and exports the per-repetition timings. AppDeploy sign-in is required. Before dispatch is enabled, store a fine-grained GitHub token in AppDeploy's encrypted `GITHUB_ACTIONS_TOKEN` secret; restrict it to this repository with **Actions: Read and write** only. Never place the token in browser source or commit it to GitHub. The 3M manual trial and disabled 5M path are not exposed by this console.
 
 ## Real execution
 
@@ -101,7 +107,7 @@ Keep credentials in environment variables. Never commit passwords, tokens, conne
 - API_DEPLOYMENT.md — container deployment checklist and operational constraints
 - DESIGN.md — visual direction and design review rules
 - PROGRESS.md — development evidence and limitations
-- appdeploy-live-console/ — source for a protected companion console that dispatches the controlled GitHub Actions benchmark; deployment requires a repository-scoped GitHub Actions token stored in AppDeploy secrets
+- appdeploy-live-console/ — deployed protected companion console source; live dispatch requires the encrypted repository-scoped GitHub Actions token in AppDeploy
 
 
 ## Recorded empirical results in the dashboard

@@ -95,7 +95,7 @@ The automated Chromium journey suite covers the simulation result and provenance
 
 The benchmark workflow separately executes real PostgreSQL/MySQL containers on GitHub-hosted runners. The browser dashboard does not automatically consume those workflow artifacts as live API responses; recorded empirical results are loaded from the validated static catalogue.
 
-The public GitHub Pages research dashboard is deployed. The protected AppDeploy companion console source is maintained in `appdeploy-live-console/`; its deployment is pending a repository-scoped GitHub Actions token supplied through AppDeploy's encrypted secret form. The separate experimental FastAPI service remains undeployed.
+The public GitHub Pages research dashboard and the protected AppDeploy companion console are deployed. The companion console's AppDeploy frontend/backend QA completed with no reported frontend errors, network errors or backend errors. Its GitHub Actions dispatch remains credential-gated until the repository-scoped token is entered in AppDeploy's encrypted secret form. The separate experimental FastAPI service remains undeployed.
 
 
 ## Latest empirical run
