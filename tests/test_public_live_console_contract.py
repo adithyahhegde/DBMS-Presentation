@@ -37,3 +37,12 @@ class PublicLiveConsoleContractTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_documentation_has_one_consistent_public_access_contract(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        console_readme = (ROOT / "appdeploy-live-console/README.md").read_text(encoding="utf-8")
+        self.assertNotIn("Protected live benchmark console", readme)
+        self.assertIn("No sign-in is required", readme)
+        self.assertIn("no AppDeploy sign-in is required", console_readme)
+        self.assertIn("GITHUB_ACTIONS_TOKEN", console_readme)
+        self.assertIn("five-minute global cooldown", console_readme)
