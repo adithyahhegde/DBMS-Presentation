@@ -147,7 +147,7 @@ test("prefixes leading control characters and formula-like IDs in session CSV",(
 test("latest catalogue withholds a lower mean when either engine has high within-run CV",()=>{
  const fs=require("node:fs"),path=require("node:path");
  const data=JSON.parse(fs.readFileSync(path.join(__dirname,"..","data","recorded-results.json"),"utf8"));
- assert.equal(data.runs[0].workflow_run_number,"33");
+ assert.equal(data.runs[0].workflow_run_number,"36");
  const doc=fakeDocument();renderCatalogue(data,doc);
  const rows=doc.values["recorded-body"].innerHTML.split("</tr>");
  assert.match(rows[3],/Withheld · CV > 10%/);
