@@ -14,6 +14,7 @@ ENGINES=("postgresql","mysql")
 WORKLOADS=("select","join","count","sum","insert","update")
 SCALES=(1_000_000,3_000_000,5_000_000)
 DEFAULT_MAX_SCALE_ROWS=1_000_000
+MAX_ACTIVE_JOBS=1
 MAX_SCALE_ROWS_ENV="DB_BENCHMARK_MAX_SCALE_ROWS"
 def configured_max_scale_rows():
  raw=os.getenv(MAX_SCALE_ROWS_ENV,str(DEFAULT_MAX_SCALE_ROWS))
@@ -165,7 +166,7 @@ def create_app(data_dir=None,token=None,executor=None):
   return True
  @app.get("/api/v1/health")
  def health(): return {"status":"ok","service":"db-performance-lab-api","version":app.version,
-                       "max_scale_rows":app.state.max_scale_rows,"scale_limit_source":MAX_SCALE_ROWS_ENV}
+                       "max_scale_rows":app.state.max_scale_rows,"max_active_jobs":MAX_ACTIVE_JOBS,"scale_limit_source":MAX_SCALE_ROWS_ENV}
  @app.get("/api/v1/engines")
  def engines(): return {"engines":[engine_status(e) for e in ENGINES]}
  @app.post("/api/v1/benchmark-jobs",status_code=202)
@@ -175,6 +176,12 @@ def create_app(data_dir=None,token=None,executor=None):
   if unavailable: raise HTTPException(status_code=409,detail={"message":"Selected engine is not configured on this service.","unavailable_engines":unavailable,"engine_status":list(states.values())})
   job_id=str(uuid.uuid4());payload=request.model_dump();now=utc_now()
   with connect_store(store) as conn:
+   # Serialize admission checks so concurrent requests cannot both pass the
+   # single-worker limit before either queued job is committed.
+   conn.execute("BEGIN IMMEDIATE")
+   active=conn.execute("SELECT COUNT(*) FROM jobs WHERE status IN ('queued','running')").fetchone()[0]
+   if active>=MAX_ACTIVE_JOBS:
+    raise HTTPException(status_code=429,detail="A benchmark job is already queued or running. Wait for it to finish before submitting another.")
    conn.execute("INSERT INTO jobs(job_id,status,payload_json,created_at,updated_at,progress_json) VALUES(?,?,?,?,?,?)",
     (job_id,"queued",json.dumps(payload),now,now,json.dumps({"completed_engines":0,"engine_count":len(request.engines)})))
   try: pool.submit(execute_job,job_id,payload,store,root,timeout)
