@@ -60,7 +60,7 @@ class ReplicationMatrixTests(unittest.TestCase):
         self.assertNotIn("Latest successful paired run: #31", self.readme)
 
     def test_readme_preflight_threshold_matches_current_storage_evidence(self):
-        self.assertIn("currently thirteen qualify", self.readme)
+        self.assertIn("currently fourteen qualify", self.readme)
         self.assertNotIn("currently ten qualify", self.readme)
         self.assertIn("14 independent storage-observed sessions", self.readme)
 
