@@ -1297,3 +1297,23 @@ Source reviewed 2026-12-26: https://www.sciencedirect.com/science/article/pii/S1
 - Production AppDeploy snapshot version `1798461718439` remains protected and does not match the repository source. The production secret inventory still lacks `GITHUB_ACTIONS_TOKEN`; no deployment was attempted.
 - No new database benchmark was dispatched in this development run. Run #37 remains the latest published paired 1M empirical cohort. The 3M path remains manually gated; 5M remains disabled.
 - This change improves public dispatch state handling only. It does not add a new performance result or validate the paper's full four-engine conclusions.
+
+
+## 2026-12-28 — Reconcile static-site deployment claims with GitHub Actions evidence
+
+### Inspection
+- Rechecked the repository's current main branch and latest push-triggered test workflows.
+- The recorded Pages workflow attempt `52288557351` completed its configuration check, but skipped the deploy job because GitHub Pages was disabled for the repository. Passing static/browser CI is not a Pages deployment.
+- Confirmed the Pages workflow file exists, but no later successful deploy run is evidenced in the current repository history.
+- Rechecked the AppDeploy production app: deployment status is `ready` at snapshot `1798461718439`, but this is still the old protected snapshot. The production secret inventory is empty, and the connected AppDeploy session is a guest; no source synchronization or dispatch-token configuration was performed.
+
+### Changes
+- Corrected `README.md` and `DESIGN.md` so they distinguish a committed Pages workflow from a completed Pages deployment.
+- Marked the GitHub Pages URL as intended/unverified until a deploy job succeeds.
+- Kept the AppDeploy console's production deployment status distinct from repository source and from its missing GitHub Actions credential.
+
+### Verification and claim boundary
+- Repository files and latest workflow metadata were read from GitHub before editing.
+- This is a documentation-integrity correction; it adds no new benchmark measurements and does not change benchmark code, results, scale eligibility or engine behavior.
+- No deployment was attempted: the AppDeploy session is a guest and the required production `GITHUB_ACTIONS_TOKEN` is absent. No GitHub Pages dispatch action is available through the connected GitHub toolset in this run.
+- Existing successful CI checks refer to the prior code revision; this documentation change was not independently executed through CI in this run.
