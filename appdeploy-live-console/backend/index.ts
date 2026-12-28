@@ -2,7 +2,7 @@ import { router, json, error, requireAuth, secrets, db } from "@appdeploy/sdk";
 
 const REPOSITORY = "adithyahhegde/DBMS-Presentation";
 const WORKFLOW = "benchmark-integration.yml";
-const WORKFLOW_ID = 466619012;
+const WORKFLOW_ID = 466785241;
 const CATALOGUE_URL = "https://raw.githubusercontent.com/adithyahhegde/DBMS-Presentation/main/data/recorded-results.json";
 const CONTROL_TABLE = "benchmark_control";
 const CONTROL_ID = "global";
@@ -78,13 +78,19 @@ async function gh<T>(value: string, path: string, init: RequestInit = {}): Promi
   }
 }
 async function control(): Promise<Control> {
-  await db.tx.add(CONTROL_TABLE, [{
-    id: CONTROL_ID, status: "idle", request_id: null, run_id: null, run_url: null,
-    requested_at: null, owner_user_id: null, error: null, updated_at: new Date().toISOString()
-  }]);
-  const [saved] = await db.get<Control>(CONTROL_TABLE, [CONTROL_ID], {consistent:true});
-  if (!saved) throw new Error("Benchmark control state could not be initialized.");
-  return saved;
+  const [existing] = await db.get<Control>(CONTROL_TABLE, [CONTROL_ID], {consistent:true});
+  if (existing) return existing;
+  try {
+    await db.tx.add(CONTROL_TABLE, [{
+      id: CONTROL_ID, status: "idle", request_id: null, run_id: null, run_url: null,
+      requested_at: null, owner_user_id: null, error: null, updated_at: new Date().toISOString()
+    }]);
+  } catch {
+    // Another first request may have won the singleton-row creation race.
+  }
+  const [created] = await db.get<Control>(CONTROL_TABLE, [CONTROL_ID], {consistent:true});
+  if (!created) throw new Error("Benchmark control state could not be initialized.");
+  return created;
 }
 async function updateControl(match: Record<string, unknown>, record: Record<string, unknown>): Promise<boolean> {
   const [updated] = await db.tx.update(

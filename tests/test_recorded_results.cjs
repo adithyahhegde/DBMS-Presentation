@@ -144,16 +144,20 @@ test("prefixes leading control characters and formula-like IDs in session CSV",(
  assert.match(csv,/'\t=1\+1/);
 });
 
-test("latest catalogue withholds a lower mean when either engine has high within-run CV",()=>{
+test("latest catalogue withholds lower-mean labels for unstable SUM and INSERT pairs",()=>{
  const fs=require("node:fs"),path=require("node:path");
  const data=JSON.parse(fs.readFileSync(path.join(__dirname,"..","data","recorded-results.json"),"utf8"));
- assert.equal(data.runs[0].workflow_run_number,"36");
+ const latest=data.runs[0];
+ assert.equal(latest.workflow_run_number,"37");
+ assert.ok(latest.workload_summary.postgresql.sum.coefficient_of_variation_pct>10);
+ assert.ok(latest.workload_summary.mysql.insert.coefficient_of_variation_pct>10);
+ assert.ok(latest.workload_summary.postgresql.update.coefficient_of_variation_pct<=10);
+ assert.ok(latest.workload_summary.mysql.update.coefficient_of_variation_pct<=10);
  const doc=fakeDocument();renderCatalogue(data,doc);
- const rows=doc.values["recorded-body"].innerHTML.split("</tr>");
- assert.match(rows[3],/Withheld · CV > 10%/);
- assert.match(rows[3],new RegExp(`CV ${data.runs[0].workload_summary.postgresql.sum.coefficient_of_variation_pct.toFixed(2)}%`));
- assert.match(rows[5],/Withheld · CV > 10%/);
- assert.match(rows[5],new RegExp(`CV ${data.runs[0].workload_summary.postgresql.update.coefficient_of_variation_pct.toFixed(2)}%`));
+ const html=doc.values["recorded-body"].innerHTML;
+ assert.equal((html.match(/Withheld · CV > 10%/g)||[]).length,4);
+ assert.match(html,new RegExp(`CV ${latest.workload_summary.postgresql.sum.coefficient_of_variation_pct.toFixed(2)}%`));
+ assert.match(html,new RegExp(`CV ${latest.workload_summary.mysql.insert.coefficient_of_variation_pct.toFixed(2)}%`));
 });
 test("cross-session direction is withheld when any included session is unstable within-run",()=>{
  const d=fakeDocument(),a=sample().runs[0],b=secondSession();
