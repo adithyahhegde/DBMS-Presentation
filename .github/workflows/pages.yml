@@ -18,46 +18,7 @@ concurrency:
   group: github-pages
   cancel-in-progress: true
 jobs:
-  check-pages:
-    runs-on: ubuntu-latest
-    permissions:
-      pages: read
-    outputs:
-      enabled: ${{ steps.pages-check.outputs.enabled }}
-    steps:
-      - name: Check whether GitHub Pages is enabled
-        id: pages-check
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          status=$(curl --silent --show-error --output "$RUNNER_TEMP/pages-response.json" --write-out "%{http_code}" \
-            --header "Accept: application/vnd.github+json" \
-            --header "Authorization: Bearer $GH_TOKEN" \
-            --header "X-GitHub-Api-Version: 2022-11-28" \
-            "https://api.github.com/repos/$GITHUB_REPOSITORY/pages")
-          if [ "$status" = "200" ]; then
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-            echo "GitHub Pages is enabled."
-          elif [ "$status" = "404" ]; then
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "GitHub Pages is not enabled; deployment will be reported as skipped."
-          else
-            cat "$RUNNER_TEMP/pages-response.json"
-            echo "Unable to verify GitHub Pages configuration (HTTP $status)." >&2
-            exit 1
-          fi
-      - name: Explain why no deployment will occur
-        if: steps.pages-check.outputs.enabled == 'false'
-        run: |
-          {
-            echo "## No deployment performed"
-            echo
-            echo "The GitHub Pages API returned HTTP 404. Pages is not enabled for this repository."
-            echo "The dashboard was not uploaded or deployed. Enable Pages under Settings → Pages → Build and deployment → GitHub Actions, then rerun this workflow."
-          } >> "$GITHUB_STEP_SUMMARY"
   deploy:
-    needs: check-pages
-    if: needs.check-pages.outputs.enabled == 'true'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -68,7 +29,10 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/configure-pages@v6
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v6
+        with:
+          enablement: true
       - name: Assemble static dashboard only
         run: |
           mkdir -p _site/benchmark _site/data
@@ -82,16 +46,3 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
-  pages-disabled:
-    needs: check-pages
-    if: needs.check-pages.outputs.enabled == 'false'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Mark deployment as skipped, not successful
-        run: |
-          {
-            echo "## Deployment skipped"
-            echo
-            echo "No GitHub Pages deployment occurred because Pages is not enabled for this repository."
-            echo "The workflow check completed successfully, but the deploy job was skipped."
-          } >> "$GITHUB_STEP_SUMMARY"
