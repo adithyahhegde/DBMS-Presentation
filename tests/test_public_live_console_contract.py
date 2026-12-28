@@ -73,6 +73,7 @@ class PublicLiveConsoleContractTests(unittest.TestCase):
         for status in ("requested", "waiting", "pending", "queued", "dispatching"):
             self.assertIn('"' + status + '"', frontend)
         self.assertIn("Benchmark awaiting runner", frontend)
+        self.assertIn('["queued","dispatching","requested","waiting","pending"].includes(status)', frontend)
         self.assertIn("another benchmark cannot be dispatched yet", frontend)
 
     def test_appdeploy_qa_covers_a_waiting_workflow(self):
