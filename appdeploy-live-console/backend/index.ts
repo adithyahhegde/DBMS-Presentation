@@ -272,7 +272,7 @@ export const handler = router({
   "GET /api/benchmarks/:runId": [
     requireAuth(),
     async ({params}) => {
-      if (!/^\\d{6,}$/.test(params.runId)) return error("Invalid benchmark run ID.",400);
+      if (!/^[0-9]{6,}$/.test(params.runId)) return error("Invalid benchmark run ID.",400);
       try {
         const value = await token();
         const run = await gh<Run>(value,"/repos/" + REPOSITORY + "/actions/runs/" + encodeURIComponent(params.runId));
@@ -286,7 +286,7 @@ export const handler = router({
   "GET /api/benchmarks/:runId/results": [
     requireAuth(),
     async ({params}) => {
-      if (!/^\\d{6,}$/.test(params.runId)) return error("Invalid benchmark run ID.",400);
+      if (!/^[0-9]{6,}$/.test(params.runId)) return error("Invalid benchmark run ID.",400);
       try {
         const value = await token();
         const run = await gh<Run>(value,"/repos/" + REPOSITORY + "/actions/runs/" + encodeURIComponent(params.runId));
