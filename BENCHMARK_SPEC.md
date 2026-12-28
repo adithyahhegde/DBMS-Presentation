@@ -58,7 +58,7 @@ Do not compare values measured with different timing boundaries.
 
 ### Memory
 
-The CLI and remote API do not measure memory. The GitHub Actions paired-engine workflow additionally records a **database-container peak working-set observation** using `docker stats` once per second. The metric is the maximum reported container memory usage during the entire engine batch, including data preparation, warm-ups and all measured workloads. On Linux, Docker CLI memory usage subtracts cache from total memory. The workflow records the sample count, interval and container memory limit in a separate resource JSON file and in run metadata.
+The CLI and remote API do not measure memory. The GitHub Actions paired-engine workflow additionally records a **database-container peak working-set observation** using a persistent `docker stats` stream with a requested one-second interval and a final boundary observation. Docker daemon cadence and runner scheduling vary; actual sample count and minimum/maximum observed gaps are recorded, and a requested interval is not a maximum-gap guarantee. The metric is the maximum reported container memory usage among received observations during the entire engine batch, including data preparation, warm-ups and all measured workloads. On Linux, Docker CLI memory usage subtracts cache from total memory. The workflow records requested interval, observed cadence and container memory limit in a separate resource JSON file and in run metadata.
 
 This is a run-level resource metric, not a per-query measurement. It must not be copied into each workload row or used to claim that one SQL statement consumed that amount of memory. Because it spans the entire batch, it is contextual evidence for the constrained two-engine run, not a per-workload memory ranking. Do not compare it with PostgreSQL planner memory, MySQL Performance Schema allocations or remote API results as though they measured the same thing.
 
@@ -151,7 +151,7 @@ The article reports four engines (MySQL 8.0.37, PostgreSQL 13.0, SQL Server 2019
 | Workloads | Six statements grouped into four categories; one LEFT JOIN; no TRUNCATE | Eight operations, including two-LEFT-JOIN, stored-procedure writes and TRUNCATE |
 | Repetitions | One untimed warm-up plus three measured repetitions | Three runs; Python process restarted between runs; no warm-up described |
 | Timing | Client-observed full fetch / scalar fetch / commit boundaries | Host Python response time includes connection, execution and result handling |
-| Memory | Docker-reported peak for the entire engine batch, sampled once per second | Process memory is named, but exact API, units and per-query attribution are not specified |
+| Memory | Docker-reported peak for the entire engine batch, using a streaming sampler with a requested one-second interval and measured observed gaps | Process memory is named, but exact API, units and per-query attribution are not specified |
 | Additional scope | No cost comparison | Includes an RDBMS hosting-cost comparison |
 
 The paper reports its own performance conclusions; this lab's recorded PostgreSQL/MySQL observations are separate and must not be used to validate or restate those conclusions. The lab remains a focused partial replication / partial validation, not a full reproduction of the four-engine study.
