@@ -39,7 +39,7 @@ class PublicLiveConsoleContractTests(unittest.TestCase):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         console_readme = (ROOT / "appdeploy-live-console/README.md").read_text(encoding="utf-8")
         self.assertNotIn("Protected live benchmark console", readme)
-        self.assertIn("No sign-in is required", readme)
+        self.assertIn("repository source is designed to open without sign-in", readme)
         self.assertIn("five-minute cooldown", readme)
         self.assertIn("no AppDeploy sign-in is required", console_readme)
         self.assertIn("GITHUB_ACTIONS_TOKEN", console_readme)
