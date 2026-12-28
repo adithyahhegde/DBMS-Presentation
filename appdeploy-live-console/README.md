@@ -2,7 +2,9 @@
 
 **Production URL:** https://db-performance-lab-live-console-4b2v93.v2.appdeploy.ai/
 
-This folder contains the source for the AppDeploy classroom console. The interface and status/result routes are public; no AppDeploy sign-in is required. The backend keeps the GitHub credential server-side and exposes only the fixed benchmark workflow.
+This folder contains the intended public source for the AppDeploy classroom console. In this repository version, the interface and status/result routes are public; no AppDeploy sign-in is required. The backend keeps the GitHub credential server-side and exposes only the fixed benchmark workflow.
+
+**Production is not synchronized with this source.** The deployed snapshot (version `1798461718439`, checked 28 December 2026) still imports `requireAuth` in `backend/index.ts` and `auth` in `src/main.ts`; its deployed `tests/tests.json` also expects an authenticated sign-in flow. The live production URL therefore remains protected. AppDeploy currently reports this connection as a guest session, preventing the required production update.
 
 ## Deployment configuration
 
