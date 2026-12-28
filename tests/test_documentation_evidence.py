@@ -51,7 +51,7 @@ class DocumentationEvidenceTests(unittest.TestCase):
         self.assertIn("1,179,009,756 B", report)
         readme = (ROOT / "README.md").read_text()
         self.assertIn("run #36 3M preflight", readme)
-        self.assertIn("thirteen independent storage-observed sessions", readme)
+        self.assertIn("13 independent storage-observed sessions", readme)
         self.assertIn("2,358,019,512 B", report)
         self.assertIn("15,982–15,983 MiB", report)
         self.assertNotIn("The published catalogue contains eight paired 1M timing sessions", report)
