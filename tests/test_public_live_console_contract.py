@@ -35,9 +35,6 @@ class PublicLiveConsoleContractTests(unittest.TestCase):
         self.assertIn("global benchmark cooldown", names)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
     def test_documentation_has_one_consistent_public_access_contract(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         console_readme = (ROOT / "appdeploy-live-console/README.md").read_text(encoding="utf-8")
@@ -46,3 +43,7 @@ if __name__ == "__main__":
         self.assertIn("no AppDeploy sign-in is required", console_readme)
         self.assertIn("GITHUB_ACTIONS_TOKEN", console_readme)
         self.assertIn("five-minute global cooldown", console_readme)
+
+
+if __name__ == "__main__":
+    unittest.main()
