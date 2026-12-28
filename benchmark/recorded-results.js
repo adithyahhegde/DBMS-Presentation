@@ -250,7 +250,7 @@ function renderLatestProvenance(run,doc){
   ["Engines","PostgreSQL "+text(engines.postgresql?.version)+" (driver "+text(engines.postgresql?.driver_version)+"); MySQL "+text(engines.mysql?.version)+" (driver "+text(engines.mysql?.driver_version)+")"],
   ["Runner",text(profile.os)+" · "+text(profile.architecture)+" · "+text(profile.logical_cpu_count)+" logical CPUs · "+mib(profile.host_memory_mib*1048576)+" host memory"],
   ["Container limits",Number.isFinite(profile.container_limits?.cpu_limit_cores)?profile.container_limits.cpu_limit_cores+" vCPU and "+gib(profile.container_limits.memory_limit_bytes)+" per database container": "not recorded"],
-  ["Protocol",Number.isInteger(method.warmups)?method.warmups+" untimed warm-up(s) · "+method.repetitions+" measured repetitions · "+text(method.write_rows)+" write-probe rows":"not recorded"],
+  ["Protocol",Number.isInteger(method.warmups)?method.warmups+" untimed warm-up(s) · "+method.repetitions+" measured repetitions · "+(Number.isSafeInteger(method.write_rows)?method.write_rows.toLocaleString("en-IN"):"not recorded")+" write-probe rows":"not recorded"],
   ["Timing boundary",text(method.timing_boundary)],
   ["Cache policy",text(method.cache_policy)],
   ["Memory scope",text(method.memory_scope)]
