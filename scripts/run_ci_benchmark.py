@@ -22,7 +22,14 @@ UNITS = {
 }
 
 
+def strip_terminal_control_sequences(value: str) -> str:
+    """Remove ANSI CSI sequences and non-printing terminal controls from Docker CLI output."""
+    value = re.sub(r"\x1b\\[[0-?]*[ -/]*[@-~]", "", value)
+    return re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", value).replace("\r", "")
+
+
 def parse_bytes(value: str) -> int:
+    value = strip_terminal_control_sequences(value).strip()
     match = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*([A-Za-z]+)\s*", value)
     if not match:
         raise ValueError("Unrecognised Docker memory value: " + value)
