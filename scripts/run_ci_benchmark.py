@@ -8,6 +8,7 @@ import json
 import os
 import platform
 import re
+import select
 import shutil
 import subprocess
 import sys
@@ -120,6 +121,17 @@ def docker_stats(container_id: str) -> tuple[int, int]:
     return parse_memory_usage(result.stdout.strip())
 
 
+
+def append_memory_sample(samples: list[dict], elapsed_seconds: float, memory_usage_line: str) -> None:
+    """Append one timestamped observation emitted by the streaming Docker stats CLI."""
+    usage, limit = parse_memory_usage(memory_usage_line.strip())
+    samples.append({
+        "elapsed_seconds": round(float(elapsed_seconds), 3),
+        "usage_bytes": usage,
+        "limit_bytes": limit,
+    })
+
+
 def memory_sampling_quality(samples: list[dict], requested_interval_seconds: float) -> dict:
     """Validate each Docker observation and describe cadence without implying continuous capture."""
     if not isinstance(requested_interval_seconds, (int, float)) or isinstance(requested_interval_seconds, bool):
@@ -206,28 +218,64 @@ def main() -> int:
         "--prepare", "--allow-destructive-prepare",
         "--output", str(output),
     ]
-    process = subprocess.Popen(command)
+    # Keep Docker's stats stream open while SQL runs. Repeated --no-stream
+    # invocations serialize CLI/daemon startup latency with the workload and
+    # produced roughly two-second gaps despite a one-second target.
+    stats_process = subprocess.Popen(
+        ["docker", "stats", "--format", "{{.MemUsage}}", args.container_id],
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1,
+    )
+    process = None
     started = time.monotonic()
-    next_sample = started
     try:
+        # Start the workload inside the cleanup scope: if process creation
+        # fails, the already-running Docker stats child is still reaped.
+        process = subprocess.Popen(command)
+        if stats_process.stdout is None:
+            raise RuntimeError("Docker stats stream did not expose stdout.")
         while process.poll() is None:
-            now = time.monotonic()
-            if now >= next_sample:
-                usage, limit = docker_stats(args.container_id)
-                samples.append({"elapsed_seconds": round(time.monotonic() - started, 3), "usage_bytes": usage, "limit_bytes": limit})
-                disk_samples.append(disk_capacity_snapshot("/"))
-                next_sample = now + args.sample_interval
-            time.sleep(0.1)
+            readable, _, _ = select.select([stats_process.stdout], [], [], 0.1)
+            if not readable:
+                if stats_process.poll() is not None:
+                    raise RuntimeError(
+                        "Docker stats stream exited before the benchmark completed "
+                        f"(exit code {stats_process.returncode})."
+                    )
+                continue
+            line = stats_process.stdout.readline()
+            if not line:
+                raise RuntimeError(
+                    "Docker stats stream ended before the benchmark completed "
+                    f"(exit code {stats_process.poll()})."
+                )
+            append_memory_sample(samples, time.monotonic() - started, line)
+            disk_samples.append(disk_capacity_snapshot("/"))
         return_code = process.wait()
-        usage, limit = docker_stats(args.container_id)
-        samples.append({"elapsed_seconds": round(time.monotonic() - started, 3), "usage_bytes": usage, "limit_bytes": limit})
-        disk_samples.append(disk_capacity_snapshot("/"))
-        if return_code:
-            return return_code
     finally:
-        if process.poll() is None:
+        if process is not None and process.poll() is None:
             process.terminate()
-            process.wait(timeout=10)
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=5)
+        if stats_process.poll() is None:
+            stats_process.terminate()
+        try:
+            stats_process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            stats_process.kill()
+            stats_process.wait(timeout=5)
+        if stats_process.stdout:
+            stats_process.stdout.close()
+
+    if return_code:
+        return return_code
+    # A final one-shot observation brackets the end of the engine batch even
+    # when the streaming daemon's last update preceded process completion.
+    usage, limit = docker_stats(args.container_id)
+    append_memory_sample(samples, time.monotonic() - started, f"{usage} B / {limit} B")
+    disk_samples.append(disk_capacity_snapshot("/"))
 
     if not samples:
         raise RuntimeError("No Docker memory samples were collected.")
@@ -240,6 +288,7 @@ def main() -> int:
         "container_memory_limit_bytes": peak["limit_bytes"],
         "sample_count": len(samples),
         "sample_interval_seconds": args.sample_interval,
+        "sampling_mode": "streaming docker stats CLI with one final boundary observation",
         "sampling_quality": memory_sampling_quality(samples, args.sample_interval),
         "peak_definition": "maximum observed Docker stats sample; transient peaks between samples may be missed",
         "scope": "entire engine benchmark batch: data preparation, warm-ups and all measured workloads; not attributable to an individual SQL statement",
@@ -268,6 +317,7 @@ def main() -> int:
         "metric": "host_root_filesystem_free_bytes",
         "scope": "runner root filesystem; shared host capacity, not attributable to either database container or its writable layer",
         "sample_interval_seconds": args.sample_interval,
+        "sampling_mode": "disk snapshots taken when streaming memory observations arrive plus batch boundaries",
         "sample_count": len(disk_samples),
         "total_bytes_at_start": disk_samples[0]["total_bytes"],
         "free_bytes_at_start": disk_samples[0]["free_bytes"],

@@ -105,3 +105,8 @@ Run-specific raw measurements, validation evidence and resource limitations are 
 ## Within-run comparison reliability
 
 The latest-run table and API live mode show means, medians and sample coefficient of variation (CV) for each engine/workload. A comparative lower-mean label is withheld unless both engines have exactly three successful repetitions and each sample CV is at most 10%. The cutoff is a conservative interface rule, not a paper-derived threshold or significance test. High-variability means remain visible and raw repetitions remain exportable. This avoids presenting a noisy three-run mean as a dependable winner.
+
+
+## Memory sampler follow-up — streaming observations
+
+The CI memory collector now uses one long-lived Docker stats stream during the engine batch rather than repeatedly starting one-shot CLI requests. Each emitted memory line is timestamped and parsed, with one final one-shot observation after workload completion. This reduces observer overhead and avoids serializing CLI startup with SQL execution, but it does not make sampling continuous or guarantee capture of transient peaks. Actual observed gaps remain part of every published observation and must be inspected; no assumed one-second cadence is substituted for timestamps.

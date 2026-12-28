@@ -1,7 +1,7 @@
 import unittest
 from decimal import Decimal
 from unittest.mock import patch
-from scripts.run_ci_benchmark import disk_capacity_snapshot, docker_storage_snapshot, parse_bytes, parse_memory_usage, storage_observation, memory_sampling_quality
+from scripts.run_ci_benchmark import disk_capacity_snapshot, docker_storage_snapshot, parse_bytes, parse_memory_usage, storage_observation, memory_sampling_quality, append_memory_sample
 
 
 class DockerMemoryParserTests(unittest.TestCase):
@@ -102,6 +102,19 @@ class DockerMemoryParserTests(unittest.TestCase):
         ]
         with self.assertRaisesRegex(ValueError, "limit changed"):
             memory_sampling_quality(samples, 1.0)
+
+    def test_streaming_stats_line_appends_timestamped_byte_observation(self):
+        samples = []
+        append_memory_sample(samples, 1.25, "123.4MiB / 8GiB\n")
+        self.assertEqual(samples, [{
+            "elapsed_seconds": 1.25,
+            "usage_bytes": int(123.4 * 1024**2),
+            "limit_bytes": 8 * 1024**3,
+        }])
+
+    def test_streaming_stats_line_rejects_unparseable_observation(self):
+        with self.assertRaisesRegex(ValueError, "Expected Docker MEM USAGE / LIMIT"):
+            append_memory_sample([], 1.0, "not-a-memory-value")
 
     def test_rejects_unknown_format_or_unit(self):
         with self.assertRaises(ValueError):
