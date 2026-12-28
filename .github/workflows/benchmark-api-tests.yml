@@ -20,3 +20,19 @@ jobs:
         run: python -m unittest tests.test_api -v
       - name: Check API import and OpenAPI generation
         run: python -c "from benchmark.api import app; assert app.openapi()['info']['title'] == 'DB Performance Lab API'"
+      - name: Build and smoke-test the API container
+        run: |
+          docker build -t db-performance-lab-api .
+          docker volume create db-performance-lab-ci
+          docker run -d --name db-performance-lab-api \
+            --mount source=db-performance-lab-ci,target=/var/lib/db-performance-lab \
+            -p 127.0.0.1:8000:8000 \
+            -e DB_BENCHMARK_API_TOKEN=ci-smoke-token \
+            db-performance-lab-api
+          trap 'docker logs db-performance-lab-api; docker rm -f db-performance-lab-api; docker volume rm db-performance-lab-ci' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/api/v1/health > /tmp/api-health.json; then break; fi
+            sleep 2
+          done
+          python -c "import json; d=json.load(open('/tmp/api-health.json')); assert d['status']=='ok' and d['max_active_jobs']==1"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8000/api/v1/benchmark-jobs -H 'Content-Type: application/json' -d '{\"mode\":\"live\",\"engines\":[\"postgresql\",\"mysql\"],\"scale_rows\":1000000,\"workloads\":[\"count\"]}')" = "401"
