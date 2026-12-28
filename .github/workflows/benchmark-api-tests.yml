@@ -1,7 +1,7 @@
 name: Benchmark API tests
 on:
   push:
-    paths: ["benchmark/**", "tests/**", ".github/workflows/benchmark-api-tests.yml"]
+    paths: ["benchmark/**", "tests/**", "Dockerfile", ".github/workflows/benchmark-api-tests.yml"]
   pull_request:
     paths: ["benchmark/**", "tests/**", ".github/workflows/benchmark-api-tests.yml"]
 permissions:
