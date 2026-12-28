@@ -1265,5 +1265,10 @@ Source reviewed 2026-12-26: https://www.sciencedirect.com/science/article/pii/S1
 
 ### Verification
 - Added a Chromium test that opens the disclosure and checks source revision, engine versions, schema, repetitions, write-probe size, memory scope, observed sampling gap, sample count, runner CPU and host-disk scope against the actual catalogue.
-- Static client validation, live-client unit tests, API contract tests and browser suite are run in GitHub Actions for PR #45. Record final run IDs and outcomes after all checks complete.
+- PR #45 merged after all checks passed on final head `ca3a69d368a712a41625c23c1b85af936ac23afc`; merge commit: `6524c01adad6c4a4af525031eca19c12825874ec`.
+- Final PR checks: static/Chromium/browser run `52288422259` passed; runner/API/live-client tests `52288422221` passed; API contract/OpenAPI tests `52288422296` passed.
+- Post-merge checks on main: static/Chromium/browser `52288557430` passed; runner/API/live-client `52288557369` passed; API contract/OpenAPI `52288557562` passed.
+- The first browser attempt `52288192895` exposed a real formatting mismatch in the write-probe count. The display now uses the same Indian grouping convention as the rest of the panel; the final Chromium run passed.
+- Pages workflow `52288557351` completed its configuration check but skipped the deploy job because Pages is still disabled for the repository. This is not a deployment success. The experimental API also remains undeployed.
+- No new database benchmark was dispatched; Run #36 remains the latest validated empirical cohort.
 - No SQL workload, benchmark values, catalogue sessions, ranking logic, scale eligibility or deployment behavior changed. This feature adds no new empirical evidence.
