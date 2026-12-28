@@ -1227,3 +1227,23 @@ Source reviewed 2026-12-26: https://www.sciencedirect.com/science/article/pii/S1
 - The corrected browser test has not yet run. CI must verify the branch before merge.
 - No new database experiment was dispatched. Run #36 remains the latest validated empirical cohort.
 - GitHub Pages remains disabled and the API remains undeployed.
+
+
+## 2026-12-28 — Reconcile current memory cadence and latest-run design references
+
+### Inspection
+- Re-inspected `main` at `2c935c16c88f463e244d08cb88981816b162f201`, the latest catalogue and the Run #36 report before editing.
+- Confirmed the post-merge Python/API/live-client and Chromium workflows for PR #43 completed successfully; the browser job installed Chromium and ran the browser suite.
+- Found two stale design-contract statements: `DESIGN.md` still linked its latest empirical run section to Run #33, and both the design/spec text described Docker memory as sampled once per second even though Run #36 recorded maximum observed gaps above two seconds.
+- The runner implementation requests a 1.0-second interval, uses a persistent Docker stats stream, timestamps each valid observation, and records actual minimum/maximum gaps plus a final one-shot observation. Docker's Linux CLI memory is cache-adjusted.
+
+### Changes on `docs/run36-measurement-contract`
+- Point the latest empirical run section to `RUN_36_RESULTS.md`, retaining Run #33 as an explicitly earlier cohort.
+- Replace fixed-cadence wording with the requested interval versus observed-cadence distinction in `DESIGN.md` and `BENCHMARK_SPEC.md`.
+- Clarify in `BENCHMARK_RUNNER.md` that host root-filesystem samples are taken when valid stream observations arrive and at batch boundaries, not on a guaranteed timer.
+- Add documentation regression assertions for the current report link and honest sampling-cadence language.
+
+### Claim boundary
+- No SQL, timing boundary, benchmark data, memory samples, or scale authorization changed.
+- No new database benchmark was dispatched. Run #36 remains the latest validated empirical cohort; 3M remains manual-review only and 5M remains disabled.
+- This is a documentation/test consistency correction; fresh PR CI is required before merge.
