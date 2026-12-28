@@ -44,6 +44,17 @@ class DashboardBrowserTests(unittest.TestCase):
     def tearDown(self):
         self.page.close()
 
+    def test_protected_real_benchmark_console_link_is_available(self):
+        self.page.goto(self.base_url, wait_until="domcontentloaded")
+        link = self.page.locator("#real-benchmark-console")
+        self.assertTrue(link.is_visible())
+        self.assertEqual(
+            link.get_attribute("href"),
+            "https://db-performance-lab-live-console-4b2v93.v2.appdeploy.ai/"
+        )
+        self.assertEqual(link.get_attribute("target"), "_blank")
+        self.assertEqual(self.page.locator("#execution-mode").input_value(), "simulation")
+
     def test_simulation_renders_results_and_downloads_provenance_csv(self):
         self.page.goto(self.base_url, wait_until="domcontentloaded")
         self.page.locator("#run").click()
