@@ -1247,3 +1247,23 @@ Source reviewed 2026-12-26: https://www.sciencedirect.com/science/article/pii/S1
 - No SQL, timing boundary, benchmark data, memory samples, or scale authorization changed.
 - No new database benchmark was dispatched. Run #36 remains the latest validated empirical cohort; 3M remains manual-review only and 5M remains disabled.
 - This is a documentation/test consistency correction; fresh PR CI is required before merge.
+
+
+## 2026-12-28 — Latest-run provenance in the recorded-results view
+
+### Changes
+- Added a native, collapsed disclosure below the latest validated empirical session.
+- Populate it from the catalogue at runtime rather than duplicating experiment facts in the page: workflow/run ID, source revision, scale/schema, engine and driver versions, runner profile, container resource ceilings, warm-up/repetition policy, write-probe size, timing boundary, cache policy, memory scope and observed sampling gaps.
+- Include shared host-root disk headroom only as a separately labelled infrastructure observation; it is not presented as database memory or a per-query metric.
+- Render catalogue fields through DOM text nodes, not HTML interpolation.
+- Preserve the existing editorial lab-notebook direction: no extra dashboard cards or competing actions. The disclosure is progressive detail for a user who needs to inspect or defend the latest experiment.
+
+### Design review applied
+- Re-read the wpgaurav/design-slop skill, symptom catalogue and before/after examples; used the real-evidence, honest-metrics, semantic-controls and whitespace/divider guidance.
+- Re-read agshinrajabov/no-slop-design and samber/cc-skills frontend-design-deslop; retained the existing project direction rather than layering on another visual system.
+- Current state uses one primary run action, native details/summary, compact definition-list rows and a responsive one-column provenance layout.
+
+### Verification
+- Added a Chromium test that opens the disclosure and checks source revision, engine versions, schema, repetitions, write-probe size, memory scope, observed sampling gap, sample count, runner CPU and host-disk scope against the actual catalogue.
+- Static client validation, live-client unit tests, API contract tests and browser suite are run in GitHub Actions for PR #45. Record final run IDs and outcomes after all checks complete.
+- No SQL workload, benchmark values, catalogue sessions, ranking logic, scale eligibility or deployment behavior changed. This feature adds no new empirical evidence.

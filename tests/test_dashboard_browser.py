@@ -247,6 +247,24 @@ class DashboardBrowserTests(unittest.TestCase):
             "https://github.com/adithyahhegde/DBMS-Presentation/actions/runs/"
         ))
 
+    def test_latest_run_provenance_is_rendered_from_catalogue(self):
+        self.page.goto(self.base_url, wait_until="domcontentloaded")
+        details = self.page.locator(".recorded-provenance-details")
+        details.locator("summary").click()
+        provenance = self.page.locator("#recorded-provenance").inner_text()
+        latest = json.loads((ROOT / "data" / "recorded-results.json").read_text(encoding="utf-8"))["runs"][0]
+        self.assertIn(latest["source_revision"], provenance)
+        self.assertIn(latest["engines"]["postgresql"]["version"], provenance)
+        self.assertIn(latest["engines"]["mysql"]["version"], provenance)
+        self.assertIn(latest["method"]["schema"], provenance)
+        self.assertIn("measured repetitions", provenance)
+        self.assertIn("entire engine benchmark batch", provenance)
+        self.assertIn("max observed sample gap", provenance)
+        self.assertIn(f"{latest['method']['write_rows']:,}", provenance)
+        self.assertIn(f"{latest['engines']['postgresql']['batch_memory']['sample_count']} samples", provenance)
+        self.assertIn(f"{latest['runner_profile']['logical_cpu_count']} logical CPUs", provenance)
+        self.assertIn("runner root filesystem", provenance)
+
     def test_repository_catalogue_shows_cross_session_summary(self):
         self.page.goto(self.base_url, wait_until="domcontentloaded")
         self.page.locator("#recorded-session-meta").wait_for()

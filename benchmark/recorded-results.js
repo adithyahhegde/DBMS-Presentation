@@ -235,15 +235,50 @@ function renderSessionComparison(runs,doc){
  }).join(" | ");
  return {sessions:cohort.length,rows};
 }
+function renderLatestProvenance(run,doc){
+ const target=doc.getElementById("recorded-provenance");
+ if(!target)return;
+ const profile=run.runner_profile||{},method=run.method||{},engines=run.engines||{};
+ const gib=bytes=>Number.isFinite(bytes)?(bytes/1073741824).toFixed(2)+" GiB":"not recorded";
+ const mib=bytes=>Number.isFinite(bytes)?(bytes/1048576).toFixed(0)+" MiB":"not recorded";
+ const text=value=>(typeof value==="string"&&value.trim())||typeof value==="number"&&Number.isFinite(value)?String(value):"not recorded";
+ const items=[
+  ["Workflow run","#"+text(run.workflow_run_number)+" · "+text(run.workflow_run_id)],
+  ["Source revision",text(run.source_revision)],
+  ["Dataset",Number.isSafeInteger(run.scale_rows)?run.scale_rows.toLocaleString("en-IN")+" sales_order rows":"not recorded"],
+  ["Schema",text(method.schema)],
+  ["Engines","PostgreSQL "+text(engines.postgresql?.version)+" (driver "+text(engines.postgresql?.driver_version)+"); MySQL "+text(engines.mysql?.version)+" (driver "+text(engines.mysql?.driver_version)+")"],
+  ["Runner",text(profile.os)+" · "+text(profile.architecture)+" · "+text(profile.logical_cpu_count)+" logical CPUs · "+mib(profile.host_memory_mib*1048576)+" host memory"],
+  ["Container limits",Number.isFinite(profile.container_limits?.cpu_limit_cores)?profile.container_limits.cpu_limit_cores+" vCPU and "+gib(profile.container_limits.memory_limit_bytes)+" per database container": "not recorded"],
+  ["Protocol",Number.isInteger(method.warmups)?method.warmups+" untimed warm-up(s) · "+method.repetitions+" measured repetitions · "+(Number.isSafeInteger(method.write_rows)?method.write_rows.toLocaleString("en-IN"):"not recorded")+" write-probe rows":"not recorded"],
+  ["Timing boundary",text(method.timing_boundary)],
+  ["Cache policy",text(method.cache_policy)],
+  ["Memory scope",text(method.memory_scope)]
+ ];
+ for(const engine of ["postgresql","mysql"]){
+  const m=engines[engine]?.batch_memory||{},quality=m.sampling_quality||{};
+  const cadence=Number.isFinite(quality.maximum_observed_gap_seconds)?"; max observed sample gap "+quality.maximum_observed_gap_seconds.toFixed(3)+" s":"";
+  items.push([engine==="postgresql"?"PostgreSQL batch memory":"MySQL batch memory",
+   Number.isFinite(m.peak_usage_bytes)?mib(m.peak_usage_bytes)+" peak observed · "+text(m.sample_count)+" samples"+cadence+" · "+text(m.scope):"not recorded"]);
+ }
+ const disk=engines.postgresql?.host_disk_observation;
+ if(disk&&Number.isFinite(disk.minimum_free_bytes_observed))items.push(["Host disk headroom",gib(disk.minimum_free_bytes_observed)+" minimum free on shared runner root filesystem; not database memory"]);
+ target.replaceChildren();
+ for(const [label,value] of items){
+  const row=doc.createElement("div"),dt=doc.createElement("dt"),dd=doc.createElement("dd");
+  dt.textContent=label;dd.textContent=value;row.append(dt,dd);target.appendChild(row);
+ }
+}
 function renderCatalogue(data,doc){
  const status=doc.getElementById("recorded-status"),body=doc.getElementById("recorded-body"),meta=doc.getElementById("recorded-meta"),memory=doc.getElementById("recorded-memory"),link=doc.getElementById("recorded-run-link");
  if(!data||data.result_type!=="empirical_client_observation_catalogue"||!Array.isArray(data.runs))throw new Error("The recorded-results catalogue has an unsupported format.");
- if(!data.runs.length){status.textContent="No validated runs have been published yet. Complete a controlled benchmark workflow to populate this section.";body.innerHTML='<tr class="empty"><td colspan="4">No recorded benchmark sessions yet.</td></tr>';meta.textContent="NO RECORDED SESSIONS";memory.textContent="Not available";link.hidden=true;bindRawExport([],doc);renderSessionComparison([],doc);return;}
+ if(!data.runs.length){status.textContent="No validated runs have been published yet. Complete a controlled benchmark workflow to populate this section.";body.innerHTML='<tr class="empty"><td colspan="4">No recorded benchmark sessions yet.</td></tr>';meta.textContent="NO RECORDED SESSIONS";memory.textContent="Not available";const provenance=doc.getElementById("recorded-provenance");if(provenance)provenance.replaceChildren();link.hidden=true;bindRawExport([],doc);renderSessionComparison([],doc);return;}
  bindRawExport(data.runs,doc);
  renderSessionComparison(data.runs,doc);
  const run=data.runs[0],summary=run.workload_summary||{},labels={select:"SELECT",join:"JOIN",count:"COUNT",sum:"SUM",insert:"INSERT",update:"UPDATE"};
  const order=["select","join","count","sum","insert","update"];
  if(!validSession(run))throw new Error("The latest recorded run failed empirical provenance or measurement validation.");
+ renderLatestProvenance(run,doc);
  const rows=order.map(workload=>({workload,mysql:summary.mysql?.[workload]?.mean_ms,postgresql:summary.postgresql?.[workload]?.mean_ms,quality:comparisonQuality(run,workload)}));
  if(rows.some(r=>![r.mysql,r.postgresql].every(v=>typeof v==="number"&&Number.isFinite(v)&&v>0)))throw new Error("The latest recorded run is missing valid workload means.");
  body.innerHTML=rows.map(r=>'<tr><td>'+labels[r.workload]+'</td><td class="num">'+formatMs(r.postgresql)+' <small>CV '+r.quality.cvs[1].toFixed(2)+'%</small></td><td class="num">'+formatMs(r.mysql)+' <small>CV '+r.quality.cvs[0].toFixed(2)+'%</small></td><td class="num">'+(r.quality.eligible?(r.postgresql<r.mysql?"PostgreSQL":r.mysql<r.postgresql?"MySQL":"Tie"):r.quality.label)+'</td></tr>').join("");
@@ -260,6 +295,6 @@ async function load(url,doc,fetcher){
  try{const response=await fetcher(url,{cache:"no-store"});if(!response.ok)throw new Error("Catalogue request failed ("+response.status+").");const data=await response.json();return renderCatalogue(data,doc);}
  catch(error){status.textContent="Recorded results could not be loaded: "+(error.message||"network error")+". The original Actions artifacts remain available from the repository.";throw error;}
 }
-if(typeof module!=="undefined"&&module.exports)module.exports={renderCatalogue,renderSessionComparison,compatibleSessionCohort,buildSessionCsv,buildRawObservationCsv,validSession,load,withinRunCv,comparisonQuality,WITHIN_RUN_CV_LIMIT_PCT};
+if(typeof module!=="undefined"&&module.exports)module.exports={renderCatalogue,renderSessionComparison,renderLatestProvenance,compatibleSessionCohort,buildSessionCsv,buildRawObservationCsv,validSession,load,withinRunCv,comparisonQuality,WITHIN_RUN_CV_LIMIT_PCT};
 if(typeof document!=="undefined"){const node=document.getElementById("recorded-results");if(node){const url=node.dataset.catalogue||"data/recorded-results.json";load(url,document,window.fetch.bind(window)).catch(()=>{});}}
 })(typeof window!=="undefined"?window:globalThis);
