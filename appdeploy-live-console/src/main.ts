@@ -55,7 +55,7 @@ app.innerHTML = `
       <div class="run-footer"><a id="workflow-link" href="https://github.com/adithyahhegde/DBMS-Presentation/actions" target="_blank" rel="noreferrer">Open workflow run ↗</a><span id="run-id">No run ID</span></div>
     </section>
     <section id="results-panel" class="panel" hidden>
-      <div class="heading results-head"><div><p class="section-label">03 / Validated empirical results</p><h2>Observed SQL timings</h2><p class="muted">Raw repetitions, summary statistics and validation evidence from this run.</p></div><button id="export-results" class="secondary">Export raw timings CSV ↓</button></div>
+      <div class="heading results-head"><div><p class="section-label">03 / Validated empirical results</p><h2>Observed SQL timings</h2><p class="muted">Raw repetitions, summary statistics and validation evidence from this run.</p></div><button id="export-results" class="secondary">Export raw results CSV ↓</button></div>
       <p id="result-note" class="muted"></p>
       <div class="table-scroll"><table><thead><tr><th>SQL statement</th><th>Engine</th><th>Mean ± SD</th><th>Median</th><th>CV</th><th>Comparison</th><th>Validation</th></tr></thead><tbody id="result-rows"></tbody></table></div>
       <div id="resource-cards" class="resources"></div>
@@ -151,16 +151,35 @@ function renderResults(response:ResultResponse) {
 function exportCsv() {
   if (!lastResult) return;
   const run=lastResult.result;
-  const columns=["result_type","workflow_run_id","scale_rows","engine","engine_version","workload","repetition","duration_ms","validation_passed"];
+  const columns=[
+    "record_type","result_type","workflow_run_id","workflow_run_number","run_url","source_revision",
+    "scale_rows","engine","engine_version","workload","repetition","duration_ms","validation_passed",
+    "metric","metric_value","metric_unit","measurement_scope","warmups","measured_repetitions",
+    "timing_boundary","schema"
+  ];
   const rows:string[][]=[];
-  for(const engine of ["postgresql","mysql"]) for(const workload of WORKLOADS) {
-    const item=run.workload_summary[engine]?.[workload];
-    if(!item) continue;
-    item.repetitions_ms.forEach((duration,index)=>rows.push([
-      "empirical_client_observation",run.workflow_run_id,String(run.scale_rows),engine,
-      run.engines[engine]?.version||"",workload,String(index+1),String(duration),
-      String(item.result_validation?.[index]?.passed===true)
-    ]));
+  const base=["empirical_client_observation",run.workflow_run_id,run.workflow_run_number,run.run_url,
+    run.source_revision,String(run.scale_rows)];
+  for(const engine of ["postgresql","mysql"]) {
+    const metadata=run.engines[engine];
+    for(const workload of WORKLOADS) {
+      const item=run.workload_summary[engine]?.[workload];
+      if(!item) continue;
+      item.repetitions_ms.forEach((duration,index)=>rows.push([
+        "timing_observation",...base,engine,metadata?.version||"",workload,String(index+1),
+        String(duration),String(item.result_validation?.[index]?.passed===true),
+        "client_observed_duration",String(duration),"ms",run.method.timing_boundary,
+        String(run.method.warmups),String(run.method.repetitions),run.method.timing_boundary,run.method.schema
+      ]));
+    }
+    const memory=metadata?.batch_memory;
+    if(memory && Number.isFinite(memory.peak_usage_bytes)) {
+      rows.push([
+        "batch_memory_observation",...base,engine,metadata.version||"","","","",
+        "","peak_container_memory",String(memory.peak_usage_bytes),"bytes",memory.scope,
+        String(run.method.warmups),String(run.method.repetitions),run.method.timing_boundary,run.method.schema
+      ]);
+    }
   }
   const quote=(value:string)=>'"'+value.replaceAll('"','""')+'"';
   const csv=[columns,...rows].map(row=>row.map(quote).join(",")).join("\r\n");
