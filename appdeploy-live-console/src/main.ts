@@ -93,7 +93,7 @@ function setStatus(status:string,title:string,description:string,step:string,don
   el<HTMLParagraphElement>("status-description").textContent = description;
   const pill = el<HTMLSpanElement>("status-pill");
   pill.textContent = status.replaceAll("_"," ").toUpperCase();
-  pill.className = "pill " + (status==="completed"?"success":status==="failed"||status==="cancelled"?"failed":status==="in_progress"?"running":status==="queued"||status==="dispatching"?"queued":"");
+  pill.className = "pill " + (status==="completed"?"success":status==="failed"||status==="cancelled"?"failed":status==="in_progress"?"running":["queued","dispatching","requested","waiting","pending"].includes(status)?"queued":"");
   const count = Math.max(0,total);
   el<HTMLDivElement>("progress-fill").style.width = count ? (Math.min(Math.max(0,done),count)/count*100).toFixed(1)+"%" : status==="completed"?"100%":"0%";
   el<HTMLSpanElement>("progress-step").textContent = step;
@@ -221,8 +221,10 @@ async function monitor(requestGeneration:number,initialRunId?:string) {
       const {data}=await api.get("/api/benchmarks/"+encodeURIComponent(runId));
       const state=data as Status;
       const p=state.progress||{};
-      const title=state.status==="queued"?"Benchmark queued":state.status==="in_progress"?"Real database benchmark running":state.status==="completed"?"Benchmark completed successfully":"Benchmark did not complete successfully";
-      const detail=state.status==="queued"?"The hosted runner is waiting to start the paired database job.":state.status==="in_progress"?"Database containers and SQL statements are executing on the hosted runner.":state.status==="completed"?"The validated result has been published to the recorded-results catalogue.":"Open the workflow log to inspect the failure. No unvalidated results are shown.";
+      const waitingForRunner=["requested","waiting","pending"].includes(state.status);
+      const queued=["dispatching","queued"].includes(state.status);
+      const title=waitingForRunner?"Benchmark awaiting runner":queued?"Benchmark queued":state.status==="in_progress"?"Real database benchmark running":state.status==="completed"?"Benchmark completed successfully":"Benchmark did not complete successfully";
+      const detail=waitingForRunner?"GitHub Actions has marked this run as waiting or pending. It remains active; another benchmark cannot be dispatched yet.":queued?"The hosted runner is waiting to start the paired database job.":state.status==="in_progress"?"Database containers and SQL statements are executing on the hosted runner.":state.status==="completed"?"The validated result has been published to the recorded-results catalogue.":"Open the workflow log to inspect the failure. No unvalidated results are shown.";
       setStatus(state.status,title,detail,p.active_step||"Waiting for the next workflow step.",p.completed_steps||0,p.total_steps||0,runId,state.run_url);
       if(state.status==="completed") {
         try { await loadResult(runId);el<HTMLHeadingElement>("status-title").textContent="Results are ready"; }

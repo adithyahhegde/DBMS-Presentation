@@ -38,8 +38,10 @@ function normalStatus(run: Run): string {
   if (run.status !== "completed") return run.status;
   return run.conclusion === "success" ? "completed" : "failed";
 }
+const ACTIVE_RUN_STATUSES = new Set(["dispatching","requested","waiting","pending","queued","in_progress"]);
+
 function active(status: string): boolean {
-  return status === "dispatching" || status === "queued" || status === "in_progress";
+  return ACTIVE_RUN_STATUSES.has(status);
 }
 async function token(): Promise<string> {
   try {
